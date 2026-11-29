@@ -1,6 +1,7 @@
 /* NovelAI 이미지 생성(V4.5) 연결 — 내 NovelAI 영구 API 토큰(계정 설정 → Get Persistent API Token, pst-…)으로 브라우저에서 바로 부름
    - 공식 문서로 공개된 API가 아니라 NovelAI 웹사이트가 쓰는 주소(image.novelai.net/ai/generate-image)를 씀(커뮤니티 라이브러리들과 같은 형식). 바뀌면 깨질 수 있음
    - 브라우저가 다른 사이트 호출을 막으면(CORS) 로컬 서버(python3 rough/serve.py)의 /nai-proxy로 다시 보냄
+   - 사이트 비번(pass.js)으로 들어왔으면 중계 서버(worker/)로 보냄 — 토큰은 중계 서버에만 있음
    - 응답은 ZIP 안의 PNG 한 장 → Blob
    브라우저(window.RoughNaiApi)와 Node(require, 시험용) 모두에서 씀 */
 (function (A) {
@@ -63,9 +64,15 @@
     return new Uint8Array(await new Response(ds).arrayBuffer());
   }
   const ERR = { 400: '요청 값이 맞지 않아요', 401: 'NovelAI 토큰이 맞지 않아요(계정 설정의 영구 API 토큰 pst-…)', 402: 'Anlas가 부족하거나 구독이 필요해요', 429: '이미 다른 그림을 만드는 중이에요 · 하나씩만 돼요', 500: 'NovelAI 서버 오류예요 · 잠시 뒤 다시', 503: 'NovelAI 서버가 바빠요 · 잠시 뒤 다시' };
+  // 사이트 비번(pass.js)으로 들어왔으면 token = 'pass:site' → 중계 서버로(NovelAI 토큰은 중계 서버에만 있음)
+  const SP = () => (typeof globalThis !== 'undefined' ? globalThis.SitePass : null);
+  const viaPass = token => !!SP()?.isPass(token);
   async function post(url, token, body, signal) {
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body), signal });
-    if (!r.ok) { let m = ''; try { const t = await r.text(); try { m = JSON.parse(t).message || ''; } catch (_) { m = t.slice(0, 200); } } catch (_) {} const e = new Error(`${ERR[r.status] || 'NovelAI 오류 ' + r.status}${m ? ' · ' + m : ''}`); e.status = r.status; throw e; }
+    const pass = viaPass(token);
+    const r = await (pass ? SP().fetch : fetch)(pass ? SP().PROXY + '/nai' + PATH : url, { method: 'POST', headers: pass ? { 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body), signal });
+    if (!r.ok) { let m = '', type = ''; try { const t = await r.text(); try { const j = JSON.parse(t); m = j.message || j.error?.message || ''; type = j.error?.type || ''; } catch (_) { m = t.slice(0, 200); } } catch (_) {}
+      const head = pass && type ? '' : (ERR[r.status] || 'NovelAI 오류 ' + r.status);
+      const e = new Error([head, m].filter(Boolean).join(' · ')); e.status = r.status; e.pass = pass && r.status === 401; throw e; }
     return r.arrayBuffer();
   }
   // 그림 만들기 → PNG Blob. 바로 부르기가 막히면(CORS·네트워크) 같은 주소의 로컬 서버 /nai-proxy로
@@ -75,7 +82,7 @@
     let buf;
     try { buf = await post(HOST + PATH, token, body, signal); }
     catch (e) {
-      if (e.status || e.name === 'AbortError') throw e;
+      if (e.status || e.name === 'AbortError' || viaPass(token)) throw e;
       const local = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
       if (!local) { const x = new Error('브라우저가 NovelAI 호출을 막았어요(CORS) · 로컬 서버로 열면 돼요: python3 rough/serve.py'); x.cors = true; throw x; }
       onStatus?.('로컬 서버를 거쳐 보내는 중'); buf = await post(PROXY, token, body, signal);

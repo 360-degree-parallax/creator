@@ -1,10 +1,14 @@
 // Claude로 컷 프롬프트 다듬기: 규칙 엔진이 정한 연출값과 초안을 주고, 씬 전체를 읽어
-// 컷끼리 이어지는 구체적인 자연어 프롬프트를 다시 쓰게 한다. 키는 사용자가 자기 것을 넣는다(브라우저 저장).
+// 컷끼리 이어지는 구체적인 자연어 프롬프트를 다시 쓰게 한다. 키는 사용자가 자기 것을 넣거나(브라우저 저장), 사이트 비번으로 중계 서버를 쓴다.
 import Anthropic from './vendor/anthropic-sdk.mjs';
 
 export const MODEL = 'claude-opus-5-5';
 const BASE_URL = 'https://api.anthropic.com'; // Claude API로 고정
-const client = apiKey => new Anthropic({ apiKey, baseURL: BASE_URL, dangerouslyAllowBrowser: true, maxRetries: 2 });
+// 사이트 비번(rough/pass.js)으로 들어왔으면 키 대신 'pass:site'가 오고, 중계 서버로 보낸다(키는 중계 서버에만 있음)
+const SP = () => globalThis.SitePass;
+const client = apiKey => SP()?.isPass(apiKey)
+  ? new Anthropic({ apiKey: 'site-pass', baseURL: SP().PROXY + '/anthropic', fetch: SP().fetch, dangerouslyAllowBrowser: true, maxRetries: 2 })
+  : new Anthropic({ apiKey, baseURL: BASE_URL, dangerouslyAllowBrowser: true, maxRetries: 2 });
 
 // 키 확인: 모델 정보 조회(토큰 비용 없음)로 키가 유효하고 이 모델을 쓸 수 있는지 본다
 export async function check(apiKey) { await client(apiKey).models.retrieve(MODEL); return true; }
@@ -228,7 +232,7 @@ export async function genArt(apiKey, payload, { onStatus } = {}) {
 }
 
 export function explain(err) {
-  if (err instanceof Anthropic.AuthenticationError) return 'API 키가 맞지 않아요';
+  if (err instanceof Anthropic.AuthenticationError) return err.error?.error?.type === 'pass_required' ? '사이트 비번 출입증이 만료됐어요 · 다시 들어가 주세요' : 'API 키가 맞지 않아요';
   if (err instanceof Anthropic.PermissionDeniedError) return '이 키로는 Claude Opus 5.5를 쓸 수 없어요';
   if (err instanceof Anthropic.NotFoundError) return '이 키로는 Claude Opus 5.5를 찾을 수 없어요';
   if (err instanceof Anthropic.RateLimitError) return '요청이 많아 잠시 막혔어요. 조금 뒤 다시 눌러주세요';

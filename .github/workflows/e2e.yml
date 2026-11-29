@@ -2,9 +2,9 @@
 name: e2e
 on:
   push:
-    paths: ['rough/**', 'tests/**', 'tools/check_sfx_rules.js', '.github/workflows/e2e.yml']
+    paths: ['rough/**', 'tests/**', 'worker/**', 'tools/check_sfx_rules.js', '.github/workflows/e2e.yml']
   pull_request:
-    paths: ['rough/**', 'tests/**']
+    paths: ['rough/**', 'tests/**', 'worker/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,3 +28,5 @@ jobs:
         run: node tools/check_sfx_rules.js
       - name: 브라우저 회귀 테스트
         run: node tests/e2e/run.js
+      - name: 사이트 비번 중계 서버(worker) 시험
+        run: node worker/test.mjs && node worker/e2e.mjs

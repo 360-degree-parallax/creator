@@ -18,6 +18,8 @@ python3 tools/plan.py --check-index # index의 §번호가 맞는지, 최신 섹
 | 시트 xlsx | `rough/db/*.json` 사본 | `python3 tools/sync_db.py 시트1.xlsx 시트2.xlsx` |
 | 배운 동작 내보내기 파일 | `rough/learned-actions.json` | `python3 tools/merge_learned.py 파일.json` (시험 세트로 되돌림 검사 포함) |
 
+중계 서버(`worker/`)는 사이트와 따로 Cloudflare에 배포합니다(`worker/README.md`). GitHub Pages에는 올라가지 않습니다.
+
 ## 고친 뒤 돌릴 것 (CI와 같음)
 ```bash
 python3 tools/validate_db.py          # DB 값 검사
@@ -25,6 +27,7 @@ node rough/test_engine.js             # 엔진 단위 테스트 (소품·동작 
 python3 tools/build_app.py --check    # app.js가 rough/src 조각과 같은지
 node tools/check_sfx_rules.js         # 효과음 추천 규칙
 node tests/e2e/run.js [이름 일부]     # 브라우저 회귀 테스트 (Playwright 필요)
+node worker/test.mjs && node worker/e2e.mjs   # 사이트 비번 중계 서버
 ```
 엔진·규칙을 고쳤으면 `node tools/eval_actions.js --all`, `node tools/eval_props.js --all`로 정확도가 떨어지지 않았는지도 봅니다. 확인용(holdout) 세트는 규칙을 고칠 때 보지 않습니다.
 
@@ -33,6 +36,7 @@ node tests/e2e/run.js [이름 일부]     # 브라우저 회귀 테스트 (Playw
 - `cuts/`는 비공개 서브모듈. 원본 컷 이미지·작품 내용 데이터(`*.png`, `*.xlsx`, `data/`, `work/` …)는 이 저장소에 올리지 않습니다(`.gitignore`).
 - 화면 표기와 코드값이 다른 용어가 있습니다. 예: 화면 '하이라이트' = 코드·DB '정점'(§46). 코드값은 바꾸지 않습니다.
 - 실제 API(Anthropic·NovelAI)로 돌려 보지 못한 기능은 변경 기록에 그렇게 적습니다.
+- API 키·비번 값은 코드·문서·커밋 어디에도 넣지 않습니다. 키는 Cloudflare 비밀값에만(§153). `rough/pass.js`를 고치면 planning `site/pass.js`도 같이 고칩니다.
 - 사용자에게 보이는 글과 문서는 쉬운 한국어로, 기존 문서의 말투(짧은 문장, '~함/~음' 목록)를 따릅니다.
 
 ## 결정을 남기는 방법
