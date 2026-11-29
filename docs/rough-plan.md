@@ -1355,3 +1355,8 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - 키 입력 버튼·키 표시·콘티 「NovelAI 연결」·비번 창의 「내 API 키 쓰기」를 숨김(`html.sv`)
 - 처음 열 때 사이트 비번 창(닫으면 이 탭에서는 안 물음). 출입증이 없거나 만료되면 Claude·NovelAI를 쓸 때 비번만 다시 물음(`needKey()`), 자동 생성은 출입증이 없으면 건너뜀
 - `PROXY`가 비어 있으면 예전과 같음(내 키). 시험: `worker/e2e.mjs` 12개(버튼 숨김·「내 API 키 쓰기」 없음 포함), 실제 Cloudflare로는 아직 안 돌려 봄
+
+## 157. 사이트 비번 켬: 중계 서버 주소 연결(2026-11-29)
+- `rough/pass.js`·planning `site/pass.js`의 `PROXY`를 `https://parallax-api.66everlast99.workers.dev`로(§153). 주소는 비밀이 아님. Worker는 Cloudflare Workers Builds가 이 저장소 `worker/`를 main에서 배포(Root directory `worker`, `npx wrangler deploy`)
+- CSP connect-src를 `https://*.workers.dev` 대신 이 주소 하나로 좁힘
+- 회귀 테스트(`tests/e2e/run.js`)는 시험 서버가 `pass.js`의 PROXY를 비워 내보냄(비번 창 없이 예전 흐름). `worker/e2e.mjs`는 pass.js의 실제 주소를 읽어 가로채 시험(실제 서버로 나가지 않음)
