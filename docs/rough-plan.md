@@ -1326,3 +1326,15 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - `tools/plan.py`: 목차 · 섹션 본문만 읽기 · 낱말 찾기 · `--check-index`(index의 §번호가 있는 섹션인지, 최신 섹션이 index에 있는지). 섹션 번호는 1부터 차례로 늘어나는 것만 섹션으로 봄(§149 안의 `### 1.`~`### 6.`은 본문)
 - CI `db-check`: `docs/index.md`·`docs/rough-plan.md`가 바뀌면 `--check-index`를 돌림
 - 스킬(`.claude/skills/`): `/log-decision`(변경 섹션 추가 + index 고치기 + 검사), `/harvest`(반복 수정을 규칙 후보로 정리해 승인받고 「배운 규칙」에 올림)
+
+## 153. 사이트 비번 중계 서버: 키 없이 Claude·NovelAI(2026-11-29)
+- 바라는 것: 이 페이지에 들어온 누구나 같은 Claude·NovelAI 키를 쓰되, 처음 한 번 사이트 비번을 넣게. 키는 브라우저·저장소·Claude 대화 어디에도 노출하지 않음
+- GitHub Pages는 정적 사이트라 키를 숨길 곳이 없음(코드나 Actions 비밀값으로 빌드해 넣어도 공개 JS에 실림) → 작은 중계 서버(Cloudflare Worker)를 둠
+- `worker/worker.js`: `POST /login`(비번 확인 → HMAC 서명 출입증, 기본 30일), `/anthropic/v1/...`(x-api-key 붙여 api.anthropic.com), `/nai/ai/generate-image`(토큰 붙여 image.novelai.net), `/session`
+  - 키·비번은 Cloudflare 비밀값(`ANTHROPIC_API_KEY`·`NOVELAI_TOKEN`·`SITE_PASSWORD`·`TOKEN_SECRET`)에만. 코드에는 이름만
+  - 출처(`360-degree-parallax.github.io`·localhost)·경로·모델(`claude-opus-5-5`)·`max_tokens`(64000) 제한, 비번 시도 제한(Rate Limiting 바인딩, 없으면 인스턴스 메모리 분당 5번), 비번을 바꾸면 기존 출입증 모두 무효
+- `rough/pass.js`(planning `site/pass.js`와 같은 파일): 비번 창, 출입증 저장(`parallax-pass`, 두 사이트가 같은 주소라 한 번 들어가면 둘 다), 중계용 fetch(401이면 출입증 지움). `PROXY`가 비어 있으면 꺼짐 → 예전처럼 내 키
+- 들어오면 키 자리에 `pass:site`를 둠(진짜 키 아님): `claude.js`는 SDK baseURL을 중계 서버로, `nai-api.js`는 중계 서버 주소로. 내 키·토큰을 넣으면 그게 우선
+- 화면: 처음 열 때 비번 창(‘내 API 키 쓰기’를 고르면 이 탭에서는 다시 안 물음), 키 표시는 ‘사이트 비번’, NovelAI 창에 ‘사이트 비번으로 연결됨’. CSP connect-src에 `https://*.workers.dev`
+- 시험: `node worker/test.mjs`(서버 12개), `node worker/e2e.mjs`(브라우저로 비번 → Claude SDK·NovelAI 생성이 중계를 거치고 진짜 키가 브라우저에 없는지, 10개). e2e CI에 추가
+- 실제 Cloudflare·Anthropic·NovelAI로는 아직 시험 안 함. 배포·비밀값 넣기는 `worker/README.md`, 배포 주소를 `PROXY`에 넣어야 켜짐

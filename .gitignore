@@ -18,3 +18,7 @@ __pycache__/
 !tools/pipeline/notes/*_notes.txt
 rough/db/*.new.json
 tools/ml/cache/
+
+# 중계 서버 로컬 비밀값·빌드 파일(올리지 않음)
+worker/.dev.vars
+worker/.wrangler/

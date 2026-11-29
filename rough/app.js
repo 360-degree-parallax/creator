@@ -641,11 +641,14 @@ function sigOf(o){const t=JSON.stringify(o);let h=0;for(let k=0;k<t.length;k++)h
 let AIKEY='';
 try{AIKEY=localStorage.getItem('rough-ai-key')||sessionStorage.getItem('rough-ai-key')||''}catch(_){}
 // API 키 보안 입력창: Claude 키 형식만 받고, 저장 전에 Anthropic에 확인
-const maskKey=k=>k?`${k.slice(0,7)}…${k.slice(-4)}`:'';
-function setKey(k,keep){AIKEY=k;try{localStorage.removeItem('rough-ai-key');sessionStorage.removeItem('rough-ai-key');if(k)(keep==='session'?sessionStorage:localStorage).setItem('rough-ai-key',k)}catch(_){}renderKey()}
+const SP=window.SitePass,SP_KEY=SP?SP.SENTINEL:'pass:site',isPassKey=k=>k===SP_KEY;
+const maskKey=k=>isPassKey(k)?'사이트 비번':k?`${k.slice(0,7)}…${k.slice(-4)}`:'';
+function setKey(k,keep){if(!k&&isPassKey(AIKEY))SP?.logout();if(isPassKey(k)){AIKEY=k;renderKey();return}AIKEY=k;try{localStorage.removeItem('rough-ai-key');sessionStorage.removeItem('rough-ai-key');if(k)(keep==='session'?sessionStorage:localStorage).setItem('rough-ai-key',k)}catch(_){}renderKey()}
 function renderKey(){const on=!!AIKEY;document.querySelectorAll('.pkey').forEach(e=>e.classList.toggle('ok',on));document.querySelectorAll('[data-keyst]').forEach(e=>{e.textContent=on?maskKey(AIKEY):'API 키 없음';e.classList.toggle('on',on)});document.querySelectorAll('[data-keybtn]').forEach(e=>e.textContent=on?'키 변경':'API 키 입력');$('#keydel').hidden=!on}
 let keyThen=null;
-function openKey(then=null,msg=''){keyThen=then;const i=$('#kin');i.value='';i.type='password';i.removeAttribute('aria-invalid');document.querySelector('[data-act=keyshow]').textContent='보기';$('#kerr').textContent=msg;$('#keyok').disabled=false;$('#keyok').textContent='확인하고 저장';
+// 사이트 비번(중계 서버)이 켜져 있으면 키 창 대신 비번 창부터. '내 API 키 쓰기'를 고르면 키 창
+function openKey(then=null,msg=''){if(SP?.on&&!AIKEY&&!SP.valid()){SP.prompt(msg).then(ok=>{if(ok&&passApply()&&AIKEY){toast('사이트 비번으로 들어왔어요');then?.()}else openKeyDlg(then,msg)});return}openKeyDlg(then,msg)}
+function openKeyDlg(then=null,msg=''){keyThen=then;const i=$('#kin');i.value='';i.type='password';i.removeAttribute('aria-invalid');document.querySelector('[data-act=keyshow]').textContent='보기';$('#kerr').textContent=msg;$('#keyok').disabled=false;$('#keyok').textContent='확인하고 저장';
   let keep='local';try{if(sessionStorage.getItem('rough-ai-key'))keep='session'}catch(_){}document.querySelector(`#keyform [name=keep][value=${keep}]`).checked=true;$('#keydlg').showModal();setTimeout(()=>i.focus(),30)}
 function closeKey(){$('#kin').value='';$('#keydlg').close()}
 $('#keydlg').addEventListener('close',()=>{$('#kin').value=''});
@@ -2616,24 +2619,31 @@ function ctClearCopied(){CT_COPIED.clear();if(target&&target.kind==='cut')target
 var NAIKEY='';try{NAIKEY=localStorage.getItem('rough-nai-key')||sessionStorage.getItem('rough-nai-key')||''}catch(_){}
 var NAI_REF=true;try{NAI_REF=localStorage.getItem('rough-nai-ref')!=='0'}catch(_){}
 const NAI_GEN=new Map();  // 'sheet:이름' | 'cut:번호' → 상태 글
-function setNaiKey(k,keep){NAIKEY=k;try{localStorage.removeItem('rough-nai-key');sessionStorage.removeItem('rough-nai-key');if(k)(keep?localStorage:sessionStorage).setItem('rough-nai-key',k)}catch(_){}}
+function setNaiKey(k,keep){NAIKEY=k;if(isPassKey(k))return;try{localStorage.removeItem('rough-nai-key');sessionStorage.removeItem('rough-nai-key');if(k)(keep?localStorage:sessionStorage).setItem('rough-nai-key',k)}catch(_){}}
+// 사이트 비번: 출입증이 있으면 키를 넣지 않은 쪽(Claude·NovelAI)을 중계 서버로. 출입증이 사라지면(만료·비번 바뀜) 되돌림
+function passApply(){if(!SP?.valid())return false;if(!AIKEY&&SP.has('claude'))AIKEY=SP_KEY;if(!NAIKEY&&SP.has('nai'))NAIKEY=SP_KEY;renderKey();if(VIEW==='layout')renderConti();return true}
+if(SP?.on)setTimeout(()=>{SP.onChange(s=>{if(s)return;if(isPassKey(AIKEY))AIKEY='';if(isPassKey(NAIKEY))NAIKEY='';renderKey();if(VIEW==='layout')renderConti()});
+  if(!passApply()&&!AIKEY){let skip=false;try{skip=sessionStorage.getItem('pass-skip')==='1'}catch(_){}
+    if(!skip)setTimeout(()=>SP.prompt().then(ok=>{if(ok&&passApply())toast('사이트 비번으로 들어왔어요');else try{sessionStorage.setItem('pass-skip','1')}catch(_){}}),400)}},0)
 function openNaiKey(then){let d=$('#naikeydlg');if(!d){d=document.createElement('dialog');d.id='naikeydlg';d.className='keydlg';document.body.appendChild(d)}
-  d.innerHTML=`<h3>NovelAI 연결</h3><p>NovelAI 웹사이트 → 계정 설정(User Settings) → Account → <b>Get Persistent API Token</b>에서 받은 토큰(pst-…)을 넣어 주세요. 토큰은 이 브라우저에만 저장되고, 그림을 만들 때 NovelAI에만 보내요.</p>
+  const viaPass=isPassKey(NAIKEY);
+  d.innerHTML=`<h3>NovelAI 연결</h3>${viaPass?'<p><b>사이트 비번으로 연결됨</b> · 내 토큰을 넣으면 그 토큰을 써요</p>':''}<p>NovelAI 웹사이트 → 계정 설정(User Settings) → Account → <b>Get Persistent API Token</b>에서 받은 토큰(pst-…)을 넣어 주세요. 토큰은 이 브라우저에만 저장되고, 그림을 만들 때 NovelAI에만 보내요.</p>
     <p class="hint">공식 문서로 공개된 API가 아니라 NovelAI 웹사이트가 쓰는 주소를 불러요. 그림마다 Anlas가 쓰여요(Opus 구독은 1024×1024·28단계 이하 한 장 무료, 캐릭터 참고를 붙이면 +5). 배포 페이지에서 브라우저가 막으면 <code>python3 rough/serve.py</code>로 열어 주세요.</p>
-    <input id="naikin" type="password" placeholder="pst-…" value="${esc(NAIKEY)}" autocomplete="off" spellcheck="false" aria-label="NovelAI 토큰">
+    <input id="naikin" type="password" placeholder="pst-…" value="${viaPass?'':esc(NAIKEY)}" autocomplete="off" spellcheck="false" aria-label="NovelAI 토큰">
     <label class="ct-fit"><input type="checkbox" id="naikeep" checked> 이 브라우저에 기억</label>
     <label class="ct-fit"><input type="checkbox" id="nairef"${NAI_REF?' checked':''}> 컷을 만들 때 캐릭터 시트를 캐릭터 참고로 붙이기(+5 Anlas)</label>
-    <div class="btnrow">${NAIKEY?'<button class="btn" data-r="del">토큰 지우기</button>':''}<span class="grow"></span><button class="btn" data-r="no">닫기</button><button class="btn dark" data-r="go">저장</button></div>`;
+    <div class="btnrow">${NAIKEY&&!viaPass?'<button class="btn" data-r="del">토큰 지우기</button>':''}<span class="grow"></span><button class="btn" data-r="no">닫기</button><button class="btn dark" data-r="go">저장</button></div>`;
   d.onclick=e=>{const k=e.target.closest('[data-r]')?.dataset.r;if(!k)return;
-    if(k==='go'){const v=$('#naikin').value.trim();setNaiKey(v,$('#naikeep').checked);NAI_REF=$('#nairef').checked;try{localStorage.setItem('rough-nai-ref',NAI_REF?'1':'0')}catch(_){}d.close();renderConti();toast(v?'NovelAI를 연결했어요':'토큰을 비웠어요');if(v&&then)then();return}
+    if(k==='go'){const v=$('#naikin').value.trim()||(viaPass?SP_KEY:'');setNaiKey(v,$('#naikeep').checked);NAI_REF=$('#nairef').checked;try{localStorage.setItem('rough-nai-ref',NAI_REF?'1':'0')}catch(_){}d.close();renderConti();toast(v?'NovelAI를 연결했어요':'토큰을 비웠어요');if(v&&then)then();return}
     if(k==='del'){setNaiKey('');d.close();renderConti();toast('NovelAI 토큰을 지웠어요');return}d.close()};d.showModal();setTimeout(()=>$('#naikin').focus(),0)}
 const naiBusyBtn=(key,label,attr)=>{const st=NAI_GEN.get(key);return `<button type="button" class="tpill${st?' busy':''}" ${attr}${st?' disabled':''} title="NovelAI로 바로 만들어 칸에 넣어요${NAIKEY?'':' · 처음엔 NovelAI 토큰을 넣어요'}">${st?`<i class="spin" aria-hidden="true"></i>${esc(st)}`:label}</button>`};
-async function naiRun(key,opts,done){if(NAI_GEN.has(key))return;if(!NAIKEY){openNaiKey(()=>naiRun(key,opts,done));return}
+async function naiRun(key,opts,done){if(NAI_GEN.has(key))return;const again=()=>naiRun(key,opts,done);
+  if(!NAIKEY){if(SP?.on&&!SP.valid()){SP.prompt().then(ok=>{if(ok&&passApply()&&NAIKEY)again();else openNaiKey(again)});return}openNaiKey(again);return}
   const API=window.RoughNaiApi;if(!API){toast('NovelAI 모듈을 불러오지 못했어요');return}
   const st=t=>{NAI_GEN.set(key,t);const b=document.querySelector(`[data-naigenkey="${CSS.escape(key)}"]`);if(b)b.innerHTML=`<i class="spin" aria-hidden="true"></i>${esc(t)}`};
   NAI_GEN.set(key,'준비 중');renderConti();
   try{const c=API.cost(API.payload(opts));st(`생성 중 · 약 ${c.anlas} Anlas`);const blob=await API.generate(NAIKEY,opts,{onStatus:st});await done(new File([blob],key.replace(/[^\w가-힣]+/g,'-')+'.png',{type:'image/png'}));toast('NovelAI 그림을 넣었어요')}
-  catch(err){console.warn(err);toast(err.message||'NovelAI 생성 실패',4200);if(err.status===401)openNaiKey()}
+  catch(err){console.warn(err);toast(err.message||'NovelAI 생성 실패',4200);if(err.status===401){if(err.pass)SP?.prompt(err.message).then(ok=>ok&&passApply());else openNaiKey()}}
   finally{NAI_GEN.delete(key);if(VIEW==='layout')renderConti()}}
 async function naiGenSheet(n){const c=naiChars().find(x=>x.name===n)||{name:n},sp=NAI.sheetPrompt(c,NAITAGS[n]??NAI.lookTags(c.look).join(', '),NAISTYLE);
   await naiRun('sheet:'+n,{prompt:sp.base,negative:sp.uc,width:832,height:1216,ucPreset:true},f=>attach(f,{kind:'char',key:n}))}

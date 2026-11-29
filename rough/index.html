@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
 <meta name="googlebot" content="noindex, nofollow, noarchive, noimageindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data: blob:; connect-src 'self' data: blob: https://api.anthropic.com https://cdn.jsdelivr.net https://image.novelai.net; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data: blob:; connect-src 'self' data: blob: https://api.anthropic.com https://cdn.jsdelivr.net https://image.novelai.net https://*.workers.dev; object-src 'none'; base-uri 'self'; form-action 'none'">
 <title>러프 메이커</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/gowun-batang@5.3.0/400.css">
@@ -374,7 +374,7 @@
     <dialog id="keydlg" class="keydlg" aria-labelledby="kdt">
       <form id="keyform" novalidate>
         <h3 id="kdt"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Claude API 키</h3>
-        <p>Anthropic Claude API 키만 받아요. 키는 <b>api.anthropic.com</b>으로만 전송되고, 이 페이지는 보안 정책으로 다른 서버에 연결할 수 없어요.</p>
+        <p>Anthropic Claude API 키만 받아요. 키는 <b>api.anthropic.com</b>으로만 전송돼요. 이 페이지는 보안 정책으로 Anthropic·NovelAI와 사이트 비번 중계 서버(Cloudflare Workers)에만 연결할 수 있어요.</p>
         <label class="klabel" for="kin">API 키</label>
         <div class="keyrow"><input type="password" id="kin" name="k" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="sk-ant-api03-…" aria-describedby="kerr"><button type="button" class="btn" data-act="keyshow" aria-pressed="false">보기</button></div>
         <p class="kerr" id="kerr" role="alert"></p>
@@ -388,6 +388,7 @@
     </dialog>
 <input type="file" id="file" accept="image/*" hidden>
 <input type="file" id="filem" accept="image/*" multiple hidden>
+<script src="pass.js"></script>
 <script src="engine.js"></script>
 <script src="grammar.js"></script>
 <script src="prompt.js"></script>
