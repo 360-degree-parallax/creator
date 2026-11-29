@@ -1480,3 +1480,12 @@ button.ct-prop{border:0;cursor:pointer;font:inherit;font-size:11px}.ct-prop.off{
 #conti .ct-sheetimg.over{outline:2px solid var(--accent-ink,#333)}
 #conti .ct-sheetp .ct-ph{display:flex;gap:8px;align-items:center;margin-bottom:4px}
 @media (max-width:640px){#conti .ct-sheet{grid-template-columns:80px 1fr}}
+/* GPT 프롬프트 칸: 문장 그대로, 길면 칸 안에서 스크롤 */
+#conti .ct-gptb pre.ct-gpt{white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;max-height:340px;overflow:auto;font-size:13px;line-height:1.6;margin:0}
+/* 인물 태그 줄: 시트 프롬프트·지우기 버튼을 한 줄로 */
+.artcard .naichar{grid-template-columns:32px 120px minmax(0,1fr) auto auto}
+.artcard .naichar .link{white-space:nowrap}
+@media(max-width:640px){.artcard .naichar{grid-template-columns:32px 1fr auto auto}}
+/* 그림체 칸: 화풍 칸과 간격 */
+#nsec-style #naiartist{margin-top:4px}
+#nsec-style .sh+#naiartist,#nsec-style #naistyle+.sh{margin-top:18px}
