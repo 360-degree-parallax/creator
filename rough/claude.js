@@ -149,6 +149,11 @@ const SYSTEM_NAI = `너는 NovelAI Diffusion V4.5 Full로 한국 웹툰을 한 �
 - 한국어·따옴표·대사·효과음 글자는 태그에 쓰지 않는다. 같은 태그를 두 번 쓰지 않는다. 물체 배치나 빛 방향에 꼭 필요할 때만 짧은 영문 구절.
 - world/lore는 화면에 드러나는 요소만. 사용자가 정한 화풍은 base 뒤쪽에 둔다.
 
+# 컷마다 생성 방식(gen)
+- gen이 "nai"인 컷: NovelAI로 그린다. base·chars를 위 규칙대로 쓰고 scene은 빈 문자열.
+- gen이 "gpt"인 컷: GPT 이미지로 그린다. scene만 쓰고 base는 빈 문자열, chars는 빈 배열(태그는 쓰지 않는다).
+- gen이 없으면 둘 다 쓴다.
+
 # GPT 이미지용 장면 지시(scene)
 - 컷마다 scene에 한국어 2~5문장. 이 컷은 GPT 이미지로 그리고, 캐릭터 얼굴·옷·화풍은 함께 올린 캐릭터 시트가 정한다. 그래서 scene에는 외형을 쓰지 않고 상황만 쓴다.
 - 쓰는 것: 누가 화면 어디에(왼쪽·가운데·오른쪽, 앞·뒤) 있고, 무엇을 하고(실제로 한 동작만), 몸 방향·손·시선이 어디를 향하는지, 두 사람이 어떻게 닿아 있는지, 보이는 소품이 어디에 어떻게 있는지, 배경·빛이 어떤지.
@@ -193,7 +198,7 @@ const SCHEMA_NAI = {
   required: ['cuts', 'props', 'actions', 'places'],
   additionalProperties: false,
 };
-// payload: { title, sceneMood:{emotion, tags}, world:{name, genre, era, tone, summary, detail, tags}, lore:[{name, category, keywords, description, tags}], props:[{name, look, tags}], style, chars:[{name, gender, tags, look}], cuts:[{n, size, focus, shot, angle, emotion, intensity, peak, role, trans, gapAfter, who, action, ruleActions, ruleRead:{byChar, crowd, together, whoGuess}, ruleDropped, rulePlace, missingAction, dbRef:{id, text, shot, angle}, dbNote, props:[name], offscreen:[{name, show}], dialogs, caption, sfx, story, draft:{base, chars:[{name, cell, prompt}]}}] }
+// payload: { title, sceneMood:{emotion, tags}, world:{name, genre, era, tone, summary, detail, tags}, lore:[{name, category, keywords, description, tags}], props:[{name, look, tags}], style, chars:[{name, gender, tags, look}], cuts:[{n, size, focus, shot, angle, emotion, intensity, peak, role, trans, gapAfter, gen, who, action, ruleActions, ruleRead:{byChar, crowd, together, whoGuess}, ruleDropped, rulePlace, missingAction, dbRef:{id, text, shot, angle}, dbNote, props:[name], offscreen:[{name, show}], dialogs, caption, sfx, story, draft:{base, chars:[{name, cell, prompt}]}}] }
 export async function refineNai(apiKey, payload, { onStatus } = {}) {
   const r = await run(apiKey, NAI_SYS, SCHEMA_NAI, sceneBlocks(payload, '위 씬의 모든 컷 NovelAI V4.5 태그를 다시 짜줘.'), onStatus);
   return { cuts: r.out.cuts, props: r.out.props || [], actions: r.out.actions || [], places: r.out.places || [], model: r.model, usage: r.usage };

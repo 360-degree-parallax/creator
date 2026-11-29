@@ -136,9 +136,10 @@ test('NovelAI 연결: 캐릭터 시트·NovelAI 컷을 바로 생성해 칸에 �
   assert(sent[0].body.input.includes('2::artist:bloodybeni::') && sent[0].body.input.includes('1::artist:soybean_(hisoybean),artist:wanke,artist:qianben_shan::') && /very aesthetic/.test(sent[0].body.input), '그림체(작가 태그)를 적은 그대로 붙임');
   assert(await ev(() => naiCopy(naiCuts()[0].o).includes('2::artist:96yottea::') && !gptOf(naiCuts()[0]).includes('artist:')), '복사본에는 그림체, GPT 프롬프트에는 없음');
 });
-test('콘티 프롬프트 고치기: 저장 → 복사·저장 파일에 반영 · 자동으로 되돌리기', async ({p, ev}) => {
+test('콘티 프롬프트 수정: 저장 → 복사·저장 파일에 반영 · 자동으로 되돌리기', async ({p, ev}) => {
   await ev(() => { CUTS.splice(0, CUTS.length, '@준이 창가에 선다. {중경}', '빈 복도. {설정}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; compute(false); showView('layout'); });
   await p.locator('#conti .ccard').first().waitFor();
+  assert(await ev(() => document.querySelector('#conti [data-pe="0|gpt"]').textContent === '수정'), '버튼 이름 수정');
   await p.click('#conti .ccard:nth-of-type(1) [data-pe="0|gpt"]'); await p.waitForSelector('[data-pein="0|gpt"]');
   await p.fill('[data-pein="0|gpt"]', '직접 쓴 GPT 프롬프트'); await p.click('[data-pesave="0|gpt"]'); await p.waitForTimeout(300);
   assert(await ev(() => gptOf(naiCuts()[0]) === '직접 쓴 GPT 프롬프트' && /직접 쓴 GPT/.test(naiText()) && !!document.querySelector('#conti .ct-pe-on')), 'GPT 프롬프트 고침 반영');
@@ -276,6 +277,7 @@ test('컷 프롬프트 생성: DB 근거 전송 · 빠진 컷 다시 받기 · �
   await p.click('#conti [data-act=nairefine]'); await p.click('#refinedlg [data-r=go]'); await p.waitForTimeout(1500);
   const pl = await ev(() => window._pl);
   assert(pl && pl.cuts.every(c => 'dbRef' in c && 'ruleDropped' in c), 'DB 근거·규칙 해석이 같이 감');
+  assert(pl.cuts.every(c => c.gen === 'gpt'), '컷마다 생성 방식(gen)을 같이 보냄');
   assert(pl.cuts.some(c => c.dbRef && c.dbRef.id && typeof c.dbRef.text === 'string'), 'DB 원본 컷 내용');
   assert(JSON.stringify(await ev(() => window._retry)) === '[1]', '빠진 1번 컷만 다시 받음');
   assert(await ev(() => naiCuts().every(x => x.o.ai)), '모든 컷이 Claude 결과');

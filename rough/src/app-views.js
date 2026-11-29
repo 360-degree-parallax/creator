@@ -146,6 +146,8 @@ let PATCUT=null,CUTTEXT=null;
 function dbRefOf(p){if(!p?.src)return null;if(!PATCUT){PATCUT=new Map();(PATS||[]).forEach(x=>(x.cuts||[]).forEach(c=>c.id&&PATCUT.set(c.id,c)))}
   const c=PATCUT.get(p.src);return{id:p.src,shot:c?.shot||'',angle:c?.ang||''}}
 async function loadCutText(){if(CUTTEXT)return;try{const r=await fetch('db/cut-text.json');const d=r.ok?await r.json():null;CUTTEXT=new Map((d?.rows||[]).map(x=>[x[0],String(x[1]||'').slice(0,120)]))}catch(_){CUTTEXT=new Map()}}
+// 컷마다 생성 방식(gpt/nai)을 보낼 때만 붙임(서명에는 안 넣음 — 방식을 바꿔도 만든 결과가 '예전 것'이 되지 않게)
+const withGen=pl=>({...pl,cuts:pl.cuts.map(c=>({...c,gen:genOf(c.n-1)}))});
 const withDb=pl=>({...pl,cuts:pl.cuts.map(c=>c.dbRef?{...c,dbRef:{...c.dbRef,text:CUTTEXT?.get(c.dbRef.id)||''}}:c)});
 function naiPayload(){const L=naiRuleCuts(),chars=naiChars();
   const sceneText=L.map(({p})=>[p.act,p.caption,...(p.dialogs||[]).map(d=>d.text)].join(' ')).join(' ');
@@ -202,7 +204,7 @@ function setCtNote(i,v){const sid=SCENES[SCUR].id,m=CTNOTE[sid]||={};if(v.trim()
 const withNotes=pl=>({...pl,cuts:pl.cuts.map(c=>{const n=ctNote(c.n-1).trim();return n?{...c,note:n}:c})});
 async function naiRefine(){if(naiBusy)return;if(!state.panels.length){toast('컷이 없어요');return}if(ensureProps(CUTS).added.length)compute(false);
   if(needKey()){openKey(naiRefine);return}const st=t=>{$('#naist').textContent=t;NAI_MSG=t;naiBtnSync()};naiBusy=true;NAI_ERR=false;NAI_DONE=0;$('#naibtn').disabled=true;st('Claude에 보내는 중… 컷이 많으면 1분 안팎 걸려요');const sid=SCENES[SCUR].id,payload=naiPayload();
-  let mod;try{mod=await import('./claude.js');await loadCutText();const send=withDb(withNotes(payload)),r=await mod.refineNai(AIKEY,send,{onStatus:st});
+  let mod;try{mod=await import('./claude.js');await loadCutText();const send=withGen(withDb(withNotes(payload))),r=await mod.refineNai(AIKEY,send,{onStatus:st});
     {const got=new Set((r.cuts||[]).map(c=>c.n)),miss=send.cuts.map(c=>c.n).filter(n=>!got.has(n));if(miss.length&&mod.refineNaiCuts){try{st(`빠진 컷 ${miss.join(', ')}번을 한 번 더 받는 중`);const r2=await mod.refineNaiCuts(AIKEY,send,miss,{onStatus:st});r.cuts=[...(r.cuts||[]),...r2.cuts];r.props=[...(r.props||[]),...r2.props];r.actions=[...(r.actions||[]),...r2.actions];r.places=[...(r.places||[]),...r2.places]}catch(e){console.warn(e)}}}const np=savePropTags(r.props),nl=learnActions([...(r.actions||[]),...(r.places||[]).map(x=>({...x,kind:'place'}))]);if(nl)setTimeout(()=>toast(`새 동작 ${nl}개를 배웠어요 · 다음부터 규칙 초안에도 들어가요`,2400),2800);
     AIN[sid]={sig:sigOf(np?naiPayload():payload),cuts:r.cuts,model:r.model,at:Date.now()};try{localStorage.setItem('rough-ai-nai',JSON.stringify(AIN))}catch(_){}
     NAIVIEW='ai';naiBusy=false;NAI_DONE=Date.now();st(`컷 ${r.cuts?.length||''}개 프롬프트를 만들었어요 · ${new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}`);setTimeout(naiBtnSync,4100);toast('컷 프롬프트를 만들었어요 · 카드마다 바뀐 프롬프트를 확인해 주세요',2600);if(SCENES[SCUR].id===sid&&VIEW==='layout'){renderNai();renderTable()}}
@@ -288,9 +290,9 @@ function gptBlk(title,txt,ek){if(ek&&PE_OPEN===ek)return peEditor(title,txt,ek,t
 let PE_OPEN='';
 const peParse=ek=>{const [i,f,...n]=ek.split('|');return{i:+i,f,name:n.join('|')}};
 const peEdited=ek=>{const {i,f,name}=peParse(ek),e=promptEditOf(i);return !!e&&(f==='char'?e.chars?.[name]!=null:e[f]!=null)};
-const peBadge=ek=>peEdited(ek)?' <span class="ct-pe-on" title="직접 고친 프롬프트 · 자동으로 누르면 원래대로">직접 고침</span>':'';
-const peBtns=ek=>`<button class="btn" data-pe="${esc(ek)}">고치기</button>${peEdited(ek)?`<button class="btn" data-pereset="${esc(ek)}" title="고친 것을 지우고 자동 프롬프트로">자동으로</button>`:''}`;
-function peEditor(title,txt,ek,big){return `<div class="nf ct-pe"><header><h4>${title}</h4></header><textarea class="ct-pein" data-pein="${esc(ek)}" rows="${big?14:4}" spellcheck="false" aria-label="프롬프트 고치기">${esc(txt)}</textarea><div class="ct-peact"><button class="btn" data-pecancel>취소</button><button class="btn dark" data-pesave="${esc(ek)}">저장</button></div></div>`}
+const peBadge=ek=>peEdited(ek)?' <span class="ct-pe-on" title="직접 수정한 프롬프트 · 자동으로 누르면 원래대로">직접 수정</span>':'';
+const peBtns=ek=>`<button class="btn" data-pe="${esc(ek)}">수정</button>${peEdited(ek)?`<button class="btn" data-pereset="${esc(ek)}" title="수정한 것을 지우고 자동 프롬프트로">자동으로</button>`:''}`;
+function peEditor(title,txt,ek,big){return `<div class="nf ct-pe"><header><h4>${title}</h4></header><textarea class="ct-pein" data-pein="${esc(ek)}" rows="${big?14:4}" spellcheck="false" aria-label="프롬프트 수정">${esc(txt)}</textarea><div class="ct-peact"><button class="btn" data-pecancel>취소</button><button class="btn dark" data-pesave="${esc(ek)}">저장</button></div></div>`}
 function ctBlk(title,txt,dim,ek){if(ek&&PE_OPEN===ek)return peEditor(title,txt,ek,false);const tags=String(txt||'').split(/,\s*/);
   const html=tags.map((t,k)=>{const sep=k<tags.length-1?', ':'';return dim&&dim.has(t.trim().toLowerCase())?`<span class="ct-dim">${esc(t)}${sep}</span>`:esc(t)+sep}).join('');
   return `<div class="nf"><header><h4>${title}${ek?peBadge(ek):''}</h4>${ek?peBtns(ek):''}<button class="btn" data-act="ncopy">복사</button></header><pre>${html}</pre></div>`}
@@ -353,7 +355,7 @@ function ctGo(i,smooth=true){const L=state.panels.length;if(!L)return;i=Math.max
   el.addEventListener('click',e=>{const t=e.target,op=t.closest('[data-pe]'),rs=t.closest('[data-pereset]'),sv=t.closest('[data-pesave]'),cn=t.closest('[data-pecancel]');
     if(op){e.stopPropagation();PE_OPEN=op.dataset.pe;renderConti();setTimeout(()=>{const a=document.querySelector(`[data-pein="${CSS.escape(PE_OPEN)}"]`);if(a){a.focus();a.setSelectionRange(a.value.length,a.value.length)}},0);return}
     if(cn){e.stopPropagation();PE_OPEN='';renderConti();return}
-    if(sv){e.stopPropagation();const ek=sv.dataset.pesave,{i,f,name}=peParse(ek),v=document.querySelector(`[data-pein="${CSS.escape(ek)}"]`)?.value??'';setPromptEdit(i,f,name,v.trim());PE_OPEN='';renderConti();toast('프롬프트를 고쳤어요 · 복사·저장·생성에 이 글을 써요');return}
+    if(sv){e.stopPropagation();const ek=sv.dataset.pesave,{i,f,name}=peParse(ek),v=document.querySelector(`[data-pein="${CSS.escape(ek)}"]`)?.value??'';setPromptEdit(i,f,name,v.trim());PE_OPEN='';renderConti();toast('프롬프트를 수정했어요 · 복사·저장·생성에 이 글을 써요');return}
     if(rs){e.stopPropagation();const {i,f,name}=peParse(rs.dataset.pereset);setPromptEdit(i,f,name,null);renderConti();toast('자동 프롬프트로 되돌렸어요');return}});
   el.addEventListener('keydown',e=>{const a=e.target.closest('[data-pein]');if(!a)return;if(e.key==='Escape'){e.preventDefault();PE_OPEN='';renderConti()}else if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();a.closest('.ct-pe').querySelector('[data-pesave]').click()}});
   el.addEventListener('click',e=>{const b=e.target.closest('[data-ctgen]');if(!b)return;e.stopPropagation();setGen(+b.dataset.ctgen,b.dataset.v)});
@@ -593,7 +595,7 @@ function ctAuto(i){const p=state.panels[i],k=cutIdxOf(p);if(!p||k<0)return;let x
 function savePropTags(list){let n=0;for(const x of list||[]){const e=propOf(x.name),t=String(x.tags||'').trim();if(e&&t&&!loreTagList(e).length){e.tags=t;n++}}if(n){saveWorld();if(VIEW==='world')renderWorld()}return n}
 async function contiRegenCut(i,req){if(CT_BUSY.has(i))return;if(needKey()){openKey(()=>contiRegenCut(i,req));return}
   setCtNote(i,req);CT_BUSY.add(i);CT_MSG[i]='Claude에 보내는 중…';renderConti();const sid=SCENES[SCUR].id,payload=naiPayload();
-  let mod;try{mod=await import('./claude.js');await loadCutText();const r=await mod.refineNaiCut(AIKEY,withDb(payload),i+1,req,{onStatus:t=>{CT_MSG[i]=t;const x=$('#conti')?.querySelector(`.ct-edit[data-i="${i}"] .ct-edst`);if(x)x.textContent=t}});
+  let mod;try{mod=await import('./claude.js');await loadCutText();const r=await mod.refineNaiCut(AIKEY,withGen(withDb(payload)),i+1,req,{onStatus:t=>{CT_MSG[i]=t;const x=$('#conti')?.querySelector(`.ct-edit[data-i="${i}"] .ct-edst`);if(x)x.textContent=t}});
     const wasFresh=prev0=>prev0&&!ainFor()?.stale,prev=AIN[sid],fresh=wasFresh(prev);savePropTags(r.props);learnActions([...(r.actions||[]),...(r.places||[]).map(x=>({...x,kind:'place'}))]);
     const cuts=(fresh?prev.cuts:[]).filter(c=>c.n!==i+1).concat([r.cut]);
     AIN[sid]={sig:sigOf(naiPayload()),cuts,model:r.model,at:Date.now()};try{localStorage.setItem('rough-ai-nai',JSON.stringify(AIN))}catch(_){}
