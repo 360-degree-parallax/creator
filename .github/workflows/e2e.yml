@@ -29,4 +29,4 @@ jobs:
       - name: 브라우저 회귀 테스트
         run: node tests/e2e/run.js
       - name: 사이트 비번 중계 서버(worker) 시험
-        run: node worker/test.mjs && node worker/e2e.mjs
+        run: node worker/test.mjs && node worker/e2e.mjs && node worker/e2e-cors.mjs

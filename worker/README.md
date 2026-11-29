@@ -63,6 +63,7 @@ npx wrangler deploy        # 주소가 출력됨
 ```bash
 node worker/test.mjs   # 서버 단위 시험(가짜 Anthropic·NovelAI)
 node worker/e2e.mjs    # 러프 툴을 브라우저로 열어 비번 → Claude·NovelAI 흐름(Playwright)
+node worker/e2e-cors.mjs  # 중계 서버를 다른 출처로 띄워 브라우저 CORS 검사까지(Claude 스트리밍·NovelAI)
 ```
 
 ## 구조
