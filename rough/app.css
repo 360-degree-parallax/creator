@@ -1491,3 +1491,17 @@ button.ct-prop{border:0;cursor:pointer;font:inherit;font-size:11px}.ct-prop.off{
 #nsec-style .sh+#naiartist,#nsec-style #naistyle+.sh{margin-top:18px}
 /* 중계 서버 모드(사이트 비번): 키 입력 버튼·표시와 '내 API 키 쓰기'를 숨김 — 키는 Cloudflare에만 */
 .sv .pkey,.sv [data-keybtn],.sv [data-keyst],.sv .passdlg [data-own]{display:none!important}
+/* 컷 카드 머리 버튼: 한 줄로(모바일은 짧은 이름 — 복사·생성) */
+#conti .ct-ph{flex-wrap:nowrap;gap:8px}
+#conti .ct-ph .tpill{white-space:nowrap;flex:0 0 auto}
+#conti .ct-ph .ct-gen{flex:0 0 auto}
+#conti .ct-ph .ct-gen+.tpill{margin-left:auto}
+@media(max-width:640px){#conti .ct-ph .lg{display:none}#conti .ct-ph .tpill{height:32px;font-size:13px;padding:0 12px}#conti .ct-ph .ct-gen button{padding:2px 8px}}
+/* 프롬프트 고치기 */
+#conti .nf header .btn[data-pe],#conti .nf header .btn[data-pereset]{margin-left:auto}
+#conti .nf header .btn[data-pe]+.btn[data-pereset]{margin-left:4px}
+#conti .nf header .btn[data-pe]~.btn[data-act="ncopy"]{margin-left:4px}
+.ct-pe-on{font-size:11px;font-weight:600;color:var(--blue,#2d71f7);margin-left:6px}
+#conti .ct-pein{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--bg);color:var(--t1);font:13px/1.6 var(--font);resize:vertical}
+#conti .ct-peact{display:flex;justify-content:flex-end;gap:6px;margin-top:6px}
+#conti .ct-peact .btn.dark{color:var(--blue,#2d71f7);font-weight:700}

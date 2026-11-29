@@ -2534,7 +2534,7 @@ let NAIVIEW='ai',AIN={};try{AIN=JSON.parse(localStorage.getItem('rough-ai-nai')|
 const genOf=i=>{const p=state.panels[i],k=cutIdxOf(p),v=k<0?null:(SCENES[SCUR].pageEdits||[])[k]?.gen;return v||SCENES[SCUR].gen||'gpt'};
 function setGen(i,v){const p=state.panels[i],k=cutIdxOf(p);if(k<0)return;const E=SCENES[SCUR].pageEdits||=[],ed=E[k]||=({});if(v===(SCENES[SCUR].gen||'gpt'))delete ed.gen;else ed.gen=v;saveScenes();renderConti()}
 const sheetNames=()=>naiChars().filter(c=>IMG.char[c.name]).map(c=>c.name);
-function gptOf(x,L){const ps=state.panels,ref=dbRefOf(x.p);
+function gptOf(x,L){{const e=promptEditOf(x.i);if(e&&e.gpt!=null)return e.gpt}const ps=state.panels,ref=dbRefOf(x.p);
   return RP.cut(x.p,x.i,ps,{chars:naiChars(),style:NAISTYLE,nai:x.o,refNames:sheetNames().filter(n=>(x.o.layerCast||[]).some(c=>c.name===n)),props:propsFor,dbRef:ref&&{...ref,text:CUTTEXT?.get(ref.id)||''},sceneMood:sceneMoodOf(SCUR),an:state.an.map(a=>a&&{narr:narrLabel(a.narr),goal:a.goal})}).natural}
 // 연출 DB 근거: 이 컷 구도가 따른 실제 웹툰 컷(패턴의 원본 컷 ID → 샷·앵글은 패턴에서, 내용 글은 db/cut-text.json에서 생성 때만 읽음)
 let PATCUT=null,CUTTEXT=null;
@@ -2548,7 +2548,15 @@ function naiPayload(){const L=naiRuleCuts(),chars=naiChars();
     cuts:L.map(({p,i,o})=>{const a=state.an[p.chunk];return{n:i+1,size:`${o.size.w}x${o.size.h}`,focus:o.mode,shot:p.shot,angle:p.ang,emotion:p.emo,intensity:p.i,peak:p.vng==='P',role:p.vng+' '+(p.role||''),trans:p.trans||'',gapAfter:RP.gapTag(p.gap??0.3),who:p.who||'',action:p.act,ruleActions:((o.read&&o.read.per[p.who])||NAI.poseTags(p.act)).join(', '),ruleRead:o.read?{byChar:Object.fromEntries(Object.entries(o.read.per).map(([k,v])=>[k,v.join(', ')])),crowd:o.read.crowd.join(', '),together:o.read.spatial.join(', '),whoGuess:o.read.whoGuess}:null,rulePlace:(o.place||[]).join(', '),missingAction:o.missAct||'',ruleDropped:((o.read&&o.read.dropped)||[]).map(d=>`${d.who||'?'}: ${d.tags.join(', ')} (${({neg:'안 함',try:'하려다 맒',cond:'가정',con:'대조 앞 절'})[d.why]||d.why})`).join(' / '),dbRef:dbRefOf(p),dbNote:o.dbNote||'',props:(o.props||[]).map(x=>x.name),offscreen:(o.propsOff||[]).map(x=>({name:x.name,show:x.emit.join(', ')||'없음'})),
       dialogs:(p.dialogs||[]).map(d=>({who:d.who||'',note:d.note||'',text:d.text})),caption:p.caption||'',sfx:p.sfx||[],story:a?[narrLabel(a.narr),a.goal,state.ranks[p.chunk]?.[state.pick[p.chunk]]?.p?.name].filter(Boolean).join(' · '):'',draft:{base:o.base,chars:o.chars.map(c=>({name:c.name,cell:c.pos.cell,prompt:c.prompt}))}}})}}
 function ainFor(){const r=AIN[SCENES[SCUR].id];if(!r||!state.panels.length)return null;return{...r,stale:r.sig!==sigOf(naiPayload())}}
-function naiCuts(){const L=naiRuleCuts(),ai=NAIVIEW==='ai'&&ainFor();if(!ai||ai.stale)return stripForeignProps(L);
+// 프롬프트 직접 고치기: 컷마다 pageEdits[컷].prompt = {base, chars:{이름:글}, gpt} — 있으면 자동 프롬프트 대신 이 글(복사·저장·생성 모두)
+const promptEditOf=i=>{const k=cutIdxOf(state.panels[i]);return k<0?null:(SCENES[SCUR].pageEdits||[])[k]?.prompt||null};
+function setPromptEdit(i,f,name,v){const k=cutIdxOf(state.panels[i]);if(k<0)return;const E=SCENES[SCUR].pageEdits||=[],ed=E[k]||=({}),pe=ed.prompt||={};
+  if(f==='char'){pe.chars||={};if(v==null)delete pe.chars[name];else pe.chars[name]=v;if(!Object.keys(pe.chars).length)delete pe.chars}else if(v==null)delete pe[f];else pe[f]=v;
+  if(!Object.keys(pe).length)delete ed.prompt;saveScenes()}
+function applyPromptEdit(x){const e=promptEditOf(x.i);if(!e)return x;const o={...x.o,edited:true};
+  if(e.base!=null)o.base=e.base;if(e.chars)o.chars=o.chars.map(c=>e.chars[c.name]!=null?{...c,prompt:e.chars[c.name]}:c);return{...x,o}}
+function naiCuts(){return naiCutsAuto().map(applyPromptEdit)}
+function naiCutsAuto(){const L=naiRuleCuts(),ai=NAIVIEW==='ai'&&ainFor();if(!ai||ai.stale)return stripForeignProps(L);
   const byCut=new Map(ai.cuts.map(c=>[c.n,c]));if(!CUTTEXT)loadCutText().then(()=>{if(VIEW==='layout')renderConti()});
   return stripForeignProps(L.map(x=>{const a=NAI.audit?NAI.audit(x.o,byCut.get(x.i+1)):{result:byCut.get(x.i+1),fixes:[]};const o=a.result&&typeof a.result.base==='string'?NAI.refine(x.o,a.result):x.o;return{...x,o:{...o,fixes:a.fixes}}}))}
 const CT_EDIT=new Set(),CT_BUSY=new Set();
@@ -2670,10 +2678,17 @@ function sheetSection(L){const names=[...new Set(L.filter(x=>genOf(x.i)==='gpt')
       return `<div class="ct-sheet" data-sheet="${esc(n)}"><div class="drop ct-sheetimg${im?' has':''}" data-sheetslot="${esc(n)}" tabindex="0" role="button" aria-label="${esc(n)} 캐릭터 시트 ${im?'바꾸기':'넣기'}">${im?`<img src="${im.src}" alt="${esc(n)} 시트">`:'<span class="ct-plus"><b>+</b>시트 넣기</span>'}</div>
         <div class="ct-sheetp"><div class="ct-ph"><b>${esc(n)}</b>${im?'<span class="tag">시트 있음</span>':''}<button class="tpill" data-act="sheetcopy" data-n="${esc(n)}">시트 프롬프트 복사</button>${naiBusyBtn('sheet:'+n,'NovelAI로 생성',`data-naigensheet="${esc(n)}" data-naigenkey="sheet:${esc(n)}"`)}</div>${ctBlk('기본 프롬프트',withArtist(sp.base))}${ctBlk('제외 태그 <small>Undesired Content</small>',sp.uc)}</div></div>`}).join('')}</div></details>`}
 // GPT 프롬프트: 문장 글이라 태그처럼 쪼개거나 흐리게 하지 않고 그대로, 길면 칸 안에서 스크롤
-function gptBlk(title,txt){return `<div class="nf ct-gptb"><header><h4>${title}</h4><button class="btn" data-act="ncopy">복사</button></header><pre class="ct-gpt">${esc(txt)}</pre></div>`}
-function ctBlk(title,txt,dim){const tags=String(txt||'').split(/,\s*/);
+function gptBlk(title,txt,ek){if(ek&&PE_OPEN===ek)return peEditor(title,txt,ek,true);return `<div class="nf ct-gptb"><header><h4>${title}${ek?peBadge(ek):''}</h4>${ek?peBtns(ek):''}<button class="btn" data-act="ncopy">복사</button></header><pre class="ct-gpt">${esc(txt)}</pre></div>`}
+// 고치기 칸: 저장·취소, 자동으로(고친 것 지우기)
+let PE_OPEN='';
+const peParse=ek=>{const [i,f,...n]=ek.split('|');return{i:+i,f,name:n.join('|')}};
+const peEdited=ek=>{const {i,f,name}=peParse(ek),e=promptEditOf(i);return !!e&&(f==='char'?e.chars?.[name]!=null:e[f]!=null)};
+const peBadge=ek=>peEdited(ek)?' <span class="ct-pe-on" title="직접 고친 프롬프트 · 자동으로 누르면 원래대로">직접 고침</span>':'';
+const peBtns=ek=>`<button class="btn" data-pe="${esc(ek)}">고치기</button>${peEdited(ek)?`<button class="btn" data-pereset="${esc(ek)}" title="고친 것을 지우고 자동 프롬프트로">자동으로</button>`:''}`;
+function peEditor(title,txt,ek,big){return `<div class="nf ct-pe"><header><h4>${title}</h4></header><textarea class="ct-pein" data-pein="${esc(ek)}" rows="${big?14:4}" spellcheck="false" aria-label="프롬프트 고치기">${esc(txt)}</textarea><div class="ct-peact"><button class="btn" data-pecancel>취소</button><button class="btn dark" data-pesave="${esc(ek)}">저장</button></div></div>`}
+function ctBlk(title,txt,dim,ek){if(ek&&PE_OPEN===ek)return peEditor(title,txt,ek,false);const tags=String(txt||'').split(/,\s*/);
   const html=tags.map((t,k)=>{const sep=k<tags.length-1?', ':'';return dim&&dim.has(t.trim().toLowerCase())?`<span class="ct-dim">${esc(t)}${sep}</span>`:esc(t)+sep}).join('');
-  return `<div class="nf"><header><h4>${title}</h4><button class="btn" data-act="ncopy">복사</button></header><pre>${html}</pre></div>`}
+  return `<div class="nf"><header><h4>${title}${ek?peBadge(ek):''}</h4>${ek?peBtns(ek):''}<button class="btn" data-act="ncopy">복사</button></header><pre>${html}</pre></div>`}
 var LAYER_MODE=false;try{LAYER_MODE=localStorage.getItem('rough-layer-mode')==='1'}catch(_){}
 function renderConti(){const el=$('#conti');if(!el)return;const ps=state.panels,sc=SCENES[SCUR];
   if(!ps.length){el.innerHTML='<p class="empty">씬 단계에서 컷을 적어주세요.</p>';return}
@@ -2695,10 +2710,10 @@ function renderConti(){const el=$('#conti');if(!el)return;const ps=state.panels,
       ${CT_EDIT.has(i)?ctEditor(p,i):''}
       <div class="ct-body">
         ${LP?`<div class="ct-art">${layerPreview(LP[i],o)}</div>${layerRows(LP[i],o,dim)}`:`<div class="ct-art"><div class="drop ct-drop${im?' has':''}" style="aspect-ratio:${o.size.w}/${o.size.h}" tabindex="0" role="button" data-cutslot="${i}" aria-label="${i+1}번 컷 그림 ${im?'바꾸기':'넣기'}">${im?`<img src="${im.src}" alt="${i+1}번 컷"><span class="ct-swap" aria-hidden="true">그림 바꾸기</span><button class="x" data-delcut="${i}" aria-label="${i+1}번 컷 그림 빼기">×</button>`:`${ref?`<img class="ct-ref" src="${ref.thumb||ref.src}" alt="">`:''}<span class="ct-plus"><b>+</b>그림 넣기<small>${CT_COPIED.has(i)?'Ctrl+V로 붙여 넣기':'끌어다 놓아도 돼요'}</small></span>`}</div></div>
-        <div class="ct-prompt"><div class="ct-ph"><span class="ct-gen" role="group" aria-label="${i+1}번 컷 생성 방식">${['gpt','nai'].map(v=>`<button type="button" data-ctgen="${i}" data-v="${v}" aria-pressed="${genOf(i)===v}" title="${v==='gpt'?'GPT 이미지로 컷 전체를 그려요 · 캐릭터 시트를 참고 이미지로 함께 올려요':'NovelAI로 컷을 그려요 · 캐릭터는 잘 나오지만 상황 표현은 약해요'}">${v==='gpt'?'GPT':'NovelAI'}</button>`).join('')}</span><button class="tpill${CT_COPIED.has(i)?' done':''}" data-act="ncopyall" data-i="${i}">${CT_COPIED.has(i)?'✓ 복사했어요':'프롬프트 복사'}</button>${genOf(i)==='nai'?naiBusyBtn('cut:'+i,'NovelAI로 생성',`data-naigencut="${i}" data-naigenkey="cut:${i}"`):''}</div>
+        <div class="ct-prompt"><div class="ct-ph"><span class="ct-gen" role="group" aria-label="${i+1}번 컷 생성 방식">${['gpt','nai'].map(v=>`<button type="button" data-ctgen="${i}" data-v="${v}" aria-pressed="${genOf(i)===v}" title="${v==='gpt'?'GPT 이미지로 컷 전체를 그려요 · 캐릭터 시트를 참고 이미지로 함께 올려요':'NovelAI로 컷을 그려요 · 캐릭터는 잘 나오지만 상황 표현은 약해요'}">${v==='gpt'?'GPT':'NovelAI'}</button>`).join('')}</span><button class="tpill${CT_COPIED.has(i)?' done':''}" data-act="ncopyall" data-i="${i}">${CT_COPIED.has(i)?'✓ 복사<span class="lg">했어요</span>':'<span class="lg">프롬프트 </span>복사'}</button>${genOf(i)==='nai'?naiBusyBtn('cut:'+i,'<span class="lg">NovelAI로 </span>생성',`data-naigencut="${i}" data-naigenkey="cut:${i}"`):''}</div>
           ${genOf(i)==='gpt'?(()=>{const rs=sheetNames().filter(n=>(o.layerCast||[]).some(c=>c.name===n)),miss=(o.layerCast||[]).map(c=>c.name).filter(n=>!rs.includes(n));
-            return `<p class="ct-refs">${rs.length?`함께 올릴 캐릭터 시트: ${rs.map((n,k)=>`<b>${k+1}. ${esc(n)}</b>`).join(' ')}`:''}${miss.length?`${rs.length?' · ':''}<span class="ct-warn">시트 없음: ${miss.map(esc).join('·')} — 작화 설정에서 캐릭터 시트를 먼저 만들면 얼굴이 고정돼요</span>`:''}</p>`+gptBlk('GPT 이미지 프롬프트',gptOf({p,i,o}))})()
-          :`${ctBlk('기본 프롬프트',o.base,dim)}${o.chars.map((c,n)=>ctBlk(`캐릭터 ${n+1} · ${esc(c.name)} <small>위치 ${c.pos.cell}</small>`,c.prompt,dim)).join('')}${o.uc?ctBlk('제외 태그 <small>Undesired Content에 추가 · 넓은 샷이 얼굴로 당겨지지 않게</small>',o.uc,dim):''}`}</div>`}
+            return `<p class="ct-refs">${rs.length?`함께 올릴 캐릭터 시트: ${rs.map((n,k)=>`<b>${k+1}. ${esc(n)}</b>`).join(' ')}`:''}${miss.length?`${rs.length?' · ':''}<span class="ct-warn">시트 없음: ${miss.map(esc).join('·')} — 작화 설정에서 캐릭터 시트를 먼저 만들면 얼굴이 고정돼요</span>`:''}</p>`+gptBlk('GPT 이미지 프롬프트',gptOf({p,i,o}),`${i}|gpt`)})()
+          :`${ctBlk('기본 프롬프트',o.base,dim,`${i}|base`)}${o.chars.map((c,n)=>ctBlk(`캐릭터 ${n+1} · ${esc(c.name)} <small>위치 ${c.pos.cell}</small>`,c.prompt,dim,`${i}|char|${c.name}`)).join('')}${o.uc?ctBlk('제외 태그 <small>Undesired Content에 추가 · 넓은 샷이 얼굴로 당겨지지 않게</small>',o.uc,dim):''}`}</div>`}
       </div></article>`}).join('')+(CT_EMPTY&&done===ps.length?'<p class="empty ct-alldone">모든 컷에 그림이 있어요</p>':'')}
 // 콘티에서 샷·앵글·감정 바꾸기: 컷 글의 {…} 연출 지시로 적음 → 씬 글·판정·러프·프롬프트·편집이 모두 같은 값을 봄
 const CT_DIR={shot:['샷'],ang:['앵글'],emo:['감정'],h:['길이']};
@@ -2730,6 +2745,12 @@ function ctGo(i,smooth=true){const L=state.panels.length;if(!L)return;i=Math.max
   el.addEventListener('click',e=>{if(e.target.closest('[data-act="learned"]')){e.stopPropagation();openLearned()}});
   el.addEventListener('click',e=>{const b=e.target.closest('[data-propvis]');if(!b)return;e.stopPropagation();togglePropVis(+b.dataset.propvis,b.dataset.name)});
   el.addEventListener('change',e=>{if(!e.target.matches('[data-scgen]'))return;const v=e.target.value;if(v==='gpt')delete SCENES[SCUR].gen;else SCENES[SCUR].gen=v;saveScenes();renderConti();toast(v==='gpt'?'이 씬 컷을 GPT로 만들어요 · 캐릭터 시트를 참고 이미지로 함께 올려 주세요':'이 씬 컷을 NovelAI로 만들어요',2200)});
+  el.addEventListener('click',e=>{const t=e.target,op=t.closest('[data-pe]'),rs=t.closest('[data-pereset]'),sv=t.closest('[data-pesave]'),cn=t.closest('[data-pecancel]');
+    if(op){e.stopPropagation();PE_OPEN=op.dataset.pe;renderConti();setTimeout(()=>{const a=document.querySelector(`[data-pein="${CSS.escape(PE_OPEN)}"]`);if(a){a.focus();a.setSelectionRange(a.value.length,a.value.length)}},0);return}
+    if(cn){e.stopPropagation();PE_OPEN='';renderConti();return}
+    if(sv){e.stopPropagation();const ek=sv.dataset.pesave,{i,f,name}=peParse(ek),v=document.querySelector(`[data-pein="${CSS.escape(ek)}"]`)?.value??'';setPromptEdit(i,f,name,v.trim());PE_OPEN='';renderConti();toast('프롬프트를 고쳤어요 · 복사·저장·생성에 이 글을 써요');return}
+    if(rs){e.stopPropagation();const {i,f,name}=peParse(rs.dataset.pereset);setPromptEdit(i,f,name,null);renderConti();toast('자동 프롬프트로 되돌렸어요');return}});
+  el.addEventListener('keydown',e=>{const a=e.target.closest('[data-pein]');if(!a)return;if(e.key==='Escape'){e.preventDefault();PE_OPEN='';renderConti()}else if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();a.closest('.ct-pe').querySelector('[data-pesave]').click()}});
   el.addEventListener('click',e=>{const b=e.target.closest('[data-ctgen]');if(!b)return;e.stopPropagation();setGen(+b.dataset.ctgen,b.dataset.v)});
   el.addEventListener('click',e=>{const s=e.target.closest('[data-naigensheet]'),c=e.target.closest('[data-naigencut]'),k=e.target.closest('[data-act="naikey"]');
     if(s){e.stopPropagation();naiGenSheet(s.dataset.naigensheet)}else if(c){e.stopPropagation();naiGenCut(+c.dataset.naigencut)}else if(k){e.stopPropagation();openNaiKey()}});

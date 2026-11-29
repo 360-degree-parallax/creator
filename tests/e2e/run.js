@@ -136,6 +136,19 @@ test('NovelAI 연결: 캐릭터 시트·NovelAI 컷을 바로 생성해 칸에 �
   assert(sent[0].body.input.includes('2::artist:bloodybeni::') && sent[0].body.input.includes('1::artist:soybean_(hisoybean),artist:wanke,artist:qianben_shan::') && /very aesthetic/.test(sent[0].body.input), '그림체(작가 태그)를 적은 그대로 붙임');
   assert(await ev(() => naiCopy(naiCuts()[0].o).includes('2::artist:96yottea::') && !gptOf(naiCuts()[0]).includes('artist:')), '복사본에는 그림체, GPT 프롬프트에는 없음');
 });
+test('콘티 프롬프트 고치기: 저장 → 복사·저장 파일에 반영 · 자동으로 되돌리기', async ({p, ev}) => {
+  await ev(() => { CUTS.splice(0, CUTS.length, '@준이 창가에 선다. {중경}', '빈 복도. {설정}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; compute(false); showView('layout'); });
+  await p.locator('#conti .ccard').first().waitFor();
+  await p.click('#conti .ccard:nth-of-type(1) [data-pe="0|gpt"]'); await p.waitForSelector('[data-pein="0|gpt"]');
+  await p.fill('[data-pein="0|gpt"]', '직접 쓴 GPT 프롬프트'); await p.click('[data-pesave="0|gpt"]'); await p.waitForTimeout(300);
+  assert(await ev(() => gptOf(naiCuts()[0]) === '직접 쓴 GPT 프롬프트' && /직접 쓴 GPT/.test(naiText()) && !!document.querySelector('#conti .ct-pe-on')), 'GPT 프롬프트 고침 반영');
+  await p.click('#conti [data-ctgen="0"][data-v="nai"]'); await p.waitForTimeout(300);
+  await p.click('#conti [data-pe="0|char|준"]'); await p.fill('[data-pein="0|char|준"]', 'girl, red dress'); await p.keyboard.press('Control+Enter'); await p.waitForTimeout(300);
+  assert(await ev(() => naiCuts()[0].o.chars[0].prompt === 'girl, red dress' && naiCopy(naiCuts()[0].o).includes('girl, red dress')), '인물 칸 고침 → 복사본');
+  await p.click('#conti [data-pereset="0|char|준"]'); await p.waitForTimeout(300);
+  assert(await ev(() => naiCuts()[0].o.chars[0].prompt !== 'girl, red dress'), '자동으로 되돌림');
+  assert(await ev(() => naiCuts()[1].o.edited !== true), '다른 컷은 그대로');
+});
 test('레퍼런스 필터(인물 수·시선)', async ({p, ev}) => {
   await ev(() => showView('webtoon')); await p.waitForTimeout(1200);
   await ev(() => selectPageCut([...document.querySelectorAll('#reader [data-slot-index]')][0])); await ev(() => document.querySelector('[data-at="ref"]')?.click()); await p.waitForTimeout(600);
