@@ -154,4 +154,5 @@ export default {
   },
 };
 
-export const _test = { issue, verify, passwordOk, tries };
+// 시험용(Node에서만): Cloudflare는 default 말고 다른 export를 Durable Object·진입점 클래스로 읽으려 해서 배포가 실패할 수 있음 → export하지 않음
+if (typeof process !== 'undefined' && process.versions?.node) globalThis.__PARALLAX_TEST__ = { issue, verify, passwordOk, tries };

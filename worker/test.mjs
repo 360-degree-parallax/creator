@@ -1,6 +1,7 @@
 // 중계 서버 시험: node worker/test.mjs (Cloudflare 없이 Node 내장 fetch·crypto로 돌림, 바깥 API는 가짜)
 import assert from 'node:assert/strict';
-import worker, { _test } from './worker.js';
+import worker from './worker.js';
+const _test = globalThis.__PARALLAX_TEST__;
 
 const ORIGIN = 'https://360-degree-parallax.github.io';
 const env = { SITE_PASSWORD: 'correct horse battery', TOKEN_SECRET: 'x'.repeat(40), ANTHROPIC_API_KEY: 'sk-ant-test-secret', NOVELAI_TOKEN: 'pst-test-secret' };

@@ -2,7 +2,7 @@
 # 비밀값(키·비번)은 여기에 쓰지 않습니다. npx wrangler secret put 이름 으로 넣습니다(README.md)
 name = "parallax-api"
 main = "worker.js"
-compatibility_date = "2026-11-01"
+compatibility_date = "2025-09-01"
 
 # 비번 시도 제한: IP마다 1분에 5번
 [[ratelimits]]
