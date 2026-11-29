@@ -21,6 +21,14 @@ await t('사전 요청(OPTIONS)에 CORS 헤더', async () => {
   assert.equal(r.status, 204); assert.equal(r.headers.get('access-control-allow-origin'), ORIGIN);
   assert.match(r.headers.get('access-control-allow-headers'), /x-site-pass/);
 });
+await t('사전 요청: 브라우저가 묻는 헤더(SDK의 x-stainless-* 등)를 모두 허용', async () => {
+  const asked = 'x-stainless-helper, x-stainless-helper-method, x-stainless-arch, x-stainless-lang, x-stainless-os, x-stainless-package-version, x-stainless-retry-count, x-stainless-runtime, x-stainless-runtime-version, x-stainless-timeout, anthropic-version, anthropic-beta, anthropic-dangerous-direct-browser-access, x-api-key, content-type, x-site-pass';
+  const r = await req('/anthropic/v1/messages', { method: 'OPTIONS', headers: { 'access-control-request-method': 'POST', 'access-control-request-headers': asked } });
+  const allow = r.headers.get('access-control-allow-headers').split(',').map(s => s.trim());
+  for (const h of asked.split(', ')) assert.ok(allow.includes(h), '허용 안 됨: ' + h);
+  const bad = await req('/login', { method: 'OPTIONS', headers: { 'access-control-request-headers': 'x-ok, bad header!, ' + 'y'.repeat(80) } });
+  assert.ok(!/bad header|yyyy/.test(bad.headers.get('access-control-allow-headers')), '이상한 헤더 이름은 거름');
+});
 await t('설정이 덜 되면 503', async () => {
   const r = await worker.fetch(new Request('https://w.dev/login', { method: 'POST', headers: { origin: ORIGIN } }), { ...env, TOKEN_SECRET: 'short' });
   assert.equal(r.status, 503);
@@ -68,6 +76,26 @@ await t('Claude 중계: 모델·max_tokens·경로 제한', async () => {
   assert.equal((await req('/anthropic/v1/files', { headers: H })).status, 404);
   assert.equal((await req('/anthropic/v1/models/claude-opus-5-5', { headers: H })).status, 200);
   assert.equal((await req('/anthropic/v1/models/claude-other', { headers: H })).status, 404);
+});
+await t('Claude 중계: 큰 본문도 앞부분만 보고 빨리 통과(무료 요금제 CPU 10ms)', async () => {
+  calls.length = 0;
+  const big = 'x'.repeat(6 << 20);
+  const t0 = performance.now();
+  const r = await req('/anthropic/v1/messages', { method: 'POST', body: { model: 'claude-opus-5-5', max_tokens: 64000, messages: [{ role: 'user', content: big + ' "model": "claude-other", "max_tokens": 999999' }] }, headers: { 'x-site-pass': token } });
+  const ms = performance.now() - t0;
+  assert.equal(r.status, 200); assert.equal(calls.length, 1);
+  assert.equal(calls[0].init.body.byteLength > 6 << 20, true, '본문 그대로 전달');
+  console.log(`   (6MB 본문 처리 ${ms.toFixed(1)}ms, 가짜 전달 포함)`);
+  const nested = await req('/anthropic/v1/messages', { method: 'POST', body: { messages: [{ content: 'say \\"model\\": \\"claude-opus-5-5\\"' }], model: 'claude-other', max_tokens: 10 }, headers: { 'x-site-pass': token } });
+  assert.equal(nested.status, 400, '글 안의 \\"model\\"에 속지 않음');
+});
+await t('안에서 오류가 나도 CORS 헤더가 붙은 502', async () => {
+  const saved = globalThis.fetch; globalThis.fetch = async () => { throw new Error('boom'); };
+  try {
+    const r = await req('/anthropic/v1/models/claude-opus-5-5', { headers: { 'x-site-pass': token } });
+    assert.equal(r.status, 502); assert.equal(r.headers.get('access-control-allow-origin'), ORIGIN);
+    assert.match((await r.json()).error.message, /boom/);
+  } finally { globalThis.fetch = saved; }
 });
 await t('NovelAI 중계: 토큰을 붙임', async () => {
   calls.length = 0;

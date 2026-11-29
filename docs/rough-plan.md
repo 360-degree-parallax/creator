@@ -1360,3 +1360,11 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - `rough/pass.js`·planning `site/pass.js`의 `PROXY`를 `https://parallax-api.66everlast99.workers.dev`로(§153). 주소는 비밀이 아님. Worker는 Cloudflare Workers Builds가 이 저장소 `worker/`를 main에서 배포(Root directory `worker`, `npx wrangler deploy`)
 - CSP connect-src를 `https://*.workers.dev` 대신 이 주소 하나로 좁힘
 - 회귀 테스트(`tests/e2e/run.js`)는 시험 서버가 `pass.js`의 PROXY를 비워 내보냄(비번 창 없이 예전 흐름). `worker/e2e.mjs`는 pass.js의 실제 주소를 읽어 가로채 시험(실제 서버로 나가지 않음)
+
+## 158. 중계 서버: Claude가 '네트워크에 연결하지 못했어요'로 실패하던 것 고침(2026-11-29)
+- 증상: 배포 뒤 NovelAI는 되는데 Claude만 「네트워크에 연결하지 못했어요」(SDK의 APIConnectionError). 브라우저는 중계 서버가 CORS 헤더 없는 응답을 줄 때도 이렇게 보여 줌
+- 유력한 원인: 중계 서버가 Claude 요청 본문 전체를 JSON으로 풀어 model·max_tokens를 검사함. Cloudflare 무료 요금제는 요청마다 CPU 10ms라, 큰 장면 자료를 풀다 한도를 넘으면 Cloudflare가 CORS 없는 오류를 돌려줌. NovelAI는 본문을 풀지 않아 통과(실제 Cloudflare 로그로는 확인 못 함)
+- 고침: 본문 앞 8KB에서만 최상위 `"model"`·`"max_tokens"`를 찾음(SDK·사이트 코드가 맨 앞에 보냄, 글 안의 이스케이프된 따옴표는 무시). 본문은 그대로 전달
+- 안에서 오류가 나면 CORS 헤더를 붙인 502(`중계 서버 오류: …`)를 돌려줌 → 화면에 실제 원인이 보임
+- 허용 헤더: 고정 목록 대신 사전 요청이 묻는 헤더를 그대로 허용(이름 검사·40개까지). SDK가 버전마다 x-stainless-* 헤더를 더해도 막히지 않게. 권한은 출입증으로 확인
+- 시험: `worker/test.mjs` 15개(6MB 본문, 오류 시 CORS 헤더, 허용 헤더 포함), 새 `worker/e2e-cors.mjs`(중계 서버를 다른 출처의 진짜 HTTP 서버로 띄워 브라우저 CORS 검사를 그대로 거침 — Claude 모델 확인·스트리밍·NovelAI). `worker/e2e.mjs`는 요청을 가로채 사전 요청을 건너뛰어 이런 문제를 못 잡았음. e2e CI에 추가

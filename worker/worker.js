@@ -64,11 +64,15 @@ async function allowLogin(env, ip, now = Date.now()) {
   return true;
 }
 
-function cors(origin) {
+// 허용 헤더: 브라우저가 사전 요청(OPTIONS)에서 묻는 헤더를 그대로 허용(Anthropic SDK가 버전마다 x-stainless-* 헤더를 더 붙임).
+// 권한은 헤더가 아니라 출입증(x-site-pass)으로 확인하므로 넓게 허용해도 안전함
+const BASE_HEADERS = 'content-type, x-site-pass, x-api-key, authorization, anthropic-version, anthropic-beta, anthropic-dangerous-direct-browser-access, accept';
+function cors(origin, asked = '') {
+  const want = String(asked).toLowerCase().split(',').map(s => s.trim()).filter(h => /^[a-z0-9-]{1,64}$/.test(h)).slice(0, 40);
   return {
     'Access-Control-Allow-Origin': origin, Vary: 'Origin',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'content-type, x-site-pass, x-api-key, authorization, anthropic-version, anthropic-beta, anthropic-dangerous-direct-browser-access, x-stainless-arch, x-stainless-lang, x-stainless-os, x-stainless-package-version, x-stainless-retry-count, x-stainless-runtime, x-stainless-runtime-version, x-stainless-timeout, x-stainless-helper-method, accept',
+    'Access-Control-Allow-Headers': [...new Set([...BASE_HEADERS.split(', '), ...want])].join(', '),
     'Access-Control-Expose-Headers': 'request-id, retry-after',
     'Access-Control-Max-Age': '86400',
   };
@@ -95,10 +99,15 @@ async function toAnthropic(req, env, path, h) {
   if (req.method === 'POST') {
     const r = await readBody(req, 8 << 20);
     if (r.tooBig) return fail(413, 'too_large', '요청이 너무 커요(8MB 넘음)', h);
-    let j; try { j = JSON.parse(new TextDecoder().decode(r.buf)); } catch (_) { return fail(400, 'invalid_request_error', 'JSON이 아니에요', h); }
-    if (!models.includes(j.model)) return fail(400, 'invalid_request_error', `이 중계는 ${models.join(', ')}만 써요`, h);
+    // 본문 전체를 JSON으로 풀지 않음: 무료 요금제는 요청마다 CPU 10ms라 큰 장면 자료를 풀면 한도를 넘어 CORS 없는 오류가 남.
+    // SDK·사이트 코드는 model·max_tokens를 맨 앞에 보내므로 앞 8KB에서 최상위 키(따옴표가 이스케이프되지 않은 것)만 찾음
+    const head = new TextDecoder().decode(new Uint8Array(r.buf, 0, Math.min(r.buf.byteLength, 8192)));
+    if (!/^\s*\{/.test(head)) return fail(400, 'invalid_request_error', 'JSON이 아니에요', h);
+    const model = /(?<!\\)"model"\s*:\s*"([^"\\]{1,100})"/.exec(head)?.[1];
+    if (!models.includes(model)) return fail(400, 'invalid_request_error', `이 중계는 ${models.join(', ')}만 써요(model은 본문 앞쪽에)`, h);
     const cap = +env.MAX_TOKENS || 64000;
-    if (path === '/v1/messages' && !(j.max_tokens > 0 && j.max_tokens <= cap)) return fail(400, 'invalid_request_error', `max_tokens는 1~${cap}`, h);
+    const maxTok = +(/(?<!\\)"max_tokens"\s*:\s*(\d{1,9})/.exec(head)?.[1] || 0);
+    if (path === '/v1/messages' && !(maxTok > 0 && maxTok <= cap)) return fail(400, 'invalid_request_error', `max_tokens는 1~${cap}(본문 앞쪽에)`, h);
     body = r.buf;
   } else if (getModel[1] && !models.includes(getModel[1].slice(1))) return fail(404, 'not_found', '중계하지 않는 모델이에요', h);
   const fwd = new Headers({ 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': req.headers.get('anthropic-version') || '2023-06-01' });
@@ -125,12 +134,24 @@ function relay(r, h, keep) {
 }
 
 export default {
+  // 안에서 오류가 나도 CORS 헤더를 붙여 돌려줌 → 브라우저에 '네트워크 오류' 대신 실제 원인이 보임
   async fetch(req, env) {
+    try { return await handle(req, env); }
+    catch (e) {
+      const origin = req.headers.get('origin') || '';
+      const ok = list(env.ALLOWED_ORIGINS, DEFAULT_ORIGINS).includes(origin);
+      return fail(502, 'proxy_error', `중계 서버 오류: ${String(e?.message || e).slice(0, 200)}`, ok ? cors(origin) : {});
+    }
+  },
+};
+
+async function handle(req, env) {
+  {
     const url = new URL(req.url);
     const origin = req.headers.get('origin') || '';
     const allowed = list(env.ALLOWED_ORIGINS, DEFAULT_ORIGINS);
     if (!allowed.includes(origin)) return fail(403, 'forbidden_origin', '허용하지 않은 사이트에서 온 요청이에요');
-    const h = cors(origin);
+    const h = cors(origin, req.headers.get('access-control-request-headers'));
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
     if (!env.SITE_PASSWORD || !env.TOKEN_SECRET || String(env.TOKEN_SECRET).length < 32)
       return fail(503, 'not_configured', '중계 서버 설정이 끝나지 않았어요(SITE_PASSWORD · 32자 이상 TOKEN_SECRET)', h);
@@ -151,7 +172,7 @@ export default {
     if (url.pathname.startsWith('/anthropic/')) return toAnthropic(req, env, url.pathname.slice('/anthropic'.length), h);
     if (url.pathname.startsWith('/nai/')) return toNovelAI(req, env, url.pathname.slice('/nai'.length), h);
     return fail(404, 'not_found', '없는 경로예요', h);
-  },
-};
+  }
+}
 
 export const _test = { issue, verify, passwordOk, tries };

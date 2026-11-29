@@ -27,7 +27,7 @@ node rough/test_engine.js             # 엔진 단위 테스트 (소품·동작 
 python3 tools/build_app.py --check    # app.js가 rough/src 조각과 같은지
 node tools/check_sfx_rules.js         # 효과음 추천 규칙
 node tests/e2e/run.js [이름 일부]     # 브라우저 회귀 테스트 (Playwright 필요)
-node worker/test.mjs && node worker/e2e.mjs   # 사이트 비번 중계 서버
+node worker/test.mjs && node worker/e2e.mjs && node worker/e2e-cors.mjs   # 사이트 비번 중계 서버(e2e-cors는 실제 CORS)
 ```
 엔진·규칙을 고쳤으면 `node tools/eval_actions.js --all`, `node tools/eval_props.js --all`로 정확도가 떨어지지 않았는지도 봅니다. 확인용(holdout) 세트는 규칙을 고칠 때 보지 않습니다.
 
