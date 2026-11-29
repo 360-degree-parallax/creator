@@ -5,7 +5,7 @@
    같은 파일이 planning/site/pass.js에도 있음(둘을 같이 고침) */
 (function (G) {
   'use strict';
-  const PROXY = ''; // 중계 서버 주소. 배포 뒤 예: 'https://parallax-api.이름.workers.dev'
+  const PROXY = 'https://parallax-api.66everlast99.workers.dev'; // 중계 서버 주소(worker/). 비우면 꺼짐 → 내 키
   const STORE = 'parallax-pass', SENTINEL = 'pass:site';
   const ls = { get() { try { return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (_) { return null; } },
     set(v) { try { v ? localStorage.setItem(STORE, JSON.stringify(v)) : localStorage.removeItem(STORE); } catch (_) {} } };
