@@ -128,6 +128,9 @@ test('NovelAI 연결: 캐릭터 시트·NovelAI 컷을 바로 생성해 칸에 �
   await p.waitForFunction(() => !!IMG.char['준'], null, { timeout: 8000 });
   assert(sent.length === 1 && sent[0].auth === 'Bearer pst-test' && /character sheet/.test(sent[0].body.input) && sent[0].body.model === 'nai-diffusion-4-5-full', '시트 요청');
   await p.click('#conti [data-ctgen="0"][data-v="nai"]'); await p.waitForTimeout(300);
+  assert(await ev(() => /무료/.test(document.querySelector('#conti [data-naigencut="0"] .ct-cost')?.textContent || '') && NAI_REF === false), '캐릭터 참고 기본 끔 → Opus 무료 표시');
+  await p.click('#conti [data-nairef]'); await p.waitForTimeout(300);
+  assert(await ev(() => NAI_REF === true && /Anlas/.test(document.querySelector('#conti [data-naigencut="0"] .ct-cost')?.textContent || '')), '캐릭터 참고 켜면 Anlas 표시');
   await p.click('#conti [data-naigencut="0"]');
   await p.waitForFunction(() => !!cutImg(SCUR, 0, state.panels[0]), null, { timeout: 8000 });
   const b2 = sent[1].body.parameters;

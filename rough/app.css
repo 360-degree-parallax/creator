@@ -1505,3 +1505,8 @@ button.ct-prop{border:0;cursor:pointer;font:inherit;font-size:11px}.ct-prop.off{
 #conti .ct-pein{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--bg);color:var(--t1);font:13px/1.6 var(--font);resize:vertical}
 #conti .ct-peact{display:flex;justify-content:flex-end;gap:6px;margin-top:6px}
 #conti .ct-peact .btn.dark{color:var(--blue,#2d71f7);font-weight:700}
+/* NovelAI 예상 비용 · 캐릭터 참고 켜기 */
+.ct-cost{font-size:11px;font-weight:600;margin-left:4px;opacity:.85}
+.ct-cost.free{color:var(--ok,#16a34a)}
+#conti .ct-nairef{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+#conti .ct-nairef small{color:var(--t3);font-size:11px}
