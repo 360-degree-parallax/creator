@@ -7,7 +7,8 @@ import worker from './worker.js';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PROXY = 'https://parallax-api.test.workers.dev';
+// pass.js에 적힌 실제 주소를 그대로 씀(페이지 CSP가 그 주소만 허용). 요청은 Playwright가 가로채 이 worker.js로 처리 → 실제 서버로 나가지 않음
+const PROXY = /const PROXY = '([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'rough/pass.js'), 'utf8'))?.[1] || 'https://parallax-api.test.workers.dev';
 const env = { SITE_PASSWORD: 'open sesame 42', TOKEN_SECRET: 's'.repeat(48), ANTHROPIC_API_KEY: 'sk-ant-REAL-KEY', NOVELAI_TOKEN: 'pst-REAL-TOKEN' };
 const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex');
 const upstream = [];
@@ -23,7 +24,7 @@ env.ALLOWED_ORIGINS = base;
 const assert = (c, m) => { if (!c) throw new Error(m); };
 const b = await chromium.launch(); const p = await b.newPage(); const errs = [];
 p.on('pageerror', e => errs.push(e.message));
-await p.route('**/rough/pass.js', async r => { const t = fs.readFileSync(path.join(ROOT, 'rough/pass.js'), 'utf8').replace("const PROXY = '';", `const PROXY = '${PROXY}';`); await r.fulfill({ body: t, contentType: 'text/javascript' }); });
+await p.route('**/rough/pass.js', async r => { const t = fs.readFileSync(path.join(ROOT, 'rough/pass.js'), 'utf8').replace(/const PROXY = '[^']*'/, `const PROXY = '${PROXY}'`); await r.fulfill({ body: t, contentType: 'text/javascript' }); });
 await p.route(PROXY + '/**', async r => { const q = r.request();
   const res = await worker.fetch(new Request(q.url(), { method: q.method(), headers: q.headers(), body: ['GET', 'HEAD'].includes(q.method()) ? undefined : q.postDataBuffer() }), env);
   await r.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: Buffer.from(await res.arrayBuffer()) }); });

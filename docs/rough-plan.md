@@ -1349,3 +1349,8 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - GPT 프롬프트를 태그 칸처럼 쉼표로 쪼개 흐리게 보이던 것 → 문장 그대로, 칸 높이 340px 넘으면 칸 안에서 스크롤
 - 작화 인물 태그 줄: 「시트 프롬프트」가 들어가며 「지우기」가 아래 줄로 밀리던 것 → 한 줄
 - 씬 머리 「컷 생성」 선택을 비율 기준 줄로 옮김(머리 줄이 넘치던 것), 그림체 칸 위 간격
+
+## 156. 사이트 비번 켬: 중계 서버 주소 연결(2026-11-29)
+- `rough/pass.js`·planning `site/pass.js`의 `PROXY`를 `https://parallax-api.66everlast99.workers.dev`로(§153). 주소는 비밀이 아님. Worker는 Cloudflare Workers Builds가 이 저장소 `worker/`를 main에서 배포(Root directory `worker`, `npx wrangler deploy`)
+- CSP connect-src를 `https://*.workers.dev` 대신 이 주소 하나로 좁힘
+- 회귀 테스트(`tests/e2e/run.js`)는 시험 서버가 `pass.js`의 PROXY를 비워 내보냄(비번 창 없이 예전 흐름). `worker/e2e.mjs`는 pass.js의 실제 주소를 읽어 가로채 시험(실제 서버로 나가지 않음)
