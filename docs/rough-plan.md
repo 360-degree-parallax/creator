@@ -1338,3 +1338,8 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - 화면: 처음 열 때 비번 창(‘내 API 키 쓰기’를 고르면 이 탭에서는 다시 안 물음), 키 표시는 ‘사이트 비번’, NovelAI 창에 ‘사이트 비번으로 연결됨’. CSP connect-src에 `https://*.workers.dev`
 - 시험: `node worker/test.mjs`(서버 12개), `node worker/e2e.mjs`(브라우저로 비번 → Claude SDK·NovelAI 생성이 중계를 거치고 진짜 키가 브라우저에 없는지, 10개). e2e CI에 추가
 - 실제 Cloudflare·Anthropic·NovelAI로는 아직 시험 안 함. 배포·비밀값 넣기는 `worker/README.md`, 배포 주소를 `PROXY`에 넣어야 켜짐
+
+## 154. 사이트 비번 켬: 중계 서버 주소 연결(2026-11-29)
+- `rough/pass.js`·planning `site/pass.js`의 `PROXY`를 `https://parallax-api.66everlast99.workers.dev`로(§153). 주소는 비밀이 아님
+- CSP connect-src를 `https://*.workers.dev` 대신 이 주소 하나로 좁힘
+- 회귀 테스트(`tests/e2e/run.js`)는 시험 서버가 `pass.js`의 PROXY를 비워 내보냄(비번 창 없이 예전 흐름). `worker/e2e.mjs`는 pass.js의 실제 주소를 읽어 가로채 시험(실제 서버로 나가지 않음)

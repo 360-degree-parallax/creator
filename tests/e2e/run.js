@@ -10,7 +10,7 @@ function serve() {
     const s = http.createServer((q, r) => {
       const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]));
       if (!f.startsWith(ROOT)) { r.writeHead(403); return r.end(); }
-      fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, {'content-type': TYPES[path.extname(f)] || 'application/octet-stream'}); r.end(b); });
+      fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } if (f.endsWith(path.join('rough', 'pass.js'))) b = String(b).replace(/const PROXY = '[^']*'/, "const PROXY = ''"); /* 사이트 비번은 끔(worker/e2e.mjs가 따로 시험) */ r.writeHead(200, {'content-type': TYPES[path.extname(f)] || 'application/octet-stream'}); r.end(b); });
     }).listen(0, () => res(s));
   });
 }
