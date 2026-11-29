@@ -120,7 +120,7 @@ function openLearned(){let d=$('#learndlg');if(!d){d=document.createElement('dia
 // 자동 생성: 켜면 API 키가 있을 때 콘티에서 그 씬 프롬프트가 없거나 예전 것이면 Claude로 한 번 만듦(씬 글이 바뀌면 다시)
 var NAI_AUTO=false;try{NAI_AUTO=localStorage.getItem('rough-nai-auto')==='1'}catch(_){}
 let NAI_AUTO_T=0,NAI_AUTO_TRIED='';
-function naiAutoSoon(){if(!NAI_AUTO||!AIKEY||naiBusy||VIEW!=='layout'||!state.panels.length)return;const a=ainFor();if(a&&!a.stale)return;
+function naiAutoSoon(){if(!NAI_AUTO||needKey()||naiBusy||VIEW!=='layout'||!state.panels.length)return;const a=ainFor();if(a&&!a.stale)return;
   const sig=SCENES[SCUR].id+':'+sigOf(naiPayload());if(NAI_AUTO_TRIED===sig)return;clearTimeout(NAI_AUTO_T);NAI_AUTO_T=setTimeout(()=>{if(VIEW!=='layout'||naiBusy)return;NAI_AUTO_TRIED=sig;naiRefine()},1500)}
 // 씬 무드: 씬에 직접 정한 값(SCENES[i].mood) 또는 컷 감정에서 자동(강도 가중 30% 넘는 감정)
 const sceneMoodOf=(si,ps)=>SCENES[si]?.mood||NAI.sceneMood(ps||(si===SCUR?state.panels:panelsOf(si)));
@@ -170,7 +170,7 @@ function artSrc(name,v){if(NAITAGS[name]==null)return '자동';if(ARTGEN.chars[n
 let artBusy=false;
 async function artGen(){if(artBusy)return;const chars=naiChars().filter(c=>!/^(나|너|모두|사람들)$/.test(c.name));
   if(!chars.length&&!worldBrief()?.name){toast('캐릭터나 세계관을 먼저 적어 주세요');return}
-  if(!AIKEY){openKey(artGen);return}
+  if(needKey()){openKey(artGen);return}
   const st=t=>{const e=$('#artst');if(e)e.textContent=t};artBusy=true;const btn=document.querySelector('[data-act="artgen"]');if(btn)btn.disabled=true;
   const payload={world:worldBrief(),style:NAISTYLE===NAI_STYLE_DEF?'':NAISTYLE,chars:chars.map(c=>({name:c.name,gender:c.body==='male'?'male':'female',look:c.look||'',tags:NAITAGS[c.name]??NAI.lookTags(c.look).join(', ')}))};
   let mod;try{mod=await import('./claude.js');const r=await mod.genArt(AIKEY,payload,{onStatus:st});st('');artCompare(r,chars)}
@@ -193,7 +193,7 @@ const ctNote=i=>(CTNOTE[SCENES[SCUR].id]||{})[i]||'';
 function setCtNote(i,v){const sid=SCENES[SCUR].id,m=CTNOTE[sid]||={};if(v.trim())m[i]=v;else delete m[i];if(!Object.keys(m).length)delete CTNOTE[sid];try{localStorage.setItem('rough-ct-note',JSON.stringify(CTNOTE))}catch(_){}}
 const withNotes=pl=>({...pl,cuts:pl.cuts.map(c=>{const n=ctNote(c.n-1).trim();return n?{...c,note:n}:c})});
 async function naiRefine(){if(naiBusy)return;if(!state.panels.length){toast('컷이 없어요');return}if(ensureProps(CUTS).added.length)compute(false);
-  if(!AIKEY){openKey(naiRefine);return}const st=t=>{$('#naist').textContent=t;NAI_MSG=t;naiBtnSync()};naiBusy=true;NAI_ERR=false;NAI_DONE=0;$('#naibtn').disabled=true;st('Claude에 보내는 중… 컷이 많으면 1분 안팎 걸려요');const sid=SCENES[SCUR].id,payload=naiPayload();
+  if(needKey()){openKey(naiRefine);return}const st=t=>{$('#naist').textContent=t;NAI_MSG=t;naiBtnSync()};naiBusy=true;NAI_ERR=false;NAI_DONE=0;$('#naibtn').disabled=true;st('Claude에 보내는 중… 컷이 많으면 1분 안팎 걸려요');const sid=SCENES[SCUR].id,payload=naiPayload();
   let mod;try{mod=await import('./claude.js');await loadCutText();const send=withDb(withNotes(payload)),r=await mod.refineNai(AIKEY,send,{onStatus:st});
     {const got=new Set((r.cuts||[]).map(c=>c.n)),miss=send.cuts.map(c=>c.n).filter(n=>!got.has(n));if(miss.length&&mod.refineNaiCuts){try{st(`빠진 컷 ${miss.join(', ')}번을 한 번 더 받는 중`);const r2=await mod.refineNaiCuts(AIKEY,send,miss,{onStatus:st});r.cuts=[...(r.cuts||[]),...r2.cuts];r.props=[...(r.props||[]),...r2.props];r.actions=[...(r.actions||[]),...r2.actions];r.places=[...(r.places||[]),...r2.places]}catch(e){console.warn(e)}}}const np=savePropTags(r.props),nl=learnActions([...(r.actions||[]),...(r.places||[]).map(x=>({...x,kind:'place'}))]);if(nl)setTimeout(()=>toast(`새 동작 ${nl}개를 배웠어요 · 다음부터 규칙 초안에도 들어가요`,2400),2800);
     AIN[sid]={sig:sigOf(np?naiPayload():payload),cuts:r.cuts,model:r.model,at:Date.now()};try{localStorage.setItem('rough-ai-nai',JSON.stringify(AIN))}catch(_){}
@@ -230,12 +230,14 @@ function ctClearCopied(){CT_COPIED.clear();if(target&&target.kind==='cut')target
 // 프롬프트 칸: 모든 컷에 똑같이 붙는 화풍 태그는 흐리게(복사에는 그대로 들어감)
 // NovelAI 바로 생성: 영구 API 토큰(pst-…)은 이 브라우저에만 저장. 캐릭터 시트·NovelAI 방식 컷을 툴에서 바로 만들어 칸에 넣음
 var NAIKEY='';try{NAIKEY=localStorage.getItem('rough-nai-key')||sessionStorage.getItem('rough-nai-key')||''}catch(_){}
+if(SV)NAIKEY=SP_KEY;  // 중계 서버 모드: NovelAI도 Cloudflare 토큰으로
 var NAI_REF=true;try{NAI_REF=localStorage.getItem('rough-nai-ref')!=='0'}catch(_){}
 const NAI_GEN=new Map();  // 'sheet:이름' | 'cut:번호' → 상태 글
 function setNaiKey(k,keep){NAIKEY=k;if(isPassKey(k))return;try{localStorage.removeItem('rough-nai-key');sessionStorage.removeItem('rough-nai-key');if(k)(keep?localStorage:sessionStorage).setItem('rough-nai-key',k)}catch(_){}}
 // 사이트 비번: 출입증이 있으면 키를 넣지 않은 쪽(Claude·NovelAI)을 중계 서버로. 출입증이 사라지면(만료·비번 바뀜) 되돌림
 function passApply(){if(!SP?.valid())return false;if(!AIKEY&&SP.has('claude'))AIKEY=SP_KEY;if(!NAIKEY&&SP.has('nai'))NAIKEY=SP_KEY;renderKey();if(VIEW==='layout')renderConti();return true}
-if(SP?.on)setTimeout(()=>{SP.onChange(s=>{if(s)return;if(isPassKey(AIKEY))AIKEY='';if(isPassKey(NAIKEY))NAIKEY='';renderKey();if(VIEW==='layout')renderConti()});
+if(SP?.on)setTimeout(()=>{SP.onChange(s=>{if(s||SV)return;if(isPassKey(AIKEY))AIKEY='';if(isPassKey(NAIKEY))NAIKEY='';renderKey();if(VIEW==='layout')renderConti()});
+  if(SV&&!SP.valid()){let skip=false;try{skip=sessionStorage.getItem('pass-skip')==='1'}catch(_){}if(!skip)setTimeout(()=>SP.prompt().then(ok=>{if(ok){passApply();toast('사이트 비번으로 들어왔어요')}else try{sessionStorage.setItem('pass-skip','1')}catch(_){}}),400);return}
   if(!passApply()&&!AIKEY){let skip=false;try{skip=sessionStorage.getItem('pass-skip')==='1'}catch(_){}
     if(!skip)setTimeout(()=>SP.prompt().then(ok=>{if(ok&&passApply())toast('사이트 비번으로 들어왔어요');else try{sessionStorage.setItem('pass-skip','1')}catch(_){}}),400)}},0)
 function openNaiKey(then){let d=$('#naikeydlg');if(!d){d=document.createElement('dialog');d.id='naikeydlg';d.className='keydlg';document.body.appendChild(d)}
@@ -249,14 +251,15 @@ function openNaiKey(then){let d=$('#naikeydlg');if(!d){d=document.createElement(
   d.onclick=e=>{const k=e.target.closest('[data-r]')?.dataset.r;if(!k)return;
     if(k==='go'){const v=$('#naikin').value.trim()||(viaPass?SP_KEY:'');setNaiKey(v,$('#naikeep').checked);NAI_REF=$('#nairef').checked;try{localStorage.setItem('rough-nai-ref',NAI_REF?'1':'0')}catch(_){}d.close();renderConti();toast(v?'NovelAI를 연결했어요':'토큰을 비웠어요');if(v&&then)then();return}
     if(k==='del'){setNaiKey('');d.close();renderConti();toast('NovelAI 토큰을 지웠어요');return}d.close()};d.showModal();setTimeout(()=>$('#naikin').focus(),0)}
-const naiBusyBtn=(key,label,attr)=>{const st=NAI_GEN.get(key);return `<button type="button" class="tpill${st?' busy':''}" ${attr}${st?' disabled':''} title="NovelAI로 바로 만들어 칸에 넣어요${NAIKEY?'':' · 처음엔 NovelAI 토큰을 넣어요'}">${st?`<i class="spin" aria-hidden="true"></i>${esc(st)}`:label}</button>`};
+const naiBusyBtn=(key,label,attr)=>{const st=NAI_GEN.get(key);return `<button type="button" class="tpill${st?' busy':''}" ${attr}${st?' disabled':''} title="NovelAI로 바로 만들어 칸에 넣어요${SV?' · 사이트 비번(Cloudflare 중계)으로':NAIKEY?'':' · 처음엔 NovelAI 토큰을 넣어요'}">${st?`<i class="spin" aria-hidden="true"></i>${esc(st)}`:label}</button>`};
 async function naiRun(key,opts,done){if(NAI_GEN.has(key))return;const again=()=>naiRun(key,opts,done);
+  if(SV&&!SP.valid()){SP.prompt().then(ok=>{if(ok){passApply();again()}});return}
   if(!NAIKEY){if(SP?.on&&!SP.valid()){SP.prompt().then(ok=>{if(ok&&passApply()&&NAIKEY)again();else openNaiKey(again)});return}openNaiKey(again);return}
   const API=window.RoughNaiApi;if(!API){toast('NovelAI 모듈을 불러오지 못했어요');return}
   const st=t=>{NAI_GEN.set(key,t);const b=document.querySelector(`[data-naigenkey="${CSS.escape(key)}"]`);if(b)b.innerHTML=`<i class="spin" aria-hidden="true"></i>${esc(t)}`};
   NAI_GEN.set(key,'준비 중');renderConti();
   try{const c=API.cost(API.payload(opts));st(`생성 중 · 약 ${c.anlas} Anlas`);const blob=await API.generate(NAIKEY,opts,{onStatus:st});await done(new File([blob],key.replace(/[^\w가-힣]+/g,'-')+'.png',{type:'image/png'}));toast('NovelAI 그림을 넣었어요')}
-  catch(err){console.warn(err);toast(err.message||'NovelAI 생성 실패',4200);if(err.status===401){if(err.pass)SP?.prompt(err.message).then(ok=>ok&&passApply());else openNaiKey()}}
+  catch(err){console.warn(err);toast(err.message||'NovelAI 생성 실패',4200);if(err.status===401){if(err.pass||SV)SP?.prompt(err.message).then(ok=>ok&&passApply());else openNaiKey()}}
   finally{NAI_GEN.delete(key);if(VIEW==='layout')renderConti()}}
 async function naiGenSheet(n){const c=naiChars().find(x=>x.name===n)||{name:n},sp=NAI.sheetPrompt(c,NAITAGS[n]??NAI.lookTags(c.look).join(', '),NAISTYLE);
   await naiRun('sheet:'+n,{prompt:sp.base,artist:NAIARTIST,negative:sp.uc,width:832,height:1216,ucPreset:true},f=>attach(f,{kind:'char',key:n}))}
@@ -283,7 +286,7 @@ function renderConti(){const el=$('#conti');if(!el)return;const ps=state.panels,
   const has=L.map(({p,i})=>!!cutImg(SCUR,i,p));
   const n=ps.length,pct=Math.round(done/n*100);
   // 버튼: 작화 프롬프트 생성(작화 설정 카드) · 컷 프롬프트 생성(여기). 여러 장 넣기는 그림 칸에 여러 장 끌어다 놓기로
-  const head=`<div class="ct-head"><div class="ct-hrow"><h2 data-work>${esc(sc.title||'제목 없는 씬')}</h2><span class="grow"></span><button class="link" data-act="naikey" title="NovelAI 영구 API 토큰으로 캐릭터 시트·NovelAI 컷을 툴에서 바로 만들어요">${NAIKEY?'NovelAI 연결됨':'NovelAI 연결'}</button><button class="link" data-act="naidown" title="이 씬 모든 컷 프롬프트를 txt로">프롬프트 저장</button><label class="ct-auto" title="켜면 API 키가 있을 때 이 씬 프롬프트가 없거나 씬 글이 바뀐 뒤 콘티에 오면 Claude로 자동으로 만들어요(씬마다 한 번)"><input type="checkbox" data-naiauto${NAI_AUTO?' checked':''}> 자동</label><button class="link" data-act="learned" title="Claude가 새로 옮겨 규칙 사전에 더한 동작 · 파일로 내보내기·가져오기">배운 동작 ${LEARNED.length+LEARNED_BUILTIN.filter(x=>!LEARNED.some(y=>y.ko===x.ko)).length}</button><button class="tpill" data-act="nairefine">컷 프롬프트 생성</button></div><div class="ct-ratio"><label title="이 씬 컷의 기본 생성 방식 · 컷마다 바꿀 수 있어요">컷 생성 <select data-scgen aria-label="이 씬 컷 생성 방식"><option value="gpt"${(sc.gen||'gpt')==='gpt'?' selected':''}>GPT (캐릭터 시트 참고)</option><option value="nai"${sc.gen==='nai'?' selected':''}>NovelAI</option></select></label><label>컷 비율 기준 <select data-ratioref aria-label="컷 비율 기준">${ratioOptions()}</select></label><small>${ratioNote()}</small><label class="ct-fit" title="켜면 그림을 넣은 컷도 칸 높이를 컷 비율로 두고 그림을 칸에 꽉 채워 잘라요 · 끄면 넣은 그림 비율대로 칸 높이가 바뀌어요"><input type="checkbox" data-fitratio${FIT_RATIO?' checked':''}> 넣은 그림도 컷 비율로 맞추기</label><label class="ct-fit" title="씬 전체에 같은 색감·조명을 깔아요 · 자동은 컷 감정(강도 가중)에서 정해요"><span>씬 무드</span> <select data-scenemood aria-label="씬 무드"><option value=""${sc.mood?'':' selected'}>자동 · ${esc(NAI.sceneMood(ps))}</option>${Object.keys(NAI.SCENE_MOOD).map(k=>`<option value="${k}"${sc.mood===k?' selected':''}>${k}</option>`).join('')}</select></label><label class="ct-fit ct-lymode" title="컷 한 장 대신 배경·인물·소품 프롬프트를 따로 만들고, 넣은 그림을 레이어로 겹쳐요 · 배경은 같은 장소 컷끼리, 소품은 모든 컷이 한 장을 같이 써서 모양이 고정돼요"><input type="checkbox" data-layermode${LAYER_MODE?' checked':''}> 요소별 레이어로 뽑기</label></div><p class="ct-naist" aria-live="polite"></p>${NAISTYLE===NAI_STYLE_DEF&&!Object.keys(ARTGEN.chars).length?'<p class="ct-hint">작화 프롬프트를 먼저 만들면 컷마다 화풍이 맞춰져요</p>':''}
+  const head=`<div class="ct-head"><div class="ct-hrow"><h2 data-work>${esc(sc.title||'제목 없는 씬')}</h2><span class="grow"></span>${SV?'':`<button class="link" data-act="naikey" title="NovelAI 영구 API 토큰으로 캐릭터 시트·NovelAI 컷을 툴에서 바로 만들어요">${NAIKEY?'NovelAI 연결됨':'NovelAI 연결'}</button>`}<button class="link" data-act="naidown" title="이 씬 모든 컷 프롬프트를 txt로">프롬프트 저장</button><label class="ct-auto" title="켜면 API 키가 있을 때 이 씬 프롬프트가 없거나 씬 글이 바뀐 뒤 콘티에 오면 Claude로 자동으로 만들어요(씬마다 한 번)"><input type="checkbox" data-naiauto${NAI_AUTO?' checked':''}> 자동</label><button class="link" data-act="learned" title="Claude가 새로 옮겨 규칙 사전에 더한 동작 · 파일로 내보내기·가져오기">배운 동작 ${LEARNED.length+LEARNED_BUILTIN.filter(x=>!LEARNED.some(y=>y.ko===x.ko)).length}</button><button class="tpill" data-act="nairefine">컷 프롬프트 생성</button></div><div class="ct-ratio"><label title="이 씬 컷의 기본 생성 방식 · 컷마다 바꿀 수 있어요">컷 생성 <select data-scgen aria-label="이 씬 컷 생성 방식"><option value="gpt"${(sc.gen||'gpt')==='gpt'?' selected':''}>GPT (캐릭터 시트 참고)</option><option value="nai"${sc.gen==='nai'?' selected':''}>NovelAI</option></select></label><label>컷 비율 기준 <select data-ratioref aria-label="컷 비율 기준">${ratioOptions()}</select></label><small>${ratioNote()}</small><label class="ct-fit" title="켜면 그림을 넣은 컷도 칸 높이를 컷 비율로 두고 그림을 칸에 꽉 채워 잘라요 · 끄면 넣은 그림 비율대로 칸 높이가 바뀌어요"><input type="checkbox" data-fitratio${FIT_RATIO?' checked':''}> 넣은 그림도 컷 비율로 맞추기</label><label class="ct-fit" title="씬 전체에 같은 색감·조명을 깔아요 · 자동은 컷 감정(강도 가중)에서 정해요"><span>씬 무드</span> <select data-scenemood aria-label="씬 무드"><option value=""${sc.mood?'':' selected'}>자동 · ${esc(NAI.sceneMood(ps))}</option>${Object.keys(NAI.SCENE_MOOD).map(k=>`<option value="${k}"${sc.mood===k?' selected':''}>${k}</option>`).join('')}</select></label><label class="ct-fit ct-lymode" title="컷 한 장 대신 배경·인물·소품 프롬프트를 따로 만들고, 넣은 그림을 레이어로 겹쳐요 · 배경은 같은 장소 컷끼리, 소품은 모든 컷이 한 장을 같이 써서 모양이 고정돼요"><input type="checkbox" data-layermode${LAYER_MODE?' checked':''}> 요소별 레이어로 뽑기</label></div><p class="ct-naist" aria-live="polite"></p>${NAISTYLE===NAI_STYLE_DEF&&!Object.keys(ARTGEN.chars).length?'<p class="ct-hint">작화 프롬프트를 먼저 만들면 컷마다 화풍이 맞춰져요</p>':''}
     <p class="ct-sub">${done===n?'모든 컷에 그림을 넣었어요':done?`그림 ${n-done}장만 더 넣으면 돼요`:'컷마다 프롬프트를 복사해 그림을 만들고 넣어 주세요'}${ai?(ai.stale?' · <span class="ct-warn">현재 초안을 표시 중이에요 · 컷 프롬프트를 다시 생성할 수 있어요</span>':' · 생성한 컷 프롬프트예요'):''}</p>
     <div class="ct-progw"><div class="ct-prog" role="progressbar" aria-label="그림 넣은 컷" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${done}"><i style="width:${pct}%"></i></div><span>${done}/${n}</span></div>
 </div>
@@ -567,7 +570,7 @@ const CT_MSG={};
 function ctAuto(i){const p=state.panels[i],k=cutIdxOf(p);if(!p||k<0)return;let x=CUTS[k];for(const f of ['shot','ang','emo','h'])x=writeDir(x,f,'');delete locks[p.key];if(x!==CUTS[k]){CUTS[k]=x;saveScenes()}compute(false);renderNai();toast('이 컷을 엔진 값으로 되돌렸어요')}
 // Claude가 지은 소품 태그: 설정집에 태그가 비어 있는 소품만 저장 → 그 뒤로 모든 컷·씬에 같은 태그(고정)
 function savePropTags(list){let n=0;for(const x of list||[]){const e=propOf(x.name),t=String(x.tags||'').trim();if(e&&t&&!loreTagList(e).length){e.tags=t;n++}}if(n){saveWorld();if(VIEW==='world')renderWorld()}return n}
-async function contiRegenCut(i,req){if(CT_BUSY.has(i))return;if(!AIKEY){openKey(()=>contiRegenCut(i,req));return}
+async function contiRegenCut(i,req){if(CT_BUSY.has(i))return;if(needKey()){openKey(()=>contiRegenCut(i,req));return}
   setCtNote(i,req);CT_BUSY.add(i);CT_MSG[i]='Claude에 보내는 중…';renderConti();const sid=SCENES[SCUR].id,payload=naiPayload();
   let mod;try{mod=await import('./claude.js');await loadCutText();const r=await mod.refineNaiCut(AIKEY,withDb(payload),i+1,req,{onStatus:t=>{CT_MSG[i]=t;const x=$('#conti')?.querySelector(`.ct-edit[data-i="${i}"] .ct-edst`);if(x)x.textContent=t}});
     const wasFresh=prev0=>prev0&&!ainFor()?.stale,prev=AIN[sid],fresh=wasFresh(prev);savePropTags(r.props);learnActions([...(r.actions||[]),...(r.places||[]).map(x=>({...x,kind:'place'}))]);

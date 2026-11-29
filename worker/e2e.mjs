@@ -30,10 +30,14 @@ await p.route(PROXY + '/**', async r => { const q = r.request();
 let n = 0; const ok = m => { n++; console.log('✓', m); };
 try {
   await p.goto(base + '/rough/index.html'); await p.waitForSelector('.passdlg[open]', { timeout: 8000 }); ok('처음 접속하면 비번 창');
+  assert(!(await p.isVisible('.passdlg [data-own]')), '내 API 키 쓰기 없음'); ok('중계 서버 모드: 비번 창에 「내 API 키 쓰기」 없음');
   await p.fill('.passdlg input', 'wrong'); await p.click('.passdlg .go'); await p.waitForFunction(() => /맞지 않아요/.test(document.querySelector('.passdlg .perr').textContent));
   ok('틀린 비번 → 오류 글');
   await p.fill('.passdlg input', env.SITE_PASSWORD); await p.click('.passdlg .go'); await p.waitForSelector('.passdlg', { state: 'detached' });
   assert(await p.evaluate(() => AIKEY === 'pass:site' && NAIKEY === 'pass:site'), 'Claude·NovelAI 모두 중계로'); ok('맞는 비번 → Claude·NovelAI 중계로');
+  await p.evaluate(() => showView('layout')); await p.waitForTimeout(600);
+  assert(await p.evaluate(() => ![...document.querySelectorAll('[data-keybtn], .pkey, [data-act="naikey"]')].some(e => e.offsetParent !== null)), '키 입력 버튼이 안 보임'); ok('키 입력·NovelAI 연결 버튼 숨김');
+  await p.evaluate(() => showView('write'));
   const stored = await p.evaluate(() => JSON.stringify({ ...localStorage }));
   assert(!stored.includes('REAL'), '브라우저 저장소에 키 없음'); assert(!(await p.evaluate(() => document.documentElement.outerHTML)).includes('REAL'), '페이지에 키 없음'); ok('브라우저에 진짜 키가 없음');
   assert(await p.evaluate(async () => { const m = await import('./claude.js'); return m.check(AIKEY); }), 'Claude 확인'); ok('Claude SDK가 중계 서버를 거쳐 응답 받음');
@@ -44,7 +48,7 @@ try {
   assert(!(await p.$('.passdlg[open]')) && await p.evaluate(() => AIKEY === 'pass:site'), '다시 열면 비번 안 물음'); ok('다시 열어도 기억(출입증)');
   await p.evaluate(() => localStorage.setItem('parallax-pass', JSON.stringify({ ...JSON.parse(localStorage.getItem('parallax-pass')), token: 'bad.token' })));
   const msg = await p.evaluate(async () => { const m = await import('./claude.js'); try { await m.check(AIKEY); return 'no error'; } catch (e) { return m.explain(e); } });
-  assert(/만료/.test(msg), '만료 안내: ' + msg); assert(await p.evaluate(() => !localStorage.getItem('parallax-pass') && AIKEY === ''), '출입증 지우고 키 비움'); ok('출입증이 틀리면 지우고 다시 비번');
+  assert(/만료/.test(msg), '만료 안내: ' + msg); assert(await p.evaluate(() => !localStorage.getItem('parallax-pass') && AIKEY === 'pass:site' && needKey()), '출입증 지우고 다음에 쓸 때 비번'); ok('출입증이 틀리면 지우고 다시 비번');
   assert(!errs.length, '페이지 오류: ' + errs.join(' | ')); ok('페이지 오류 없음');
   console.log(`사이트 비번 흐름 ${n}개 통과`);
 } finally { await b.close(); srv.close(); }

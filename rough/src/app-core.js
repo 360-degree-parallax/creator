@@ -640,12 +640,16 @@ let AIKEY='';
 try{AIKEY=localStorage.getItem('rough-ai-key')||sessionStorage.getItem('rough-ai-key')||''}catch(_){}
 // API 키 보안 입력창: Claude 키 형식만 받고, 저장 전에 Anthropic에 확인
 const SP=window.SitePass,SP_KEY=SP?SP.SENTINEL:'pass:site',isPassKey=k=>k===SP_KEY;
+// 중계 서버 모드(pass.js의 PROXY가 있음): Claude·NovelAI 키는 Cloudflare에만. 키 입력 버튼을 숨기고, 쓸 때 출입증이 없으면 사이트 비번만 물음
+const SV=!!SP?.on;if(SV){AIKEY=SP_KEY;document.documentElement.classList.add('sv')}
+const needKey=()=>!AIKEY||(isPassKey(AIKEY)&&!SP?.valid());
 const maskKey=k=>isPassKey(k)?'사이트 비번':k?`${k.slice(0,7)}…${k.slice(-4)}`:'';
-function setKey(k,keep){if(!k&&isPassKey(AIKEY))SP?.logout();if(isPassKey(k)){AIKEY=k;renderKey();return}AIKEY=k;try{localStorage.removeItem('rough-ai-key');sessionStorage.removeItem('rough-ai-key');if(k)(keep==='session'?sessionStorage:localStorage).setItem('rough-ai-key',k)}catch(_){}renderKey()}
+function setKey(k,keep){if(SV){if(!k)SP.logout();AIKEY=SP_KEY;renderKey();return}if(!k&&isPassKey(AIKEY))SP?.logout();if(isPassKey(k)){AIKEY=k;renderKey();return}AIKEY=k;try{localStorage.removeItem('rough-ai-key');sessionStorage.removeItem('rough-ai-key');if(k)(keep==='session'?sessionStorage:localStorage).setItem('rough-ai-key',k)}catch(_){}renderKey()}
 function renderKey(){const on=!!AIKEY;document.querySelectorAll('.pkey').forEach(e=>e.classList.toggle('ok',on));document.querySelectorAll('[data-keyst]').forEach(e=>{e.textContent=on?maskKey(AIKEY):'API 키 없음';e.classList.toggle('on',on)});document.querySelectorAll('[data-keybtn]').forEach(e=>e.textContent=on?'키 변경':'API 키 입력');$('#keydel').hidden=!on}
 let keyThen=null;
 // 사이트 비번(중계 서버)이 켜져 있으면 키 창 대신 비번 창부터. '내 API 키 쓰기'를 고르면 키 창
-function openKey(then=null,msg=''){if(SP?.on&&!AIKEY&&!SP.valid()){SP.prompt(msg).then(ok=>{if(ok&&passApply()&&AIKEY){toast('사이트 비번으로 들어왔어요');then?.()}else openKeyDlg(then,msg)});return}openKeyDlg(then,msg)}
+function openKey(then=null,msg=''){if(SV){if(SP.valid()){then?.();return}SP.prompt(msg).then(ok=>{if(!ok)return;AIKEY=SP_KEY;if(typeof passApply==='function')passApply();toast('사이트 비번으로 들어왔어요');then?.()});return}
+  if(SP?.on&&!AIKEY&&!SP.valid()){SP.prompt(msg).then(ok=>{if(ok&&passApply()&&AIKEY){toast('사이트 비번으로 들어왔어요');then?.()}else openKeyDlg(then,msg)});return}openKeyDlg(then,msg)}
 function openKeyDlg(then=null,msg=''){keyThen=then;const i=$('#kin');i.value='';i.type='password';i.removeAttribute('aria-invalid');document.querySelector('[data-act=keyshow]').textContent='보기';$('#kerr').textContent=msg;$('#keyok').disabled=false;$('#keyok').textContent='확인하고 저장';
   let keep='local';try{if(sessionStorage.getItem('rough-ai-key'))keep='session'}catch(_){}document.querySelector(`#keyform [name=keep][value=${keep}]`).checked=true;$('#keydlg').showModal();setTimeout(()=>i.focus(),30)}
 function closeKey(){$('#kin').value='';$('#keydlg').close()}

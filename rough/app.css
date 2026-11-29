@@ -1489,3 +1489,5 @@ button.ct-prop{border:0;cursor:pointer;font:inherit;font-size:11px}.ct-prop.off{
 /* 그림체 칸: 화풍 칸과 간격 */
 #nsec-style #naiartist{margin-top:4px}
 #nsec-style .sh+#naiartist,#nsec-style #naistyle+.sh{margin-top:18px}
+/* 중계 서버 모드(사이트 비번): 키 입력 버튼·표시와 '내 API 키 쓰기'를 숨김 — 키는 Cloudflare에만 */
+.sv .pkey,.sv [data-keybtn],.sv [data-keyst],.sv .passdlg [data-own]{display:none!important}
