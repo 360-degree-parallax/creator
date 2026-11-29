@@ -1338,3 +1338,9 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - 화면: 처음 열 때 비번 창(‘내 API 키 쓰기’를 고르면 이 탭에서는 다시 안 물음), 키 표시는 ‘사이트 비번’, NovelAI 창에 ‘사이트 비번으로 연결됨’. CSP connect-src에 `https://*.workers.dev`
 - 시험: `node worker/test.mjs`(서버 12개), `node worker/e2e.mjs`(브라우저로 비번 → Claude SDK·NovelAI 생성이 중계를 거치고 진짜 키가 브라우저에 없는지, 10개). e2e CI에 추가
 - 실제 Cloudflare·Anthropic·NovelAI로는 아직 시험 안 함. 배포·비밀값 넣기는 `worker/README.md`, 배포 주소를 `PROXY`에 넣어야 켜짐
+
+## 154. NovelAI 그림체(작가 태그) 칸(2026-11-29)
+- 작화 「그림체 (NovelAI 작가 태그)」 칸: 화풍과 따로, NovelAI로 그리는 컷·캐릭터 시트에만 기본 프롬프트 맨 끝(화질 태그 앞)에 적은 그대로 붙음. `2::a,b::`처럼 쉼표가 든 가중치 묶음을 쪼개지 않게 태그 정리를 거치지 않음. GPT 프롬프트에는 안 들어감
+- 기본값은 작가가 준 작가 태그 묶음(브라우저 `rough-nai-artist`에 저장, 고치면 그 값)
+- NovelAI 바로 생성은 §151(내 토큰) · §153(사이트 비번 중계, Cloudflare Worker) 그대로. 따로 만들던 Cloudflare 중계는 §153과 겹쳐서 넣지 않음
+- 실제 NovelAI로는 돌려 보지 않음

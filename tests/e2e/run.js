@@ -133,6 +133,8 @@ test('NovelAI 연결: 캐릭터 시트·NovelAI 컷을 바로 생성해 칸에 �
   const b2 = sent[1].body.parameters;
   assert(b2.v4_prompt.caption.char_captions.length === 1 && /^girl/.test(b2.v4_prompt.caption.char_captions[0].char_caption) && (b2.director_reference_images || []).length === 1, '컷 요청: 인물 칸 + 캐릭터 시트 참고');
   assert(b2.width % 64 === 0 && b2.height % 64 === 0, '64 배수 크기');
+  assert(sent[0].body.input.includes('2::artist:bloodybeni::') && sent[0].body.input.includes('1::artist:soybean_(hisoybean),artist:wanke,artist:qianben_shan::') && /very aesthetic/.test(sent[0].body.input), '그림체(작가 태그)를 적은 그대로 붙임');
+  assert(await ev(() => naiCopy(naiCuts()[0].o).includes('2::artist:96yottea::') && !gptOf(naiCuts()[0]).includes('artist:')), '복사본에는 그림체, GPT 프롬프트에는 없음');
 });
 test('레퍼런스 필터(인물 수·시선)', async ({p, ev}) => {
   await ev(() => showView('webtoon')); await p.waitForTimeout(1200);

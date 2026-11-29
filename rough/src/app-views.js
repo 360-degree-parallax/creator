@@ -86,6 +86,10 @@ const NAI=window.RoughNAI;
 const NAI_STYLE_DEF='webtoon, korean webtoon, soft shading, flat color, thin lineart, muted colors, watercolor (medium)';
 let NAISTYLE=NAI_STYLE_DEF;
 try{NAISTYLE=localStorage.getItem('rough-nai-style')||NAI_STYLE_DEF}catch(_){}
+// 그림체(NovelAI 작가 태그): 화풍과 따로, NovelAI 프롬프트 맨 끝에 적은 그대로(쉼표가 든 가중치 묶음 2::a,b:: 를 쪼개지 않게 태그 정리를 거치지 않음)
+const NAI_ARTIST_DEF='cinematic lighting, 2::artist:bloodybeni::,2::artist:mery (yangmalgage)::,1::artist:soybean_(hisoybean),artist:wanke,artist:qianben_shan::,1.2::artist:blackbox(blackbox9158),artist:sukja::,0.8::artist:duckchuni,artist:dreaming_oor::,0.5::artist:zeka_(skzk_cm),artist:suwabe::,0.3::artist:zero_q_0q::year 2024, year 2025,-5::artist collaboration::,-5::unfinished::,defined jawline,close mouth, 2::artist:panni xing::, artist:mgong520, 2::artist:96yottea::, artist:nyte tyde, artist:seok98,';
+let NAIARTIST=NAI_ARTIST_DEF;try{const v=localStorage.getItem('rough-nai-artist');if(v!=null)NAIARTIST=v}catch(_){}
+const withArtist=t=>{const a=String(NAIARTIST||'').trim().replace(/,\s*$/,'');return a?String(t||'').replace(/,\s*$/,'')+', '+a:t};
 function naiChars(){return CHARS.filter(c=>c.name.trim()).map(c=>({name:c.name.trim(),aliases:String(c.aliases||'').split(/[,·]/).map(a=>a.trim()).filter(Boolean),body:c.body||'female',look:c.look||''}))}
 // 배운 동작: Claude가 컷 프롬프트를 만들며 새로 태그로 옮긴 동작(규칙 사전에 없던 것) → 이 브라우저에 쌓아 규칙 초안이 다음부터 바로 씀
 var LEARNED=[];try{LEARNED=JSON.parse(localStorage.getItem('rough-learned-actions')||'[]')}catch(_){LEARNED=[]}
@@ -199,7 +203,7 @@ $('#naiview').addEventListener('click',e=>{const b=e.target.closest('[data-v]');
 // 전체 복사: 기본 프롬프트와 캐릭터 프롬프트만, 각 줄 끝에 쉼표, 빈 줄로 구분
 // 같은 태그가 두 번 들어가면(예: 1girl, 1girl) 한 번만
 const tagDedup=t=>{const seen=new Set();return String(t).split(',').map(x=>x.trim()).filter(x=>x&&!seen.has(x.toLowerCase())&&seen.add(x.toLowerCase())).join(', ')};
-const naiCopy=o=>[o.base,...o.chars.map(c=>c.prompt)].map(t=>tagDedup(t)+',').join('\n\n');
+const naiCopy=o=>[withArtist(tagDedup(o.base)),...o.chars.map(c=>tagDedup(c.prompt))].map(t=>t.replace(/,\s*$/,'')+',').join('\n\n');
 const cutCopy=(x)=>genOf(x.i)==='gpt'?gptOf(x):naiCopy(x.o);
 // 저장: 설명 없이 프롬프트만(컷 하나 = 기본 + 인물 프롬프트를 빈 줄로, 컷 사이는 빈 줄 두 개)
 function naiText(){return naiCuts().map(x=>`[컷 ${x.i+1} · ${genOf(x.i)==='gpt'?'GPT':'NovelAI'}]\n`+cutCopy(x)).join('\n\n\n')+'\n'}
@@ -255,10 +259,10 @@ async function naiRun(key,opts,done){if(NAI_GEN.has(key))return;const again=()=>
   catch(err){console.warn(err);toast(err.message||'NovelAI 생성 실패',4200);if(err.status===401){if(err.pass)SP?.prompt(err.message).then(ok=>ok&&passApply());else openNaiKey()}}
   finally{NAI_GEN.delete(key);if(VIEW==='layout')renderConti()}}
 async function naiGenSheet(n){const c=naiChars().find(x=>x.name===n)||{name:n},sp=NAI.sheetPrompt(c,NAITAGS[n]??NAI.lookTags(c.look).join(', '),NAISTYLE);
-  await naiRun('sheet:'+n,{prompt:sp.base,negative:sp.uc,width:832,height:1216,ucPreset:true},f=>attach(f,{kind:'char',key:n}))}
+  await naiRun('sheet:'+n,{prompt:sp.base,artist:NAIARTIST,negative:sp.uc,width:832,height:1216,ucPreset:true},f=>attach(f,{kind:'char',key:n}))}
 async function naiGenCut(i){const x=naiCuts()[i];if(!x)return;const o=x.o,S=o.settings||{};
   const refs=NAI_REF&&window.RoughNaiApi?await Promise.all((o.chars||[]).map(c=>c.name).filter(n=>IMG.char[n]).slice(0,1).map(n=>RoughNaiApi.refImage(IMG.char[n].src))).catch(()=>[]):[];
-  await naiRun('cut:'+i,{prompt:o.base,negative:o.uc||'',chars:(o.chars||[]).map(c=>({prompt:c.prompt,x:c.pos?.x,y:c.pos?.y})),width:o.size.w,height:o.size.h,steps:S.steps,scale:S.guidance,sampler:S.sampler,noise:S.noise,rescale:S.rescale,refs},f=>attachCuts([f],i))}
+  await naiRun('cut:'+i,{prompt:o.base,artist:NAIARTIST,negative:o.uc||'',chars:(o.chars||[]).map(c=>({prompt:c.prompt,x:c.pos?.x,y:c.pos?.y})),width:o.size.w,height:o.size.h,steps:S.steps,scale:S.guidance,sampler:S.sampler,noise:S.noise,rescale:S.rescale,refs},f=>attachCuts([f],i))}
 // 콘티 맨 위 캐릭터 시트(NovelAI): GPT로 만드는 컷에 나오는 인물마다 시트 프롬프트 + 시트 그림 칸(넣으면 그 인물 캐릭터 이미지 = GPT 참고 이미지)
 function sheetSection(L){const names=[...new Set(L.filter(x=>genOf(x.i)==='gpt').flatMap(x=>(x.o.layerCast||[]).map(c=>c.name)))];if(!names.length)return '';
   const chars=naiChars(),miss=names.filter(n=>!IMG.char[n]);
@@ -266,7 +270,7 @@ function sheetSection(L){const names=[...new Set(L.filter(x=>genOf(x.i)==='gpt')
     <p class="hint">NovelAI에 아래 프롬프트를 넣어 인물마다 시트(흰 배경·전신 정면·옆·뒤)를 뽑고, 그 그림을 칸에 넣거나(Ctrl+V도 됨) 끌어다 놓으세요. 넣은 시트는 이 인물이 나오는 모든 GPT 컷 프롬프트에 「n번 이미지」로 연결돼요.</p>
     <div class="ct-sheetl">${names.map(n=>{const c=chars.find(x=>x.name===n)||{name:n},sp=NAI.sheetPrompt(c,NAITAGS[n]??NAI.lookTags(c.look).join(', '),NAISTYLE),im=IMG.char[n];
       return `<div class="ct-sheet" data-sheet="${esc(n)}"><div class="drop ct-sheetimg${im?' has':''}" data-sheetslot="${esc(n)}" tabindex="0" role="button" aria-label="${esc(n)} 캐릭터 시트 ${im?'바꾸기':'넣기'}">${im?`<img src="${im.src}" alt="${esc(n)} 시트">`:'<span class="ct-plus"><b>+</b>시트 넣기</span>'}</div>
-        <div class="ct-sheetp"><div class="ct-ph"><b>${esc(n)}</b>${im?'<span class="tag">시트 있음</span>':''}<button class="tpill" data-act="sheetcopy" data-n="${esc(n)}">시트 프롬프트 복사</button>${naiBusyBtn('sheet:'+n,'NovelAI로 생성',`data-naigensheet="${esc(n)}" data-naigenkey="sheet:${esc(n)}"`)}</div>${ctBlk('기본 프롬프트',sp.base)}${ctBlk('제외 태그 <small>Undesired Content</small>',sp.uc)}</div></div>`}).join('')}</div></details>`}
+        <div class="ct-sheetp"><div class="ct-ph"><b>${esc(n)}</b>${im?'<span class="tag">시트 있음</span>':''}<button class="tpill" data-act="sheetcopy" data-n="${esc(n)}">시트 프롬프트 복사</button>${naiBusyBtn('sheet:'+n,'NovelAI로 생성',`data-naigensheet="${esc(n)}" data-naigenkey="sheet:${esc(n)}"`)}</div>${ctBlk('기본 프롬프트',withArtist(sp.base))}${ctBlk('제외 태그 <small>Undesired Content</small>',sp.uc)}</div></div>`}).join('')}</div></details>`}
 function ctBlk(title,txt,dim){const tags=String(txt||'').split(/,\s*/);
   const html=tags.map((t,k)=>{const sep=k<tags.length-1?', ':'';return dim&&dim.has(t.trim().toLowerCase())?`<span class="ct-dim">${esc(t)}${sep}</span>`:esc(t)+sep}).join('');
   return `<div class="nf"><header><h4>${title}</h4><button class="btn" data-act="ncopy">복사</button></header><pre>${html}</pre></div>`}
@@ -390,7 +394,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   if(a==='nprompt'){const c=el.closest('.pcard'),b=c.querySelector('.nprompt');b.hidden=!b.hidden;el.setAttribute('aria-expanded',!b.hidden);el.textContent=b.hidden?'프롬프트':'프롬프트 접기';return}
   if(a==='ncopy')copyText(el.closest('.nf').querySelector('pre').textContent);
   else if(a==='ncopyall'){const i=+(el.dataset.i??el.closest('.pcard').querySelector('[data-cutslot]').dataset.cutslot);copyText(cutCopy(naiCuts()[i]))}
-  else if(a==='sheetcopy'){const c=naiChars().find(x=>x.name===el.dataset.n);if(c){target={kind:'char',key:c.name};const sp=NAI.sheetPrompt(c,NAITAGS[c.name]??NAI.lookTags(c.look).join(', '),NAISTYLE);copyText(sp.base+'\n\n제외 태그: '+sp.uc);toast(`${c.name} 캐릭터 시트 프롬프트를 복사했어요 · NovelAI로 뽑은 그림을 캐릭터 이미지로 넣으면 GPT 컷에 참고로 붙어요`,2800)}}
+  else if(a==='sheetcopy'){const c=naiChars().find(x=>x.name===el.dataset.n);if(c){target={kind:'char',key:c.name};const sp=NAI.sheetPrompt(c,NAITAGS[c.name]??NAI.lookTags(c.look).join(', '),NAISTYLE);copyText(withArtist(sp.base)+'\n\n제외 태그: '+sp.uc);toast(`${c.name} 캐릭터 시트 프롬프트를 복사했어요 · NovelAI로 뽑은 그림을 캐릭터 이미지로 넣으면 GPT 컷에 참고로 붙어요`,2800)}}
   else if(a==='artgen')artGen();
   else if(a==='naidown'){download(`${sceneLabel(SCENES[SCUR],SCUR)}-prompts.txt`,URL.createObjectURL(new Blob([naiText()],{type:'text/plain'})));toast('txt로 저장했어요')}
   else if(a==='naimulti'){target=null;$('#filem').click()}
@@ -400,6 +404,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   else if(a==='naireset'){delete NAITAGS[el.dataset.n];saveNaiTags();renderNai();toast(`${el.dataset.n} 태그를 지웠어요 · 특징 글에서 자동으로 만들어요`)}});
 $('#naichars').addEventListener('change',e=>{const t=e.target.closest('[data-naitag]');if(!t)return;NAITAGS[t.dataset.naitag]=t.value.trim();saveNaiTags();renderNai()});
 $('#naistyle').value=NAISTYLE;
+$('#naiartist').value=NAIARTIST;$('#naiartist').addEventListener('input',e=>{NAIARTIST=e.target.value;try{localStorage.setItem('rough-nai-artist',NAIARTIST)}catch(_){}clearTimeout(window._nart);window._nart=setTimeout(renderNai,300)});
 $('#naistyle').addEventListener('input',e=>{NAISTYLE=e.target.value;try{localStorage.setItem('rough-nai-style',NAISTYLE)}catch(_){}clearTimeout(window._nst);window._nst=setTimeout(renderNai,300)});
 
 // ---------- 데이터베이스 ----------
