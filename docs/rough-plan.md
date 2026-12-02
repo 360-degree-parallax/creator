@@ -1635,3 +1635,7 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - 상세 설정 ADetailer에 모델 · 1024 · 포지티브/네거티브 프롬프트 보기
 ## 183. 캐릭터 블록 영역별 고정 · 네거티브 고정(2026-12-02) 요청: 이 네거티브를 고정 · 이런 형태로 프롬프트 조합할 건데 영역별로 고정
 (예전 캐릭터 작업 가이드 내용 — §231에 따라 기록에서 지움)
+## 184. Forge에서 Hires 컷 생성 500 오류 고침(2026-12-02) 요청: 「SD로 생성」에 WebUI 오류 500 · argument of type 'NoneType' is not iterable
+
+- 원인: 작가 WebUI는 Forge. Hires fix를 켠 txt2img(① 얼굴 클로즈업 · ② 단순 상반신 · 큰 크기)를 API로 보낼 때 `hr_additional_modules`가 비어 있으면 Forge가 `'Use same choices' in None`에서 멈춤
+- Hires를 켤 때 `hr_checkpoint_name: Use same checkpoint` · `hr_additional_modules: [Use same choices]` · `hr_sampler_name: Use same sampler` · `hr_scheduler: Use same scheduler`를 함께 보냄(A1111은 모르는 칸을 무시)
