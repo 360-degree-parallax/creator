@@ -1640,3 +1640,5 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - 원인: 작가 WebUI는 Forge. Hires fix를 켠 txt2img(① 얼굴 클로즈업 · ② 단순 상반신 · 큰 크기)를 API로 보낼 때 `hr_additional_modules`가 비어 있으면 Forge가 `'Use same choices' in None`에서 멈춤
 - Hires를 켤 때 `hr_checkpoint_name: Use same checkpoint` · `hr_additional_modules: [Use same choices]` · `hr_sampler_name`·`hr_scheduler`(첫 패스와 같은 이름)를 함께 보냄(A1111은 모르는 칸을 무시)
 - 작가 WebUI에서 256px·2스텝으로 확인: 빼면 500(NoneType), `Use same sampler`는 500(bad sampler name), 지금 값은 200
+## 185. 캐릭터 기본 프롬 정리본으로 다시 고정(2026-12-02) 요청: 작가가 다시 공유한 캐릭터 기본 프롬(배치 순서 · 포지티브 · 허리까지 의상 · 공통 네거티브) 기반으로 기본 프롬 가공
+(예전 캐릭터 작업 가이드 내용 — §231에 따라 기록에서 지움)
