@@ -171,13 +171,20 @@ test('NovelAI 연결: 캐릭터 시트·NovelAI 컷을 바로 생성해 칸에 �
   await ev(() => naiGenSheet('준')); await p.waitForFunction(n => !NAI_GEN.size, n0, { timeout: 15000 });
   const re = sent.slice(n0).map(x => x.body);
   assert(re.length === 1 && re[0].parameters.seed === seed0 && (re[0].parameters.director_reference_images || []).length === 1 && /from behind/.test(re[0].input), '다시 생성: 정면 재사용 · 뒷모습만 · 같은 시드');
-  // 정면부터 다시 → 2장
-  const n1 = sent.length; await ev(() => naiGenSheet('준', true)); await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 });
-  assert(sent.length - n1 === 2 && /straight-on/.test(sent[n1].body.input), '정면부터 다시: 2장');
+  // §223 시트 줄 버튼: 정면이 고정돼 있으면 「정면 다시」 · 「뒷모습 다시」
+  assert(await ev(() => { const b = [...document.querySelectorAll('#chars .cedit[data-old="준"] .ce-sheetrow [data-naigensheet]')].map(x => x.dataset.sheetmode + ':' + x.textContent); return b.length === 2 && /^front:정면 다시/.test(b[0]) && /^back:뒷모습 다시/.test(b[1]); }), '정면 다시 · 뒷모습 다시 버튼');
+  // 뒷모습 다시 → 정면 그대로 · 뒷모습만 새 시드
+  const nb = sent.length; await p.click('#chars .cedit[data-old="준"] [data-sheetmode="back"]'); await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 });
+  const rb = sent.slice(nb).map(x => x.body);
+  assert(rb.length === 1 && /from behind/.test(rb[0].input) && rb[0].parameters.seed !== seed0 && (rb[0].parameters.director_reference_images || []).length === 1 && await ev(s => CHARS.find(c => c.name === '준').sheetSeed === s, seed0), '뒷모습 다시: 1장 · 새 시드 · 정면 시드는 그대로');
+  // 정면 다시 → 새 시드로 2장, 저장된 시드도 바뀜
+  const n1 = sent.length; await p.click('#chars .cedit[data-old="준"] [data-sheetmode="front"]'); await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 });
+  const seed1 = sent[n1]?.body.parameters.seed;
+  assert(sent.length - n1 === 2 && /straight-on/.test(sent[n1].body.input) && seed1 !== seed0 && await ev(s => CHARS.find(c => c.name === '준').sheetSeed === s && IMG.char['준'].frontSeed === s, seed1), '정면 다시: 새 시드로 2장 · 시드 저장');
   // 시드 고정 끄면 새 시드
   await ev(() => { const c = CHARS.find(c => c.name === '준'); c.sheetLock = false; saveChars(); });
   const n2 = sent.length; await ev(() => naiGenSheet('준')); await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 });
-  assert(sent.length - n2 === 2 && sent[n2].body.parameters.seed !== seed0, '고정 끄면 새 시드로 2장');
+  assert(sent.length - n2 === 2 && sent[n2].body.parameters.seed !== seed1, '고정 끄면 새 시드로 2장');
   await ev(() => { const c = CHARS.find(c => c.name === '준'); delete c.sheetLock; saveChars(); showView('layout'); });
 });
 test('콘티 프롬프트 수정: 저장 → 복사·저장 파일에 반영 · 자동으로 되돌리기', async ({p, ev}) => {
