@@ -63,11 +63,9 @@ npx wrangler deploy        # 주소가 출력됨
 이 Worker가 러프 툴 사이트(페이지·연출 DB·컷 그림)도 내줍니다. 주소: `https://parallax-api.66everlast99.workers.dev/rough/`
 
 - `npx wrangler deploy`(또는 Cloudflare 자동 배포)가 먼저 `tools/build_site.sh`를 돌려 사이트 파일을 `_site/`에 모으고 함께 올립니다.
-- **잠금은 Cloudflare Access**로 겁니다. 배포 전에 먼저 켜 두세요. 안 켜면 주소를 아는 누구나 DB를 받을 수 있습니다.
-  1. 대시보드 → Workers & Pages → `parallax-api` → **Settings** → **Domains & Routes** → `workers.dev` 줄의 **Cloudflare Access** 켜기.
-  2. 만들어진 Access 앱(Zero Trust → Access → Applications)의 정책에 허락할 이메일을 넣습니다. 로그인은 메일로 받은 코드.
-  3. 미리보기 주소(Preview URLs)도 같은 방법으로 켜거나, 미리보기를 끕니다.
-- Access를 켜면 planning(github.io)·로컬(`serve.py`)에서 이 중계를 부르는 것은 로그인 쿠키가 없어 막힙니다. 그쪽은 각자 API 키를 씁니다.
+- **잠금은 사이트 비번**입니다. 모든 요청을 Worker가 먼저 받고, 출입증 쿠키가 없으면 비번 화면만 보여 줍니다. DB·그림 파일도 쿠키 없이는 401입니다.
+- 비번이 새면 `SITE_PASSWORD`를 바꿉니다. 그러면 쿠키·출입증이 모두 바로 무효가 됩니다.
+- Cloudflare 자동 배포: 저장소 `360-degree-parallax/creator`, 루트 폴더 `worker`, 빌드 명령은 비워 둠(wrangler가 [build]를 돌림).
 - 무료 요금제는 정적 파일 20,000개까지라, 효과음 그림은 배포 때 묶음 파일로 합칩니다(`tools/pack_sfx.py`).
 
 ## 시험

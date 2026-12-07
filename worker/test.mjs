@@ -113,13 +113,25 @@ await t('NovelAI 업스케일 중계: api.novelai.net로', async () => {
   const bad = await req('/nai/ai/augment-image', { method: 'POST', body: {}, headers: { 'x-site-pass': token } });
   assert.equal(bad.status, 404);
 });
-await t('§209 사이트 파일은 ASSETS로, 같은 주소에서 온 요청(Origin 없는 GET)도 받음', async () => {
+await t('§209 사이트 파일은 출입증 쿠키가 있어야 ASSETS로, 같은 주소에서 온 요청(Origin 없는 GET)도 받음', async () => {
   const seen = []; const e2 = { ...env, ASSETS: { fetch: r => (seen.push(new URL(r.url).pathname), new Response('site')) } };
   const W = 'https://parallax-api.example.workers.dev';
-  const a = await worker.fetch(new Request(W + '/rough/db/db.json'), e2);
-  assert.equal(await a.text(), 'site'); assert.deepEqual(seen, ['/rough/db/db.json']);
+  _test.tries.clear();
+  // 출입증 쿠키가 없으면 페이지·DB 모두 막힘(페이지는 비번 화면)
+  const no = await worker.fetch(new Request(W + '/rough/db/db.json'), e2);
+  assert.equal(no.status, 401); assert.deepEqual(seen, []);
+  const pg = await worker.fetch(new Request(W + '/rough/', { headers: { accept: 'text/html' } }), e2);
+  assert.equal(pg.status, 401); assert.match(await pg.text(), /사이트 비번/); assert.deepEqual(seen, []);
+  const bad = await worker.fetch(new Request(W + '/rough/db/db.json', { headers: { cookie: 'site_pass=abc.def' } }), e2);
+  assert.equal(bad.status, 401);
   const login = await worker.fetch(new Request(W + '/login', { method: 'POST', headers: { origin: W, 'content-type': 'application/json' }, body: JSON.stringify({ password: env.SITE_PASSWORD }) }), e2);
   assert.equal(login.status, 200); const { token } = await login.json();
+  assert.match(login.headers.get('set-cookie'), new RegExp('^site_pass=' + token.replace(/[.-]/g, '\\$&') + '; Path=/; Max-Age=\\d+; HttpOnly; Secure; SameSite=Lax$'));
+  const a = await worker.fetch(new Request(W + '/rough/db/db.json', { headers: { cookie: 'x=1; site_pass=' + token } }), e2);
+  assert.equal(await a.text(), 'site'); assert.deepEqual(seen, ['/rough/db/db.json']);
+  // 다른 사이트(github.io)에서 로그인하면 쿠키는 안 줌
+  const other = await req('/login', { method: 'POST', body: { password: env.SITE_PASSWORD } });
+  assert.equal(other.status, 200); assert.equal(other.headers.get('set-cookie'), null);
   const s = await worker.fetch(new Request(W + '/session', { headers: { 'sec-fetch-site': 'same-origin', 'x-site-pass': token } }), e2);
   assert.equal(s.status, 200);
   const x = await worker.fetch(new Request(W + '/session', { headers: { 'sec-fetch-site': 'cross-site', 'x-site-pass': token } }), e2);

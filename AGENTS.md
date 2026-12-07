@@ -19,7 +19,7 @@ python3 tools/plan.py --check-index # index의 §번호가 맞는지, 최신 섹
 | SD 작업 DB(캐릭터 가이드 ②~⑤) | `rough/sd-db.js` 그대로 씀(빌드 없음) | — |
 | 배운 동작 내보내기 파일 | `rough/learned-actions.json` | `python3 tools/merge_learned.py 파일.json` (시험 세트로 되돌림 검사 포함) |
 
-사이트와 중계 서버는 함께 Cloudflare Worker(`worker/`)로 배포합니다. 배포 때 `tools/build_site.sh`가 사이트 파일을 `_site/`에 모으고, Cloudflare Access로 잠급니다(§209, `worker/README.md`). GitHub Pages는 쓰지 않습니다.
+사이트와 중계 서버는 함께 Cloudflare Worker(`worker/`)로 배포합니다. 배포 때 `tools/build_site.sh`가 사이트 파일을 `_site/`에 모으고, Worker가 사이트 비번(출입증 쿠키)으로 잠급니다(§209, `worker/README.md`). GitHub Pages는 쓰지 않습니다.
 
 ## 고친 뒤 돌릴 것 (CI와 같음)
 ```bash

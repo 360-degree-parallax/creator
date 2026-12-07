@@ -149,15 +149,43 @@ export default {
 // 중계 경로. 나머지는 사이트 파일(§209 — wrangler.toml [assets], 잠금은 Cloudflare Access)
 const isApi = p => p === '/login' || p === '/session' || p.startsWith('/anthropic/') || p.startsWith('/nai/');
 
+// §209 사이트 파일(페이지·DB·그림)은 출입증 쿠키가 있어야 내줌. 없으면 비번 화면
+const COOKIE = 'site_pass';
+const cookieOf = (req, k) => (req.headers.get('cookie') || '').split(/;\s*/).map(c => c.split('=')).find(([n]) => n === k)?.[1] || '';
+async function site(req, env, url) {
+  if (!env.ASSETS) return new Response('Not found', { status: 404 });
+  if (!env.SITE_PASSWORD || !env.TOKEN_SECRET || String(env.TOKEN_SECRET).length < 32) return new Response('사이트 설정이 끝나지 않았어요', { status: 503 });
+  if (await verify(env, cookieOf(req, COOKIE))) return env.ASSETS.fetch(req);
+  const page = req.method === 'GET' && (req.headers.get('accept') || '').includes('text/html');
+  const nocache = { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' };
+  if (!page) return new Response('사이트 비번이 필요해요', { status: 401, headers: { 'content-type': 'text/plain; charset=utf-8', ...nocache } });
+  return new Response(LOCK_PAGE, { status: 401, headers: { 'content-type': 'text/html; charset=utf-8', ...nocache } });
+}
+const LOCK_PAGE = `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>사이트 비번</title>
+<style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;font:15px/1.5 system-ui,sans-serif;background:#f4f5f7;color:#191f28}
+form{background:#fff;padding:24px;border-radius:14px;width:min(340px,calc(100% - 32px));box-sizing:border-box;box-shadow:0 8px 30px rgba(0,0,0,.08)}
+h1{font-size:18px;margin:0 0 6px}p{margin:0 0 14px;font-size:13px;opacity:.75}input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #d1d6db;border-radius:9px;font:inherit;background:transparent;color:inherit}
+button{width:100%;margin-top:10px;padding:11px;border:0;border-radius:9px;background:#3182f6;color:#fff;font:inherit;font-weight:600;cursor:pointer}button:disabled{opacity:.6}
+.err{color:#e5484d;min-height:20px;font-size:13px;margin:8px 0 0}
+@media (prefers-color-scheme:dark){body{background:#17171c;color:#e5e8eb}form{background:#212127}input{border-color:#3a3a42}}</style>
+<form id="f"><h1>사이트 비번</h1><p>비번을 넣으면 30일 동안 이 브라우저에서 바로 열려요.</p>
+<input type="password" id="pw" autocomplete="current-password" aria-label="사이트 비번" placeholder="비번" autofocus>
+<button id="go">들어가기</button><p class="err" id="err" role="alert"></p></form>
+<script>f.onsubmit=async e=>{e.preventDefault();if(!pw.value){err.textContent='비번을 넣어 주세요';return}go.disabled=true;go.textContent='확인 중…';err.textContent='';
+try{const r=await fetch('/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:pw.value})});const j=await r.json().catch(()=>({}));
+if(!r.ok)throw new Error(j.error?.message||'비번 확인 실패 ('+r.status+')');
+try{localStorage.setItem('parallax-pass',JSON.stringify({token:j.token,exp:j.exp,services:j.services||{}}))}catch(_){}location.reload()}
+catch(x){err.textContent=x.message;go.disabled=false;go.textContent='들어가기';pw.select()}}</script></html>`;
+
 async function handle(req, env) {
   {
     const url = new URL(req.url);
-    if (!isApi(url.pathname)) return env.ASSETS ? env.ASSETS.fetch(req) : new Response('Not found', { status: 404 });
+    if (!isApi(url.pathname)) return site(req, env, url);
     // 이 Worker가 내준 사이트에서 온 요청(같은 주소)도 받음. 같은 주소 GET은 브라우저가 Origin을 안 붙여서 sec-fetch-site로 봄
     const origin = req.headers.get('origin') || (req.headers.get('sec-fetch-site') === 'same-origin' ? url.origin : '');
     const allowed = [...list(env.ALLOWED_ORIGINS, DEFAULT_ORIGINS), url.origin];
     if (!allowed.includes(origin)) return fail(403, 'forbidden_origin', '허용하지 않은 사이트에서 온 요청이에요');
-    const h = cors(origin, req.headers.get('access-control-request-headers'));
+    let h = cors(origin, req.headers.get('access-control-request-headers'));
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
     if (!env.SITE_PASSWORD || !env.TOKEN_SECRET || String(env.TOKEN_SECRET).length < 32)
       return fail(503, 'not_configured', '중계 서버 설정이 끝나지 않았어요(SITE_PASSWORD · 32자 이상 TOKEN_SECRET)', h);
@@ -169,7 +197,10 @@ async function handle(req, env) {
       if (!(await allowLogin(env, ip))) return fail(429, 'rate_limited', '비번을 너무 여러 번 틀렸어요. 1분 뒤 다시 해 주세요', h);
       let pw = ''; try { pw = (await req.json()).password; } catch (_) {}
       if (!(await passwordOk(env, pw))) { await new Promise(r => setTimeout(r, 400)); return fail(401, 'wrong_password', '비번이 맞지 않아요', h); }
-      return json(200, { ...(await issue(env)), services }, h);
+      const t = await issue(env);
+      // 이 Worker가 내준 사이트에서 들어오면 쿠키로도 출입증을 줌 → 페이지·DB 파일을 열 수 있음(§209)
+      if (origin === url.origin) h = { ...h, 'Set-Cookie': `${COOKIE}=${t.token}; Path=/; Max-Age=${Math.floor((t.exp - Date.now()) / 1000)}; HttpOnly; Secure; SameSite=Lax` };
+      return json(200, { ...t, services }, h);
     }
 
     const pass = await verify(env, req.headers.get('x-site-pass'));
