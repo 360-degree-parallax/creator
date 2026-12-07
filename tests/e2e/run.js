@@ -116,6 +116,7 @@ test('콘티 GPT(기본): 캐릭터 시트 참고 · 인물 없는 컷 · 컷마
   const sh = await ev(() => VIEW === 'chars' && [...document.querySelectorAll('#chars .cedit')].map(x => [x.dataset.old, x.querySelector('.ce-sheet pre')?.textContent || '']));
   assert(sh && ['에드가', '준'].every(n => sh.some(x => x[0] === n && /2::straight-on::/.test(x[1]) && /white background/.test(x[1]))) && await ev(() => document.querySelectorAll('#chars .cedit')[0].querySelectorAll('.ce-sheet pre').length === 5), '설정집 카드에 캐릭터 시트 줄(4장 프롬프트 + 제외 태그)');
   assert(await ev(() => { const r = document.querySelector('#chars .cedit .ce-img').getBoundingClientRect(), c = document.querySelector('#chars .cedit').getBoundingClientRect(); const g = document.querySelector('#chars').getBoundingClientRect(); return r.width > c.width * 0.9 && c.width < g.width * 0.6 && Math.abs(r.width / r.height - 2) < 0.1 && !document.querySelector('#chars [data-badge]') && !/보관함과/.test(document.querySelector('#v-chars').textContent); }), '§216 카드 2열 · 시트 칸은 카드 가로 전체(2:1) · 보관함과 같음 표시 없음');
+  assert(await ev(() => !/이 씬 \d+컷 · 대사/.test(document.querySelector('#chars').textContent)), '§218 캐릭터 카드에 「이 씬 n컷 · 대사 n」 없음');
   await p.click('#chars .cedit[data-old="준"] [data-cimg]').catch(() => {});
   await p.setInputFiles('#file', { name: 'jun.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
   await p.waitForTimeout(900); await ev(() => showView('layout')); await p.waitForTimeout(300);
