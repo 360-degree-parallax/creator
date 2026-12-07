@@ -1776,7 +1776,7 @@ body.rimp-on .toast{z-index:2147483600}
 
 /* §214 설정집 캐릭터 카드: 시트를 맨 위 한 줄(가로 전체 · 16:9)로, 그 아래 시트 줄 · 입력 칸 */
 #chars .cedit{grid-template-columns:minmax(0,1fr)}
-#chars .ce-img{min-height:0;aspect-ratio:2/1;flex:none}
+#chars .ce-img{min-height:0;aspect-ratio:1/1;flex:none}
 #chars .ce-img img{object-fit:contain;object-position:center;background:#fff}
 #chars .ce-side .pal{grid-template-columns:repeat(10,minmax(0,1fr))}
 #chars .ce-sheet{display:grid;gap:8px}
@@ -1793,3 +1793,13 @@ body.rimp-on .toast{z-index:2147483600}
 #chars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;align-items:start}
 #chars .ccadd{grid-column:1/-1}
 @media(max-width:900px){#chars{grid-template-columns:minmax(0,1fr)}}
+/* §220 시트 시드 · 고정 · 정면 얼굴 기준 */
+#chars .ce-sheetc{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:13px}
+#chars .ce-sheetc input[type=number]{width:140px;margin-left:4px}
+#chars .ce-sheetc .ce-chk{display:inline-flex;align-items:center;gap:4px}
+#chars .ce-sheetc small{color:var(--tbt,#8b95a1)}
+/* §222 시트 줄: 컬러 팔레트 · 생성 한 줄 */
+#chars .ce-sheetrow{display:flex;align-items:center;gap:10px}
+#chars .ce-sheetrow .pal{display:flex;gap:6px;margin:0}
+#chars .ce-sheetrow .pal i{width:28px;height:28px;border-radius:7px;border:1px solid var(--line)}
+#chars .ce-sheetp .ce-sheetc{margin:8px 0}

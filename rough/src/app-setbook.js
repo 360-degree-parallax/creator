@@ -26,7 +26,7 @@ const tagEx=c=>c.body==='male'?'예: 1boy, black hair, short hair, slicked back 
 function charCard(c,i){const n=c.name.trim(),im=n&&IMG.char[n];
   return `<article class="cedit" data-ci="${i}" data-old="${esc(n)}">
     <div class="ce-side"><div class="drop ce-img${im?' has':''}" data-cimg tabindex="0" role="button" aria-label="${esc(n||'캐릭터')} 캐릭터 시트" style="${im?'':`background:${avBg(n||'?')}`}">${im?`<img src="${im.src}" alt=""><button class="x" data-cimgdel aria-label="이미지 지우기">×</button>`:`<span class="ini">${esc((n||'?').slice(0,1))}</span><small>+ 캐릭터 시트 넣기 · 가로형(정면 · 옆 · 뒤 · 얼굴)</small>`}</div>
-      ${im?`<div class="pal">${im.palette.map(h=>`<i style="background:${h}" title="${h}"></i>`).join('')}</div>`:''}</div>
+</div>
     ${sheetBar(n)}
     <div class="ce-f">
       <div class="ce-top"><input class="ce-name" data-ck="name" value="${esc(c.name)}" maxlength="20" placeholder="이름" aria-label="이름" spellcheck="false"><div class="seg3">${[['female','여자'],['male','남자']].map(([v,l])=>`<button type="button" data-cbody="${v}" aria-pressed="${c.body===v}">${l}</button>`).join('')}</div></div>

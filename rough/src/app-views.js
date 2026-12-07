@@ -274,23 +274,37 @@ async function naiRun(key,opts,done){if(NAI_GEN.has(key))return;const again=()=>
   const st=t=>{NAI_GEN.set(key,t);const b=document.querySelector(`[data-naigenkey="${CSS.escape(key)}"]`);if(b)b.innerHTML=`<i class="spin" aria-hidden="true"></i>${esc(t)}`};
   NAI_GEN.set(key,'준비 중');renderConti();if(VIEW==='chars')renderChars();
   try{if(opts.upscale){st('업스케일 중');const blob=await API.upscale(NAIKEY,opts.upscale,{onStatus:st});await done(new File([blob],key.replace(/[^\w가-힣]+/g,'-')+'.png',{type:'image/png'}));return}
-    if(Array.isArray(opts)){const bm=[];for(let k=0;k<opts.length;k++){st(`${k+1}/${opts.length} ${opts[k].label||''} 생성 중 · ${costTxt(naiCost(opts[k]))}`);bm.push(await createImageBitmap(await API.generate(NAIKEY,opts[k],{onStatus:t=>st(`${k+1}/${opts.length} ${t}`)})))}
+    if(Array.isArray(opts)){const got={},N=opts.length;for(let k=0;k<N;k++){const o=opts[k];  // §220 reuse = 고정 얼굴 그대로 · refFrom = 앞에서 뽑은 그림을 캐릭터 참고로
+        if(o.reuse){got[o.k]=o.reuse;st(`${k+1}/${N} ${o.label} 고정된 그림 씀`);continue}
+        const oo={...o};delete oo.refFrom;if(o.refFrom&&got[o.refFrom]){const u=URL.createObjectURL(got[o.refFrom]);try{oo.refs=[await API.refImage(u)]}finally{URL.revokeObjectURL(u)}}
+        st(`${k+1}/${N} ${o.label||''} 생성 중 · ${costTxt(naiCost(oo))}`);got[o.k||k]=await API.generate(NAIKEY,oo,{onStatus:t=>st(`${k+1}/${N} ${t}`)})}
+      const bm=await Promise.all((opts.order||opts.map((o,k)=>o.k||k)).map(k=>createImageBitmap(got[k])));
       const W=bm.reduce((a,b)=>a+b.width,0),H=Math.max(...bm.map(b=>b.height)),cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);let x=0;for(const b of bm){g.drawImage(b,x,0);x+=b.width}
-      const blob=await new Promise(ok=>cv.toBlob(ok,'image/png')),f=new File([blob],key.replace(/[^\w가-힣]+/g,'-')+'.png',{type:'image/png'});f.naiOrig={w:W,h:H};await done(f);toast(`NovelAI ${opts.length}장을 이어 붙여 넣었어요`);return}
+      const blob=await new Promise(ok=>cv.toBlob(ok,'image/png')),f=new File([blob],key.replace(/[^\w가-힣]+/g,'-')+'.png',{type:'image/png'});f.naiOrig={w:W,h:H};
+      const fo=opts.find(o=>o.k==='front');if(fo&&got.front){f.naiFront={blob:got.front,seed:fo.seed,prompt:withArtist(fo.prompt)}}f.naiSeed=opts.seed;
+      await done(f);toast(`NovelAI ${N}장을 이어 붙여 넣었어요${opts.some(o=>o.reuse)?' · 고정된 정면 그대로':''}`);return}
     const c=API.cost(API.payload(opts));st(`생성 중 · ${costTxt(c)}`);const blob=await API.generate(NAIKEY,opts,{onStatus:st}),pp=API.payload(opts).parameters,f=new File([blob],key.replace(/[^\w가-힣]+/g,'-')+'.png',{type:'image/png'});f.naiOrig={w:pp.width,h:pp.height};await done(f);toast('NovelAI 그림을 넣었어요')}
   catch(err){console.warn(err);toast(err.message||'NovelAI 생성 실패',4200);if(err.status===401){if(err.pass||SV)SP?.prompt(err.message).then(ok=>ok&&passApply());else openNaiKey()}}
   finally{NAI_GEN.delete(key);if(VIEW==='layout')renderConti();if(VIEW==='chars')renderChars()}}
 // 예상 비용 표시: Opus 무료 조건(1024×1024 이하·28단계·1장·캐릭터 참고 없음)이면 「Opus 무료」, 아니면 「약 n Anlas」
-const naiCost=opts=>{try{if(Array.isArray(opts)){const cs=opts.map(naiCost);return cs.every(Boolean)?{anlas:cs.reduce((a,c)=>a+c.anlas,0),opusFree:cs.every(c=>c.opusFree)}:null}return window.RoughNaiApi?RoughNaiApi.cost(RoughNaiApi.payload(opts)):null}catch(_){return null}};  // 여러 장(§216)은 합계
+const naiCost=opts=>{try{if(Array.isArray(opts)){const cs=opts.map(o=>o.reuse?{anlas:0,opusFree:true}:naiCost(o.refFrom?{...o,refs:['x']}:o));return cs.every(Boolean)?{anlas:cs.reduce((a,c)=>a+c.anlas,0),opusFree:cs.every(c=>c.opusFree)}:null}return window.RoughNaiApi?RoughNaiApi.cost(RoughNaiApi.payload(opts)):null}catch(_){return null}};  // 여러 장(§216)은 합계
 const costTxt=c=>!c?'':c.opusFree?'Opus 무료':`약 ${c.anlas} Anlas`;
 const costLabel=c=>!c?'':` <small class="ct-cost${c.opusFree?' free':''}">${c.opusFree?'<span class="lg">Opus </span>무료':`<span class="lg">약 </span>${c.anlas} Anlas`}</small>`;
 const sheetSp=n=>{const c=naiChars().find(x=>x.name===n)||{name:n};return NAI.sheetPrompt(c,NAITAGS[n]??NAI.lookTags(c.look).join(', '),NAISTYLE)};
 // §216 시트 = 4장(정면 · 옆 · 뒤 · 얼굴) 같은 시드 · 같은 크기 → 이어 붙임
-const sheetOpts=n=>{const sp=sheetSp(n),seed=Math.floor(Math.random()*4294967288);return sp.views.map(v=>({prompt:v.prompt,artist:NAIARTIST,negative:v.uc,width:sp.w,height:sp.h,ucPreset:true,seed,label:v.label}))};
+// §220 캐릭터마다 시드 저장(c.sheetSeed) · 「시드 고정」(c.sheetLock, 기본 켬) · 「정면 기준」(c.sheetFace, 기본 켬):
+//   §221 전신 정면을 먼저 뽑아 고정하고, 뒷모습은 그 정면을 캐릭터 참고로 붙여 맞춤(+5 Anlas).
+//   시드 · 정면 프롬프트가 그대로면 저장해 둔 정면(IMG.char[n].front)을 다시 뽑지 않고 씀
+const sheetChar=n=>CHARS.find(x=>x.name.trim()===n)||{};
+const sheetFrontOk=(n,seed,prompt)=>{const r=IMG.char[n];return !!(r&&r.front instanceof Blob&&r.frontSeed===seed&&r.frontPrompt===prompt)};
+const sheetOpts=(n,fresh)=>{const sp=sheetSp(n),c=sheetChar(n),lock=c.sheetLock!==false,useFront=c.sheetFace!==false,seed=lock&&Number.isFinite(c.sheetSeed)?c.sheetSeed:Math.floor(Math.random()*4294967288);
+  const one=v=>({k:v.k,prompt:v.prompt,artist:NAIARTIST,negative:v.uc,width:sp.w,height:sp.h,ucPreset:true,seed,label:v.label}),L=sp.views.map(one);
+  if(useFront){const f=L.find(o=>o.k==='front');if(!fresh&&lock&&sheetFrontOk(n,seed,withArtist(f.prompt)))f.reuse=IMG.char[n].front;L.forEach(o=>{if(o!==f)o.refFrom='front'});L.sort((a,b)=>(b===f)-(a===f))}
+  return Object.assign(L,{order:sp.views.map(v=>v.k),seed})};
 const cutRefNames=o=>NAI_REF?(o.chars||[]).map(c=>c.name).filter(n=>IMG.char[n]).slice(0,1):[];
 const cutOpts=(o,refs)=>{const S=o.settings||{};return{prompt:o.base,artist:NAIARTIST,negative:o.uc||'',chars:(o.chars||[]).map(c=>({prompt:c.prompt,x:c.pos?.x,y:c.pos?.y})),width:o.size.w,height:o.size.h,steps:S.steps,scale:S.guidance,sampler:S.sampler,noise:S.noise,rescale:S.rescale,refs}};
-async function naiGenSheet(n){
-  await naiRun('sheet:'+n,sheetOpts(n),f=>attach(f,{kind:'char',key:n}))}
+async function naiGenSheet(n,fresh){const o=sheetOpts(n,fresh);
+  await naiRun('sheet:'+n,o,async f=>{const c=sheetChar(n);if(c.name){c.sheetSeed=o.seed;saveChars()}await attach(f,{kind:'char',key:n})})}
 async function naiGenCut(i){const x=naiCuts()[i];if(!x)return;const o=x.o,S=o.settings||{};
   const refs=window.RoughNaiApi?await Promise.all(cutRefNames(o).map(n=>RoughNaiApi.refImage(IMG.char[n].src))).catch(()=>[]):[];
   await naiRun('cut:'+i,cutOpts(o,refs),f=>attachCuts([f],i))}
@@ -298,10 +312,16 @@ async function naiGenCut(i){const x=naiCuts()[i];if(!x)return;const o=x.o,S=o.se
 function sheetSection(L){const names=[...new Set(L.filter(x=>genOf(x.i)==='gpt').flatMap(x=>(x.o.layerCast||[]).map(c=>c.name)))];if(!names.length)return '';
   const miss=names.filter(n=>!IMG.char[n]);
   return `<div class="ct-sheets ct-sheetn">${miss.length?`<span class="ct-warn">캐릭터 시트 없음: ${miss.map(esc).join(', ')}</span> <span>GPT 컷 전에 설정집에서 먼저 만들어 주세요</span>`:`<span>캐릭터 시트 ${names.length}명 모두 있음 · GPT 컷에 참고 이미지로 함께 올려요</span>`}<span class="grow"></span><button type="button" class="tpill" data-act="gosheet">설정집에서 시트 ${miss.length?'만들기':'보기'}</button></div>`}
+// §220·§221 시트 시드 · 시드 고정 · 정면 기준 · 정면부터 다시
+function sheetCtl(n){const c=sheetChar(n),lock=c.sheetLock!==false,fr=c.sheetFace!==false,sp=sheetSp(n),fv=sp.views.find(v=>v.k==='front'),fok=fr&&lock&&Number.isFinite(c.sheetSeed)&&sheetFrontOk(n,c.sheetSeed,withArtist(fv.prompt));
+  return `<div class="ce-sheetc"><label>시드 <input type="number" min="0" step="1" data-sheetseed="${esc(n)}" value="${Number.isFinite(c.sheetSeed)?c.sheetSeed:''}" placeholder="처음 생성 때 정해짐"></label>
+    <label class="ce-chk"><input type="checkbox" data-sheetlock="${esc(n)}"${lock?' checked':''}> 시드 고정</label>
+    <label class="ce-chk" title="전신 정면을 먼저 뽑아 고정하고, 뒷모습은 그 정면을 캐릭터 참고로 붙여 맞춰요"><input type="checkbox" data-sheetface="${esc(n)}"${fr?' checked':''}> 정면 기준 <small>뒷모습 +5 Anlas</small></label>
+    ${fok?'<span class="tag">정면 고정됨</span>':''}${IMG.char[n]?.front?`<button type="button" class="link" data-act="sheetfacenew" data-n="${esc(n)}" title="고정된 정면을 버리고 정면부터 다시 뽑아요${lock?' (시드는 그대로)':''}">정면부터 다시</button>`:''}</div>`}
 // 설정집 캐릭터 카드의 시트 줄: 프롬프트 복사 · NovelAI로 생성 · 원본 받기 · 프롬프트 보기(접힘). 처음 그릴 때 아직 안 읽힌 값이 있으면 빈 줄(설정집을 열 때 다시 그림)
-function sheetBar(n){if(!n)return '';try{const sp=sheetSp(n),im=IMG.char[n];
-  return `<div class="ce-sheet"><div class="ct-ph"><b>캐릭터 시트</b><small>NovelAI · 정면 · 옆 · 뒤 · 얼굴을 같은 크기로 4장 뽑아 가로로 이어 붙임</small><span class="grow"></span>${origBtn('char',n,im)}<button type="button" class="tpill" data-act="sheetcopy" data-n="${esc(n)}">시트 프롬프트 복사</button>${naiBusyBtn('sheet:'+n,'NovelAI로 생성'+costLabel(naiCost(sheetOpts(n))),`data-naigensheet="${esc(n)}" data-naigenkey="sheet:${esc(n)}"`)}</div>
-    <details class="ce-sheetp"><summary>시트 프롬프트 보기 <small>4장 · 같은 시드 · ${sp.w}×${sp.h} → 왼쪽부터 이어 붙임</small></summary>${sp.views.map((v,k)=>ctBlk(`${k+1}. ${v.label}`,withArtist(v.prompt))).join('')}${ctBlk('제외 태그 <small>Undesired Content · 얼굴은 cropped, out of frame 뺌</small>',sp.uc)}</details></div>`}catch(_){return ''}}
+function sheetBar(n){if(!n)return '';try{const sp=sheetSp(n),im=IMG.char[n];  // §222 한 줄: 컬러 팔레트 · NovelAI로 생성. 시드 · 프롬프트는 「시트 설정」(접힘)
+  return `<div class="ce-sheet"><div class="ce-sheetrow">${im?.palette?`<div class="pal">${im.palette.map(h=>`<i style="background:${h}" title="${h}"></i>`).join('')}</div>`:''}<span class="grow"></span>${naiBusyBtn('sheet:'+n,'NovelAI로 생성'+costLabel(naiCost(sheetOpts(n))),`data-naigensheet="${esc(n)}" data-naigenkey="sheet:${esc(n)}"`)}</div>
+    <details class="ce-sheetp"><summary>시트 설정</summary>${sheetCtl(n)}${sp.views.map((v,k)=>ctBlk(`${k+1}. ${v.label}`,withArtist(v.prompt))).join('')}${ctBlk('제외 태그 <small>Undesired Content</small>',sp.uc)}</details></div>`}catch(_){return ''}}
 // GPT 프롬프트: 문장 글이라 태그처럼 쪼개거나 흐리게 하지 않고 그대로, 길면 칸 안에서 스크롤
 function gptBlk(title,txt,ek){if(ek&&PE_OPEN===ek)return peEditor(title,txt,ek,true);return `<div class="nf ct-gptb"><header><h4>${title}${ek?peBadge(ek):''}</h4>${ek?peBtns(ek):''}<button class="btn" data-act="ncopy">복사</button></header><pre class="ct-gpt">${esc(txt)}</pre></div>`}
 // 고치기 칸: 저장·취소, 자동으로(고친 것 지우기)
@@ -444,8 +464,9 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   if(a==='nprompt'){const c=el.closest('.pcard'),b=c.querySelector('.nprompt');b.hidden=!b.hidden;el.setAttribute('aria-expanded',!b.hidden);el.textContent=b.hidden?'프롬프트':'프롬프트 접기';return}
   if(a==='ncopy')copyText(el.closest('.nf').querySelector('pre').textContent);
   else if(a==='ncopyall'){const i=+(el.dataset.i??el.closest('.pcard').querySelector('[data-cutslot]').dataset.cutslot);copyText(cutCopy(naiCuts()[i]))}
-  else if(a==='sheetcopy'){const n=el.dataset.n;if(n){target={kind:'char',key:n};const sp=sheetSp(n);copyText(sp.views.map((v,k)=>`[${k+1}. ${v.label}] ${sp.w}×${sp.h}\n${withArtist(v.prompt)}`).join('\n\n')+'\n\n제외 태그: '+sp.uc+'\n\n4장을 같은 시드로 뽑아 왼쪽부터 정면 · 옆 · 뒤 · 얼굴 순서로 이어 붙이세요');toast(`${n} 캐릭터 시트 프롬프트 4장을 복사했어요`)}}
+  else if(a==='sheetcopy'){const n=el.dataset.n;if(n){target={kind:'char',key:n};const sp=sheetSp(n);copyText(sp.views.map((v,k)=>`[${k+1}. ${v.label}] ${sp.w}×${sp.h}\n${withArtist(v.prompt)}`).join('\n\n')+'\n\n제외 태그: '+sp.uc+'\n\n2장을 같은 시드로 뽑아 왼쪽 정면 · 오른쪽 뒤로 이어 붙이세요(뒷모습은 정면을 캐릭터 참고로)');toast(`${n} 캐릭터 시트 프롬프트 2장을 복사했어요`)}}
   else if(a==='gosheet')showView('chars');
+  else if(a==='sheetfacenew'){naiGenSheet(el.dataset.n,true)}
   else if(a==='artgen')artGen();
   else if(a==='naidown'){download(`${sceneLabel(SCENES[SCUR],SCUR)}-prompts.txt`,URL.createObjectURL(new Blob([naiText()],{type:'text/plain'})));toast('txt로 저장했어요')}
   else if(a==='naimulti'){target=null;$('#filem').click()}
@@ -632,3 +653,9 @@ function setFitRatio(on){FIT_RATIO=!!on;try{localStorage.setItem('rough-fit-rati
 function setCutFit(slot,v,si=SCUR){const sc=SCENES[si];if(!sc)return;const e=sc.pageEdits||(sc.pageEdits=[]);if(v){(e[slot]||(e[slot]={})).fit=v}else if(e[slot])delete e[slot].fit;saveScenes();SA_CACHE?.clear?.()}
 // 자동 생성: 콘티를 그릴 때마다 확인(켰을 때만, 씬마다 한 번)
 {const _rc=renderConti;renderConti=function(...a){const r=_rc.apply(this,a);try{naiAutoSoon()}catch(_){}return r}}
+
+// §220 시트 조절 값 저장(설정집 캐릭터 카드)
+document.addEventListener('change',e=>{const t=e.target,n=t.dataset.sheetseed??t.dataset.sheetlock??t.dataset.sheetface;if(n==null)return;const c=sheetChar(n);if(!c.name)return;
+  if('sheetseed' in t.dataset){const v=parseInt(t.value,10);if(Number.isFinite(v)&&v>=0)c.sheetSeed=v;else delete c.sheetSeed}
+  else if('sheetlock' in t.dataset)c.sheetLock=t.checked;else c.sheetFace=t.checked;
+  saveChars();if(VIEW==='chars')renderChars()});

@@ -756,20 +756,18 @@
   const SHOT_ALL = new Set(Object.values(SHOT).flat().concat(['wide shot', 'very wide shot']).map(t => t.toLowerCase()));
   // 칸 이름(A1~E5) → 좌표
   const cellPos = cell => { const c = COLS.indexOf(String(cell)[0]), r = +String(cell).slice(1) - 1; return c < 0 || !(r >= 0 && r < 5) ? null : pos(+(0.1 + c * 0.2).toFixed(1), +(0.1 + r * 0.2).toFixed(1)); };
-  // 캐릭터 시트(§216, §213 한 장 프롬프트를 대체): 태그만으로는 칸 배치가 고정되지 않아서, 같은 크기(704×1408 · 1:2)로 정면 → 옆 → 뒤 → 얼굴 정면을
-  // 한 장씩 같은 시드로 뽑고 툴이 왼쪽부터 순서대로 이어 붙여 가로로 긴 한 장(2816×1408)을 만듦. 장마다 Opus 무료 범위
+  // 캐릭터 시트(§221, §216의 4장을 대체): 전신 정면 · 전신 뒷모습 2장만, 같은 크기(704×1408 · 1:2) · 같은 시드로 뽑아
+  // 툴이 왼쪽 정면 · 오른쪽 뒤로 이어 붙여 한 장(1408×1408)을 만듦. 정면을 먼저 뽑아 고정하고 뒷모습은 정면을 캐릭터 참고로(§220)
   // 단보루 태그 + NovelAI 가중치(n::태그::)를 태그마다(§212 가이드)
   const SHEET_VIEWS = [
     { k: 'front', label: '정면', tags: ['1.5::full body::', 'standing', '2::straight-on::', 'looking at viewer', 'arms at sides'] },
-    { k: 'side', label: '옆', tags: ['1.5::full body::', 'standing', '2::from side::', '2::profile::', 'arms at sides'] },
     { k: 'back', label: '뒤', tags: ['1.5::full body::', 'standing', '2::from behind::', 'facing away', 'arms at sides'] },
-    { k: 'face', label: '얼굴 정면', tags: ['2::portrait::', 'upper body', '2::straight-on::', 'looking at viewer'] },
   ];
   const SHEET_UC = 'multiple views, reference sheet, multiple boys, multiple girls, busy background, scenery, dynamic pose, dutch angle, from above, from below, text, watermark';
   function sheetPrompt(c, look, style) {
     const app = splitTags(look || '').filter(t => !COUNT_TAG.test(tagName(t)) && !/^no humans$/i.test(tagName(t)));
     const n = c.body === 'male' ? '1boy' : c.body === 'female' ? '1girl' : '1other';
-    const views = SHEET_VIEWS.map(v => ({ k: v.k, label: v.label, prompt: joinTags([n, 'solo', ...v.tags, 'expressionless', 'closed mouth', 'white background', 'simple background', ...app, ...splitTags(style || ''), 'no text']), uc: v.k === 'face' ? SHEET_UC : 'cropped, out of frame, ' + SHEET_UC }));
+    const views = SHEET_VIEWS.map(v => ({ k: v.k, label: v.label, prompt: joinTags([n, 'solo', ...v.tags, 'expressionless', 'closed mouth', 'white background', 'simple background', ...app, ...splitTags(style || ''), 'no text']), uc: 'cropped, out of frame, ' + SHEET_UC }));
     return { views, base: views[0].prompt, uc: views[0].uc, w: 704, h: 1408 };
   }
   Object.assign(N, { sheetPrompt, audit, poseTags: t => tagsOf(String(t || ''), POSE), interactTags: t => tagsOf(String(t || ''), INTERACT), cut, refine, layers, propPresence, sceneMood, SCENE_MOOD, text, lookTags, size, cellPos, FOCUS, SHOT, ANG, EXPR });

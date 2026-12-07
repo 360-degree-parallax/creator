@@ -115,8 +115,8 @@ test('콘티 GPT(기본): 캐릭터 시트 참고 · 인물 없는 컷 · 컷마
   assert(await ev(() => !!document.querySelector('#artcard #nsec-style') && !!document.querySelector('#nsec-chars').closest('[hidden]') && !/인물 태그/.test(document.querySelector('#artcard').innerText)), '§217 작화 설정에 인물 태그 없음');
   await p.click('#conti [data-act="gosheet"]'); await p.waitForTimeout(400);
   const sh = await ev(() => VIEW === 'chars' && [...document.querySelectorAll('#chars .cedit')].map(x => [x.dataset.old, x.querySelector('.ce-sheet pre')?.textContent || '']));
-  assert(sh && ['에드가', '준'].every(n => sh.some(x => x[0] === n && /2::straight-on::/.test(x[1]) && /white background/.test(x[1]))) && await ev(() => document.querySelectorAll('#chars .cedit')[0].querySelectorAll('.ce-sheet pre').length === 5), '설정집 카드에 캐릭터 시트 줄(4장 프롬프트 + 제외 태그)');
-  assert(await ev(() => { const r = document.querySelector('#chars .cedit .ce-img').getBoundingClientRect(), c = document.querySelector('#chars .cedit').getBoundingClientRect(); const g = document.querySelector('#chars').getBoundingClientRect(); return r.width > c.width * 0.9 && c.width < g.width * 0.6 && Math.abs(r.width / r.height - 2) < 0.1 && !document.querySelector('#chars [data-badge]') && !/보관함과/.test(document.querySelector('#v-chars').textContent); }), '§216 카드 2열 · 시트 칸은 카드 가로 전체(2:1) · 보관함과 같음 표시 없음');
+  assert(sh && ['에드가', '준'].every(n => sh.some(x => x[0] === n && /2::straight-on::/.test(x[1]) && /white background/.test(x[1]))) && await ev(() => document.querySelectorAll('#chars .cedit')[0].querySelectorAll('.ce-sheet pre').length === 3), '설정집 카드에 캐릭터 시트 줄(2장 프롬프트 + 제외 태그)');
+  assert(await ev(() => { const r = document.querySelector('#chars .cedit .ce-img').getBoundingClientRect(), c = document.querySelector('#chars .cedit').getBoundingClientRect(); const g = document.querySelector('#chars').getBoundingClientRect(); return r.width > c.width * 0.9 && c.width < g.width * 0.6 && Math.abs(r.width / r.height - 1) < 0.1 && !document.querySelector('#chars [data-badge]') && !/보관함과/.test(document.querySelector('#v-chars').textContent); }), '§216 카드 2열 · 시트 칸은 카드 가로 전체(§221 1:1) · 보관함과 같음 표시 없음');
   assert(await ev(() => !/이 씬 \d+컷 · 대사/.test(document.querySelector('#chars').textContent)), '§218 캐릭터 카드에 「이 씬 n컷 · 대사 n」 없음');
   await p.click('#chars .cedit[data-old="준"] [data-cimg]').catch(() => {});
   await p.setInputFiles('#file', { name: 'jun.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
@@ -140,13 +140,15 @@ test('NovelAI 연결: 캐릭터 시트·NovelAI 컷을 바로 생성해 칸에 �
   await p.click('#chars [data-naigensheet="준"]'); await p.waitForSelector('#naikeydlg[open]');
   await p.fill('#naikin', 'pst-test'); await p.click('#naikeydlg [data-r=go]');
   await p.waitForFunction(() => !!IMG.char['준'], null, { timeout: 15000 });
-  assert(sent.length === 4 && sent.every(x => x.auth === 'Bearer pst-test' && x.body.parameters.width === 704 && x.body.parameters.height === 1408 && x.body.parameters.seed === sent[0].body.parameters.seed && x.body.model === 'nai-diffusion-4-5-full') && /straight-on/.test(sent[0].body.input) && /from side/.test(sent[1].body.input) && /from behind/.test(sent[2].body.input) && /portrait/.test(sent[3].body.input), '시트 요청(§216 4장 · 같은 크기 · 같은 시드 · 정면→옆→뒤→얼굴)');
+  const pp = sent.map(x => x.body.parameters);
+  assert(sent.length === 2 && sent.every((x, k) => x.auth === 'Bearer pst-test' && pp[k].width === 704 && pp[k].height === 1408 && pp[k].seed === pp[0].seed && x.body.model === 'nai-diffusion-4-5-full') && /straight-on/.test(sent[0].body.input) && !(pp[0].director_reference_images || []).length && /from behind/.test(sent[1].body.input) && (pp[1].director_reference_images || []).length === 1, '시트 요청(§221 전신 정면 먼저 → 뒷모습은 정면 참고 · 같은 크기 · 같은 시드)');
+  assert(await ev(() => CHARS.find(c => c.name === '준').sheetSeed) === pp[0].seed && await ev(() => IMG.char['준'].front instanceof Blob), '시드 저장 · 정면 보관');
   await ev(() => renderChars());
-  assert(await ev(() => IMG.char['준'].orig instanceof Blob && IMG.char['준'].ow === 4 && IMG.char['준'].oh === 1 && !!document.querySelector('#chars [data-origdl="char"][data-k="준"]')), 'NovelAI 시트 원본 PNG 보관 · 원본 받기');
+  assert(await ev(() => IMG.char['준'].orig instanceof Blob && IMG.char['준'].ow === 2 && IMG.char['준'].oh === 1 && !document.querySelector('#chars [data-origdl], #chars [data-naiup], #chars [data-act="sheetcopy"]') && !/캐릭터 시트\s*NovelAI|원본 받기|시트 프롬프트 복사/.test(document.querySelector('#chars .cedit[data-old="준"] .ce-sheet').innerText) && !!document.querySelector('#chars .cedit[data-old="준"] .ce-sheetrow [data-naigensheet]')), '§222 시트 줄은 팔레트 · 생성만(원본 받기 · 2배 · 복사 없음) · NovelAI 시트 원본 PNG 보관 · 원본 받기');
   await ev(() => { window._dl = []; window._ac = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { window._dl.push([this.download, this.href.slice(0, 5)]); }; });
-  await ev(() => document.querySelector('#chars [data-origdl="char"][data-k="준"]').click()); await p.waitForTimeout(200);
+  await ev(() => origDownload('char', '준')); await p.waitForTimeout(200);
   const dl = await ev(() => { HTMLAnchorElement.prototype.click = window._ac; return window._dl; });
-  assert(dl.length === 1 && /준-시트-4x1\.png$/.test(dl[0][0]) && dl[0][1] === 'blob:', '원본 받기: 원본 PNG 파일 ' + JSON.stringify(dl));
+  assert(dl.length === 1 && /준-시트-2x1\.png$/.test(dl[0][0]) && dl[0][1] === 'blob:', '원본 받기: 원본 PNG 파일 ' + JSON.stringify(dl));
   await ev(() => showView('layout')); await p.waitForTimeout(300);
   await p.click('#conti [data-ctgen="0"][data-v="nai"]'); await p.waitForTimeout(300);
   assert(await ev(() => /Anlas/.test(document.querySelector('#conti [data-naigencut="0"] .ct-cost')?.textContent || '') && NAI_REF === false), '캐릭터 참고 기본 끔 · 긴 쪽 1408이라 Anlas 표시');
@@ -157,11 +159,26 @@ test('NovelAI 연결: 캐릭터 시트·NovelAI 컷을 바로 생성해 칸에 �
   assert(await ev(() => NAI_REF === true && /Anlas/.test(document.querySelector('#conti [data-naigencut="0"] .ct-cost')?.textContent || '')), '캐릭터 참고 켜면 Anlas 표시');
   await p.click('#conti [data-naigencut="0"]');
   await p.waitForFunction(() => !!cutImg(SCUR, 0, state.panels[0]), null, { timeout: 8000 });
-  const b2 = sent[4].body.parameters;
+  const b2 = sent[2].body.parameters;
   assert(b2.v4_prompt.caption.char_captions.length === 1 && /^girl/.test(b2.v4_prompt.caption.char_captions[0].char_caption) && (b2.director_reference_images || []).length === 1, '컷 요청: 인물 칸 + 캐릭터 시트 참고');
   assert(b2.width % 64 === 0 && b2.height % 64 === 0, '64 배수 크기');
   assert(sent[0].body.input.includes('2::artist:bloodybeni::') && sent[0].body.input.includes('1::artist:soybean_(hisoybean),artist:wanke,artist:qianben_shan::') && /very aesthetic/.test(sent[0].body.input), '그림체(작가 태그)를 적은 그대로 붙임');
   assert(await ev(() => naiCopy(naiCuts()[0].o).includes('2::artist:96yottea::') && !gptOf(naiCuts()[0]).includes('artist:')), '복사본에는 그림체, GPT 프롬프트에는 없음');
+  // §220·§221 다시 생성: 시드 고정 + 정면 프롬프트 그대로 → 정면은 다시 안 뽑고 뒷모습만, 같은 시드
+  const n0 = sent.length, seed0 = pp[0].seed;
+  await ev(() => { NAI_REF = false; showView('chars'); }); await p.waitForTimeout(300);
+  assert(await ev(() => /정면 고정됨/.test(document.querySelector('#chars .cedit[data-old="준"] .ce-sheetc').textContent)), '정면 고정됨 표시');
+  await ev(() => naiGenSheet('준')); await p.waitForFunction(n => !NAI_GEN.size, n0, { timeout: 15000 });
+  const re = sent.slice(n0).map(x => x.body);
+  assert(re.length === 1 && re[0].parameters.seed === seed0 && (re[0].parameters.director_reference_images || []).length === 1 && /from behind/.test(re[0].input), '다시 생성: 정면 재사용 · 뒷모습만 · 같은 시드');
+  // 정면부터 다시 → 2장
+  const n1 = sent.length; await ev(() => naiGenSheet('준', true)); await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 });
+  assert(sent.length - n1 === 2 && /straight-on/.test(sent[n1].body.input), '정면부터 다시: 2장');
+  // 시드 고정 끄면 새 시드
+  await ev(() => { const c = CHARS.find(c => c.name === '준'); c.sheetLock = false; saveChars(); });
+  const n2 = sent.length; await ev(() => naiGenSheet('준')); await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 });
+  assert(sent.length - n2 === 2 && sent[n2].body.parameters.seed !== seed0, '고정 끄면 새 시드로 2장');
+  await ev(() => { const c = CHARS.find(c => c.name === '준'); delete c.sheetLock; saveChars(); showView('layout'); });
 });
 test('콘티 프롬프트 수정: 저장 → 복사·저장 파일에 반영 · 자동으로 되돌리기', async ({p, ev}) => {
   await ev(() => { CUTS.splice(0, CUTS.length, '@준이 창가에 선다. {중경}', '빈 복도. {설정}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; compute(false); showView('layout'); });
