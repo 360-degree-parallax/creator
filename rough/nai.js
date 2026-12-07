@@ -756,12 +756,14 @@
   const SHOT_ALL = new Set(Object.values(SHOT).flat().concat(['wide shot', 'very wide shot']).map(t => t.toLowerCase()));
   // 칸 이름(A1~E5) → 좌표
   const cellPos = cell => { const c = COLS.indexOf(String(cell)[0]), r = +String(cell).slice(1) - 1; return c < 0 || !(r >= 0 && r < 5) ? null : pos(+(0.1 + c * 0.2).toFixed(1), +(0.1 + r * 0.2).toFixed(1)); };
-  // 캐릭터 시트(NovelAI로 인물만 뽑음): 흰 배경 전신 정면·옆·뒤 + 외형 전부 — 이 그림을 GPT 컷 생성의 참고 이미지로
+  // 캐릭터 시트(NovelAI로 인물만 뽑음, §213): 가로형 한 장에 정면 전신 · 옆 전신 · 뒷모습 전신 · 얼굴 정면(상반신, 원화 시트의 얼굴 컷처럼) 4칸 + 외형 전부 — 이 그림을 GPT 컷 생성의 참고 이미지로
+  // 단보루 태그 + NovelAI 가중치(n::태그::). 가중치는 묶지 않고 태그마다(묶으면 노이즈, §212 가이드)
+  const SHEET_VIEW = ['4::reference sheet::', '3::turnaround::', '2::multiple views::', '1.5::full body::', 'standing', 'straight-on', 'from side', 'from behind', '1.3::portrait::', '1.2::inset::', 'arms at sides', 'expressionless', 'closed mouth', 'white background', 'simple background'];
+  const SHEET_UC = 'cropped, out of frame, 2::multiple boys::, 2::multiple girls::, 1.5::different outfit::, busy background, scenery, dynamic pose, dutch angle, from above, from below, text, watermark';
   function sheetPrompt(c, look, style) {
     const app = splitTags(look || '').filter(t => !COUNT_TAG.test(tagName(t)) && !/^no humans$/i.test(tagName(t)));
     const n = c.body === 'male' ? '1boy' : c.body === 'female' ? '1girl' : '1other';
-    return { base: joinTags([n, 'solo', 'character sheet', 'multiple views', 'full body', 'standing', 'front view', 'side view', 'back view', 'expressionless', 'white background', 'simple background', ...app, ...splitTags(style || ''), 'no text']),
-      uc: 'cropped, out of frame, multiple characters, busy background, scenery, text, watermark' };
+    return { base: joinTags([n, 'solo', ...SHEET_VIEW, ...app, ...splitTags(style || ''), 'no text']), uc: SHEET_UC, w: 1600, h: 896 };
   }
   Object.assign(N, { sheetPrompt, audit, poseTags: t => tagsOf(String(t || ''), POSE), interactTags: t => tagsOf(String(t || ''), INTERACT), cut, refine, layers, propPresence, sceneMood, SCENE_MOOD, text, lookTags, size, cellPos, FOCUS, SHOT, ANG, EXPR });
 })(typeof module !== 'undefined' ? module.exports : (window.RoughNAI = {}));

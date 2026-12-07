@@ -1817,3 +1817,10 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - 정보 탭 「SD 사전」에 「NovelAI 태그」·「NovelAI 팁」 탭 추가(찾기 · 태그 눌러 복사는 기존과 같음)
 - 성인 수위(rating·검열) 항목은 이 툴에 필요 없어 옮기지 않음. 자동 프롬프트 조립에는 아직 안 씀(찾아보기 전용)
 - 확인: e2e 「SD 사전: NovelAI 그림체·구도 가이드(§212)」 통과
+
+## 213. 캐릭터 시트를 가로형 4칸으로(2026-12-07)
+- NovelAI 캐릭터 시트를 가로형 한 장(요청 1600×896 → 실제 1408×768)에 정면 전신 · 옆 전신 · 뒷모습 전신 · 얼굴 정면(상반신, 원화 시트의 얼굴 컷처럼) 4칸으로
+- 프롬프트(`rough/nai.js` `sheetPrompt`): 단보루 태그 + NovelAI 가중치를 태그마다 — `4::reference sheet::, 3::turnaround::, 2::multiple views::, 1.5::full body::, standing, straight-on, from side, from behind, 1.3::portrait::, 1.2::inset::, arms at sides, expressionless, closed mouth, white background, simple background` + 외형 + 그림체
+- 네거티브: `cropped, out of frame, 2::multiple boys::, 2::multiple girls::, 1.5::different outfit::, busy background, scenery, dynamic pose, dutch angle, from above, from below, text, watermark`
+- 시트 칸은 16:9로 보임
+- 칸 순서(왼쪽부터 정면 · 옆 · 뒤 · 얼굴)는 태그로 못 박을 수 없음. 실제 NovelAI로 뽑아 보지 않음 — 순서·얼굴 칸이 안 맞으면 가중치를 조절

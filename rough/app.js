@@ -2690,7 +2690,7 @@ async function naiRun(key,opts,done){if(NAI_GEN.has(key))return;const again=()=>
 const naiCost=opts=>{try{return window.RoughNaiApi?RoughNaiApi.cost(RoughNaiApi.payload(opts)):null}catch(_){return null}};
 const costTxt=c=>!c?'':c.opusFree?'Opus 무료':`약 ${c.anlas} Anlas`;
 const costLabel=c=>!c?'':` <small class="ct-cost${c.opusFree?' free':''}">${c.opusFree?'<span class="lg">Opus </span>무료':`<span class="lg">약 </span>${c.anlas} Anlas`}</small>`;
-const sheetOpts=n=>{const c=naiChars().find(x=>x.name===n)||{name:n},sp=NAI.sheetPrompt(c,NAITAGS[n]??NAI.lookTags(c.look).join(', '),NAISTYLE);return{prompt:sp.base,artist:NAIARTIST,negative:sp.uc,width:832,height:1216,ucPreset:true}};
+const sheetOpts=n=>{const c=naiChars().find(x=>x.name===n)||{name:n},sp=NAI.sheetPrompt(c,NAITAGS[n]??NAI.lookTags(c.look).join(', '),NAISTYLE);return{prompt:sp.base,artist:NAIARTIST,negative:sp.uc,width:sp.w,height:sp.h,ucPreset:true}};
 const cutRefNames=o=>NAI_REF?(o.chars||[]).map(c=>c.name).filter(n=>IMG.char[n]).slice(0,1):[];
 const cutOpts=(o,refs)=>{const S=o.settings||{};return{prompt:o.base,artist:NAIARTIST,negative:o.uc||'',chars:(o.chars||[]).map(c=>({prompt:c.prompt,x:c.pos?.x,y:c.pos?.y})),width:o.size.w,height:o.size.h,steps:S.steps,scale:S.guidance,sampler:S.sampler,noise:S.noise,rescale:S.rescale,refs}};
 async function naiGenSheet(n){const c=naiChars().find(x=>x.name===n)||{name:n},sp=NAI.sheetPrompt(c,NAITAGS[n]??NAI.lookTags(c.look).join(', '),NAISTYLE);

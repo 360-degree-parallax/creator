@@ -102,7 +102,7 @@ test('콘티 GPT(기본): 캐릭터 시트 참고 · 인물 없는 컷 · 컷마
   assert(hasImg.every((h, k) => h ? g[1].refs.includes(['에드가', '준'][k]) && /함께 올릴 캐릭터 시트/.test(g[1].refs) : /시트 없음/.test(g[1].refs)), '캐릭터 시트 안내: ' + g[1].refs);
   assert(!hasImg.some(Boolean) || /■ 참고 이미지/.test(g[1].pre[0]), '시트가 있으면 참고 이미지 지시');
   const sh = await ev(() => [...document.querySelectorAll('#conti .ct-sheet')].map(x => [x.dataset.sheet, x.querySelector('pre').textContent]));
-  assert(sh.map(x => x[0]).sort().join() === '에드가,준' && sh.every(x => /character sheet/.test(x[1]) && /white background/.test(x[1])), '콘티 위 캐릭터 시트 프롬프트(나오는 인물만)');
+  assert(sh.map(x => x[0]).sort().join() === '에드가,준' && sh.every(x => /reference sheet/.test(x[1]) && /white background/.test(x[1])), '콘티 위 캐릭터 시트 프롬프트(나오는 인물만)');
   await ev(() => { delete IMG.char['준']; renderConti(); });
   await p.click('#conti [data-sheetslot="준"]').catch(() => {});
   await p.setInputFiles('#file', { name: 'jun.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
@@ -126,13 +126,13 @@ test('NovelAI 연결: 캐릭터 시트·NovelAI 컷을 바로 생성해 칸에 �
   await p.click('#conti [data-naigensheet="준"]'); await p.waitForSelector('#naikeydlg[open]');
   await p.fill('#naikin', 'pst-test'); await p.click('#naikeydlg [data-r=go]');
   await p.waitForFunction(() => !!IMG.char['준'], null, { timeout: 8000 });
-  assert(sent.length === 1 && sent[0].auth === 'Bearer pst-test' && /character sheet/.test(sent[0].body.input) && sent[0].body.model === 'nai-diffusion-4-5-full', '시트 요청');
+  assert(sent.length === 1 && sent[0].auth === 'Bearer pst-test' && /4::reference sheet::.*from behind.*1\.2::inset::/.test(sent[0].body.input) && sent[0].body.parameters.width > sent[0].body.parameters.height && sent[0].body.model === 'nai-diffusion-4-5-full', '시트 요청(§213 가로형 4칸: 정면·옆·뒤·얼굴)');
   await ev(() => renderConti());
-  assert(await ev(() => IMG.char['준'].orig instanceof Blob && IMG.char['준'].oh === 1408 && !!document.querySelector('#conti [data-origdl="char"][data-k="준"]')), 'NovelAI 시트 원본 PNG 보관 · 원본 받기');
+  assert(await ev(() => IMG.char['준'].orig instanceof Blob && IMG.char['준'].ow === 1408 && !!document.querySelector('#conti [data-origdl="char"][data-k="준"]')), 'NovelAI 시트 원본 PNG 보관 · 원본 받기');
   await ev(() => { window._dl = []; window._ac = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { window._dl.push([this.download, this.href.slice(0, 5)]); }; });
   await ev(() => document.querySelector('#conti [data-origdl="char"][data-k="준"]').click()); await p.waitForTimeout(200);
   const dl = await ev(() => { HTMLAnchorElement.prototype.click = window._ac; return window._dl; });
-  assert(dl.length === 1 && /준-시트-960x1408\.png$/.test(dl[0][0]) && dl[0][1] === 'blob:', '원본 받기: 원본 PNG 파일 ' + JSON.stringify(dl));
+  assert(dl.length === 1 && /준-시트-1408x768\.png$/.test(dl[0][0]) && dl[0][1] === 'blob:', '원본 받기: 원본 PNG 파일 ' + JSON.stringify(dl));
   await p.click('#conti [data-ctgen="0"][data-v="nai"]'); await p.waitForTimeout(300);
   assert(await ev(() => /Anlas/.test(document.querySelector('#conti [data-naigencut="0"] .ct-cost')?.textContent || '') && NAI_REF === false), '캐릭터 참고 기본 끔 · 긴 쪽 1408이라 Anlas 표시');
   const sz = await ev(() => { const a = RoughNaiApi.size(896, 1088), b = RoughNaiApi.size(1009, 2048), c = RoughNaiApi.size(832, 1216); return [a, b, c]; });
