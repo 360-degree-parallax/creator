@@ -111,6 +111,7 @@ test('콘티 GPT(기본): 캐릭터 시트 참고 · 인물 없는 컷 · 컷마
   // §214 시트 만들기·넣기는 설정집 캐릭터 카드로: 콘티에는 없는 인물 알림 + 설정집 가기만
   await ev(() => { delete IMG.char['준']; renderConti(); });
   assert(await ev(() => !document.querySelector('#conti .ct-sheet') && /캐릭터 시트 없음: .*준/.test(document.querySelector('#conti .ct-sheetn').textContent)), '콘티: 시트 없는 인물 알림만');
+  assert(await ev(() => !!document.querySelector('#artcard #nsec-style') && !!document.querySelector('#nsec-chars').closest('[hidden]') && !/인물 태그/.test(document.querySelector('#artcard').innerText)), '§217 작화 설정에 인물 태그 없음');
   await p.click('#conti [data-act="gosheet"]'); await p.waitForTimeout(400);
   const sh = await ev(() => VIEW === 'chars' && [...document.querySelectorAll('#chars .cedit')].map(x => [x.dataset.old, x.querySelector('.ce-sheet pre')?.textContent || '']));
   assert(sh && ['에드가', '준'].every(n => sh.some(x => x[0] === n && /2::straight-on::/.test(x[1]) && /white background/.test(x[1]))) && await ev(() => document.querySelectorAll('#chars .cedit')[0].querySelectorAll('.ce-sheet pre').length === 5), '설정집 카드에 캐릭터 시트 줄(4장 프롬프트 + 제외 태그)');

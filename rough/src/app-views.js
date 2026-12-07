@@ -425,9 +425,9 @@ function confirmRefine(){let d=$('#refinedlg');if(!d){d=document.createElement('
 // 작화 설정: 콘티 맨 위에 늘 펼쳐 둠(작품 전체에 걸리는 값이라 컷보다 위계가 높음). 화풍 태그 → 인물 태그
 {const card=document.createElement('section');card.className='artcard';card.id='artcard';card.setAttribute('aria-label','작화 설정');
   card.innerHTML='<div class="art-h"><h2>작화 설정</h2><span class="art-scope">작품 전체</span><span class="grow"></span><button class="tpill" data-act="artgen">작화 프롬프트 생성</button></div><p class="art-st" id="artst" aria-live="polite"></p>';
-  card.appendChild($('#nsec-style'));card.appendChild($('#nsec-chars'));
+  card.appendChild($('#nsec-style'));  // §217 인물 태그는 작화 설정에서 뺌(설정집 캐릭터 카드 「외형」 칸에서 고침)
   // 쓰지 않는 옛 섹션은 숨겨 두기(다른 코드가 id로 찾음)
-  const hold=document.createElement('div');hold.hidden=true;['#nsec-refs','#nsec-imgs','#nsec-ai'].forEach(q=>{const x=$(q);if(x)hold.appendChild(x)});hold.querySelector('#nsec-ai')?.appendChild($('#naiview'));card.appendChild(hold);
+  const hold=document.createElement('div');hold.hidden=true;['#nsec-chars','#nsec-refs','#nsec-imgs','#nsec-ai'].forEach(q=>{const x=$(q);if(x)hold.appendChild(x)});hold.querySelector('#nsec-ai')?.appendChild($('#naiview'));card.appendChild(hold);
   $('#conti').before(card)}
 // img2img 바탕: 이 컷의 러프를 NovelAI 해상도로 (밑그림 레퍼런스 사진은 빼고 선만)
 // img2img 바탕: 이 컷의 원본 레퍼런스(그림 영역만, 흑백)를 NovelAI 해상도로. 레퍼런스가 없으면 만들지 않음
