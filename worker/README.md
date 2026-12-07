@@ -58,15 +58,12 @@ npx wrangler deploy        # 주소가 출력됨
 | `MAX_TOKENS` | `64000` | `max_tokens` 상한 |
 | `PASS_DAYS` | `30` | 출입증 유효 일수(1~365) |
 
-## 사이트도 같이 내주기 + 잠금 (§209)
+## 사이트 위치 (§210)
 
-이 Worker가 러프 툴 사이트(페이지·연출 DB·컷 그림)도 내줍니다. 주소: `https://parallax-api.66everlast99.workers.dev/rough/`
+사이트는 GitHub Pages(`https://360-degree-parallax.github.io/creator/rough/`)에 공개로 올라갑니다. 이 Worker는 Claude·NovelAI 중계만 합니다.
 
-- `npx wrangler deploy`(또는 Cloudflare 자동 배포)가 먼저 `tools/build_site.sh`를 돌려 사이트 파일을 `_site/`에 모으고 함께 올립니다.
-- **잠금은 사이트 비번**입니다. 모든 요청을 Worker가 먼저 받고, 출입증 쿠키가 없으면 비번 화면만 보여 줍니다. DB·그림 파일도 쿠키 없이는 401입니다.
-- 비번이 새면 `SITE_PASSWORD`를 바꿉니다. 그러면 쿠키·출입증이 모두 바로 무효가 됩니다.
-- Cloudflare 자동 배포: 저장소 `360-degree-parallax/creator`, 루트 폴더는 비워 둠(저장소 맨 위, `wrangler.toml`이 거기 있음), 빌드 명령도 비워 둠(wrangler가 [build]를 돌림), 배포 명령 `npx wrangler deploy`.
-- 무료 요금제는 정적 파일 20,000개까지라, 효과음 그림은 배포 때 묶음 파일로 합칩니다(`tools/pack_sfx.py`).
+- 설정 파일 `wrangler.toml`은 저장소 맨 위에 있습니다. Cloudflare 자동 배포: 저장소 `360-degree-parallax/creator`, 루트 폴더 비움, 빌드 명령 비움, 배포 명령 `npx wrangler deploy`.
+- 요청 기록(Observability)이 켜져 있어 대시보드에서 경로·상태별로 볼 수 있습니다.
 
 ## 시험
 

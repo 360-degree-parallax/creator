@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 사이트 파일 모으기(§209) — Cloudflare Worker(parallax-api)가 이 폴더를 정적 파일로 내줌
-# wrangler deploy 때 wrangler.toml(저장소 맨 위) [build]가 자동으로 부름. 손으로: bash tools/build_site.sh [나갈 폴더]
+# 사이트 파일 모으기(§209·§210) — GitHub Pages(.github/workflows/pages.yml)가 이 폴더를 올림
+# 손으로: bash tools/build_site.sh [나갈 폴더]
 # 비공개 서브모듈(cuts/)·도구 전용 파일은 넣지 않음
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

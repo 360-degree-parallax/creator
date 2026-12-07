@@ -1794,3 +1794,10 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - 확인: `wrangler dev`에서 비번 없이 DB 401 · 비번 화면 · 틀린 비번 알림 · 들어가면 앱이 열리고 출입증 유지 · 같은 주소 중계 200 · 묶음 효과음 그림 읽기. Worker 시험 17개. 실제 Cloudflare 배포는 아직 못 돌려 봄
 - 옮김 완료(2026-12-07): webtoon 브랜치 40개를 creator로(main = 잠금 작업 포함, 나머지 38개는 커밋 번호까지 같음). 새로 받은 creator에서 DB 검사·엔진·app.js·효과음 규칙·Worker 시험 통과. webtoon은 모든 브랜치를 빈 커밋으로 덮고 공개 사이트를 「옮겼습니다」 한 줄 페이지로 덮음. Cloudflare 자동 배포는 creator(루트 `worker`)로 다시 연결
 - 첫 자동 배포 실패(2026-12-07): Cloudflare가 저장소 맨 위에서 wrangler를 돌려 `worker/wrangler.toml`을 못 찾음(설정 자동 생성으로 빠짐) → `wrangler.toml`을 저장소 맨 위로 옮김(`main = "worker/worker.js"`). `workers_dev = true`(대시보드에서 꺼져 있던 주소를 다시 켬), `preview_urls = false`, 날짜는 대시보드 값 2026-11-29
+
+## 210. 사이트는 GitHub Pages로 공개, Worker는 중계만(2026-12-07) — §209 사이트 잠금을 대체
+- 사용자 결정: Cloudflare 쪽 사이트 잠금은 쓰지 않고, 툴 안의 사이트 비번(API 키 중계)만 씀. 페이지·연출 DB·컷 그림은 다시 공개
+- 사이트: creator의 GitHub Pages `https://360-degree-parallax.github.io/creator/rough/`. `.github/workflows/pages.yml`이 `tools/build_site.sh`로 `_site/`를 모아 올림(서브모듈 없이, `?v=` 커밋 번호 §206). Settings → Pages → Source는 「GitHub Actions」(브랜치 배포는 비공개 서브모듈 `cuts/`를 받다가 실패함)
+- Worker: §208 때 코드로 되돌림(중계만, 출입증 쿠키·비번 화면·사이트 파일 내주기 없앰). `wrangler.toml`은 저장소 맨 위 그대로(Cloudflare 자동 배포가 맨 위에서 돎), 사이트 빌드·assets 설정 뺌, 요청 기록(observability) 켬
+- 그대로 두는 것: 저장소 creator, 효과음 그림 묶음(`tools/pack_sfx.py`, Pages에는 파일 수 한도가 없지만 요청 수가 줄어 그대로 씀)
+- 중계 허용 출처는 그대로(`https://360-degree-parallax.github.io`는 주소 앞부분이 같아 creator Pages도 허용됨)

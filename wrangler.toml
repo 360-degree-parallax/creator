@@ -1,21 +1,14 @@
-# Cloudflare Worker 설정(§209) — 저장소 맨 위에 둠: Cloudflare 자동 배포가 저장소 맨 위에서 wrangler를 돌림
-# 손으로 배포: 저장소 맨 위에서 npx wrangler deploy
+# Cloudflare Worker 설정 — Claude·NovelAI 중계만(사이트는 GitHub Pages, §210)
+# 저장소 맨 위에 둠: Cloudflare 자동 배포가 저장소 맨 위에서 wrangler를 돌림. 손으로 배포: 저장소 맨 위에서 npx wrangler deploy
 # 비밀값(키·비번)은 여기에 쓰지 않습니다. npx wrangler secret put 이름 으로 넣습니다(worker/README.md)
 name = "parallax-api"
 main = "worker/worker.js"
 compatibility_date = "2026-11-29"
-workers_dev = true      # 주소 parallax-api.66everlast99.workers.dev (사이트·중계)
-preview_urls = false    # 미리보기 주소는 안 씀
+workers_dev = true      # 주소 parallax-api.66everlast99.workers.dev
+preview_urls = false
 
-# 배포 전에 사이트 파일을 _site로 모음(tools/build_site.sh)
-[build]
-command = "bash tools/build_site.sh _site"
-
-[assets]
-directory = "_site"
-binding = "ASSETS"
-# 모든 요청을 Worker 코드가 먼저 받음(사이트 파일도 출입증 쿠키를 확인한 뒤 내줌)
-run_worker_first = true
+[observability]
+enabled = true          # 요청 기록(경로·상태)을 대시보드에서 볼 수 있게
 
 # 비번 시도 제한: IP마다 1분에 5번
 [[ratelimits]]
