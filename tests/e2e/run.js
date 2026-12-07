@@ -41,6 +41,7 @@ test('세계관 카드: 이미지를 맨 위 한 줄로(§215)', async ({p, ev})
   const r = await ev(() => [...document.querySelectorAll('#v-world .wrows .cedit')].map(c => { const a = c.getBoundingClientRect(), b = c.querySelector('.ce-img').getBoundingClientRect(); return [b.width / a.width, b.width / b.height, b.bottom <= c.querySelector('.ce-f').getBoundingClientRect().top + 1]; }));
   assert(r.length >= 2 && r.every(([w, k, top]) => w > 0.9 && Math.abs(k - 16 / 9) < 0.1 && top), '세계관·설정 항목 카드: 이미지가 위 한 줄(16:9) ' + JSON.stringify(r));
   assert(await ev(() => !/보관함 저장/.test(document.querySelector('#lorest').textContent)), '보관함 저장 숫자 없음');
+  assert(await ev(() => !/컷에 등장/.test(document.querySelector('#v-world').textContent)), '§219 설정 항목 카드에 「이 씬 n컷에 등장」 없음');
   await ev(() => { LORE.pop(); renderWorld(); showView('write'); });
 });
 test('씬 글 고치기 → 저장 → 다시 열어도 남음', async ({p, ev}) => {
