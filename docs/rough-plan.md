@@ -1801,3 +1801,10 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - Worker: §208 때 코드로 되돌림(중계만, 출입증 쿠키·비번 화면·사이트 파일 내주기 없앰). `wrangler.toml`은 저장소 맨 위 그대로(Cloudflare 자동 배포가 맨 위에서 돎), 사이트 빌드·assets 설정 뺌, 요청 기록(observability) 켬
 - 그대로 두는 것: 저장소 creator, 효과음 그림 묶음(`tools/pack_sfx.py`, Pages에는 파일 수 한도가 없지만 요청 수가 줄어 그대로 씀)
 - 중계 허용 출처는 그대로(`https://360-degree-parallax.github.io`는 주소 앞부분이 같아 creator Pages도 허용됨)
+
+## 211. 구성에서 마케팅 유형 없앰 — 웹툰 하나로(2026-12-07)
+- 구성 화면의 「웹툰 / 마케팅」 전환을 없앰. 구성은 웹툰 회차만 만듦
+- 없앤 것: 마케팅 분량(섹션 수)·설득 흐름(독자 상태·HTML UI 개수·배치·동작) 칸, 섹션 카드(설득 목적·카피·CTA), HTML 미리보기·코드 복사·HTML 저장·「HTML만 다시 생성」
+- `rough/composition.js`: 마케팅 스키마·지시문·HTML 검사·`previewDocument` 지움. `regenerateCard`는 scope 인자 없이 `(request, config, draft, current, onStatus, ask)`
+- 저장 모양은 그대로 `rough-composition-v1 = {mode:'webtoon', webtoon:{form,draft}}`. 예전에 저장된 marketing 값은 읽지 않고, 다음 저장 때 빠짐
+- 확인: e2e 「구성」·「초기화」·「단계」 통과(마케팅 칸 없음 검사 추가). 실제 Claude로 구성안 생성은 이번에 다시 돌려 보지 않음

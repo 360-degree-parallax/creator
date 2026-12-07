@@ -826,6 +826,8 @@ test('구성: 다시 생성 → 방향 입력 칸 · Esc 닫기 · 적은 말 �
   await ev(() => { const card = n => ({id: 'c' + n, n, title: n + '번 씬', cutCount: 2, cuts: ['컷 하나', '컷 둘'], locked: false, role: '', turn: '', ending: ''});
     localStorage.setItem('rough-composition-v1', JSON.stringify({mode: 'webtoon', webtoon: {form: {}, draft: {summary: '요약', cards: [card(1), card(2)]}}, marketing: {form: {}, draft: null}})); });
   await p.reload(); await p.waitForTimeout(2200); await ev(() => showView('plan')); await p.waitForTimeout(1500);
+  // §211 마케팅 유형 없음(웹툰 하나): 유형 전환·마케팅 칸이 없고 예전 저장(marketing 포함)도 그대로 열림
+  assert(await ev(() => !document.querySelector('#plan-mode') && !/마케팅/.test(document.querySelector('#v-plan').textContent) && document.querySelectorAll('#plan-output .plan-card').length === 2), '구성: 마케팅 없음 · 웹툰 카드 2개');
   await p.click('#pc-1 [data-do=regen]'); await p.waitForTimeout(200);
   assert(await ev(() => !!document.querySelector('#pc-1 .pc-ask textarea') && document.activeElement.matches('.pc-ask textarea')), '입력 칸이 열리고 커서가 감');
   await p.keyboard.press('Escape'); assert(await ev(() => !document.querySelector('.pc-ask')), 'Esc로 닫힘');
