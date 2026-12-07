@@ -544,7 +544,7 @@ function sdGuide(){const row=p=>`<tr><td><b>${p.no} ${p.name}</b></td><td>${SD_T
     <p class="dw-note">값은 캐릭터 작업 가이드 기준이에요. 사내 공통값은 「작성자 기억 기준 · 팀 확인 후 확정 필요」 상태예요.</p></div>`}
 // SD 사전(rough/sd-db.js) 찾아보기 — 탭 · 검색 · 태그 누르면 복사
 var DW_DT='tag',DW_DQ='';
-const SD_DTABS=[['tag','태그 사전'],['block','블록'],['ban','쓰지 말 태그'],['neg','상황별 네거티브'],['cn','ControlNet'],['sd','SD 항목'],['syn','문법']];
+const SD_DTABS=[['tag','태그 사전'],['block','블록'],['ban','쓰지 말 태그'],['neg','상황별 네거티브'],['cn','ControlNet'],['sd','SD 항목'],['syn','문법'],['nai','NovelAI 태그'],['naitip','NovelAI 팁']];  // §212 NovelAI 그림체·구도 가이드(sd-db.js nai)
 function sdDictRows(){const D=SDK(),K=Object.values(D.kit||{})[0]||{},cp=t=>t?`<code class="dw-cp" data-sdcp="${esc(t)}" title="눌러서 복사">${esc(t)}</code>`:'';
   switch(DW_DT){
     case'tag':return{h:['분류','태그','효과','쓰는 이유','주의'],r:(D.dict||[]).map(d=>[d[0],cp(d[1]),d[2],d[3],d[4]])};
@@ -559,6 +559,8 @@ function sdDictRows(){const D=SDK(),K=Object.values(D.kit||{})[0]||{},cp=t=>t?`<
     case'cn':return{h:['항목','의미'],r:[...(D.controlnet?.items||[]).map(c=>[c[0],c[1]]),...(D.controlnet?.types||[]).map(c=>['Control Type · '+c[0],c[1]])]};
     case'sd':return{h:['단계','항목','한 줄 설명','쓰는 법 · 팁'],r:(D.sdItems||[]).map(x=>x)};
     case'syn':return{h:['문법','뜻','메모'],r:[...(D.syntax||[]).map(x=>[cp(x[0]),x[1],x[2]]),['원칙','',D.principle||''],...(K.rules||[]).map(r=>['원칙','',r]),['Hires 다른 값','',K.hires?.alt||''],['눈 밑 점','',K.mole||''],['색만 아쉬울 때','',K.colorTip||''],...(K.exprTips||[]).map(t=>['표정 조절','',t]),...(D.still?.notes||[]).map(t=>['정물·배경','',t])]};
+    case'nai':return{h:['분류','태그','효과'],r:(D.nai?.tags||[]).map(t=>[t[0],cp(t[1]),t[2]])};
+    case'naitip':{const P=D.nai?.presets||{};return{h:['영역','항목','내용'],r:[...(D.nai?.parts||[]).map((x,i)=>['그림체 4요소',String(i+1),x]),['추천 프리셋','퀄리티(포지티브 끝)',cp(P.pos)],['추천 프리셋','네거티브',cp(P.neg)],...(D.nai?.tips||[]).map(x=>x)]}}
   }return{h:[],r:[]}}
 function sdDictView(){const {h,r}=sdDictRows(),q=DW_DQ.trim().toLowerCase(),plain=s=>String(s).replace(/<[^>]+>/g,''),rows=q?r.filter(x=>x.some(c=>plain(c).toLowerCase().includes(q))):r;
   return `<div class="dw-dict"><div class="dw-dtabs" role="tablist">${SD_DTABS.map(([k,t])=>`<button type="button" class="dw-chip" data-sddt="${k}" aria-pressed="${DW_DT===k}">${t}</button>`).join('')}</div>

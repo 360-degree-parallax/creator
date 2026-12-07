@@ -195,6 +195,15 @@ test('러프 원고 불러오기: 덩어리 나눔 → 분석 → 새 씬 → �
   assert(/이 컷의 러프/.test(gp) && /그라데이션: 이 컷 아래쪽/.test(gp) && /작가 메모: 강조 컷/.test(gp), 'GPT 프롬프트에 러프 그림·메모·그라데이션');
   assert(await ev(() => !!document.querySelector('#conti .ccard:nth-of-type(2) a[download*="러프"]') && !!document.querySelector('#conti img.ct-rough')), '콘티에 러프 그림·저장 링크');
 });
+test('SD 사전: NovelAI 그림체·구도 가이드(§212)', async ({p, ev}) => {
+  await ev(() => showView('conti')); await p.waitForTimeout(400);
+  await ev(() => { DW_OPEN.add('dict'); CT_TAB = 'info'; DW_DQ = ''; renderConti(); }); await p.waitForTimeout(200);
+  await ev(() => { document.querySelector('#conti [data-sddt="nai"]').click(); DW_DQ = 'cowboy shot'; renderConti(); }); await p.waitForTimeout(200);
+  assert(await ev(() => { const r = [...document.querySelectorAll('#conti .dw-dtbl tbody tr')]; return r.length === 1 && /무릎/.test(r[0].textContent) && !!r[0].querySelector('[data-sdcp="cowboy shot"]'); }), 'NovelAI 태그 탭 · 찾기 · 복사 칩');
+  await ev(() => { document.querySelector('#conti [data-sddt="naitip"]').click(); DW_DQ = '프리셋'; renderConti(); }); await p.waitForTimeout(200);
+  assert(await ev(() => document.querySelectorAll('#conti .dw-dtbl tbody tr').length === 2 && SD_DB.nai.tags.length > 300), 'NovelAI 팁 탭 · 추천 프리셋');
+  await ev(() => { DW_DQ = ''; DW_DT = 'tag'; CT_TAB = 'prompt'; renderConti(); });
+});
 test('콘티 그림 작업 탭: 스케치 → SD 마감(§192 GPT 초안 없음 · 기본 프롬프트에 자세 끼우기) → 컷 그림', async ({p, ev}) => {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   const name = Buffer.from('image_0.png'), crc = (b => { let c, t = []; for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } let x = 0xFFFFFFFF; for (const v of b) x = t[(x ^ v) & 0xFF] ^ (x >>> 8); return (x ^ 0xFFFFFFFF) >>> 0; })(png);

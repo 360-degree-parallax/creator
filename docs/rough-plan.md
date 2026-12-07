@@ -1808,3 +1808,12 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - `rough/composition.js`: 마케팅 스키마·지시문·HTML 검사·`previewDocument` 지움. `regenerateCard`는 scope 인자 없이 `(request, config, draft, current, onStatus, ask)`
 - 저장 모양은 그대로 `rough-composition-v1 = {mode:'webtoon', webtoon:{form,draft}}`. 예전에 저장된 marketing 값은 읽지 않고, 다음 저장 때 빠짐
 - 확인: e2e 「구성」·「초기화」·「단계」 통과(마케팅 칸 없음 검사 추가). 실제 Claude로 구성안 생성은 이번에 다시 돌려 보지 않음
+
+## 212. NovelAI 그림체·구도 가이드를 SD 사전에(2026-12-07)
+- arca.live aiart 「그림체 총정리」(NovelAI V4.5 Full 기준, 25/11/20 판) 내용을 영역별로 `rough/sd-db.js`의 `nai`에 옮김. 글은 사용자가 붙여 넣어 줌(사이트가 자동 읽기를 막음)
+- `nai.tags` 312줄 — [분류, 태그, 효과]: 매체 · 선화 · 채색·명암 · 화풍 · 장르·분위기 · 디지털·레트로 · 색감 · 색감 보정 · 조명·효과 · 배경 · 샷 · 앵글 · 시선 · 특수 구도 · 눈·피부·체형 · 퀄리티 · 네거티브
+- `nai.tips` 59줄 — [영역, 항목, 내용]: 기본 설정(Steps 28 · Guidance 5~7 · karras) · 바이브 트랜스퍼 · 캐릭터 레퍼런스 · 작가 태그(배치 순서 · 가중치) · 그림 비율 · 오류 대처 · 네거티브 · 글자 · 구도 · 캐릭터 시트 · 사이트
+- `nai.presets` — 원글 추천 퀄리티·네거티브 프롬프트
+- 정보 탭 「SD 사전」에 「NovelAI 태그」·「NovelAI 팁」 탭 추가(찾기 · 태그 눌러 복사는 기존과 같음)
+- 성인 수위(rating·검열) 항목은 이 툴에 필요 없어 옮기지 않음. 자동 프롬프트 조립에는 아직 안 씀(찾아보기 전용)
+- 확인: e2e 「SD 사전: NovelAI 그림체·구도 가이드(§212)」 통과
