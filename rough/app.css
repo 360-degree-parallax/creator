@@ -1773,3 +1773,14 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .sdmeta-tags{font-size:12.5px}#conti .sdmeta-tags p{margin:4px 0}#conti .sdmeta-tags .a{color:#1b6fb3}#conti .sdmeta-tags .b{color:#b25e00}
 #conti .sdmeta-go{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 @media (prefers-color-scheme:dark){:root:not([data-scheme=light]) #conti .sdmeta{background:#14202b;border-color:#2b4a63}:root:not([data-scheme=light]) #conti .sdmeta-t tr.diff td{background:#3a2a12}}
+
+/* §214 설정집 캐릭터 카드: 시트를 맨 위 한 줄(가로 전체 · 16:9)로, 그 아래 시트 줄 · 입력 칸 */
+#chars .cedit{grid-template-columns:minmax(0,1fr)}
+#chars .ce-img{min-height:0;aspect-ratio:16/9;flex:none}
+#chars .ce-img img{object-fit:contain;object-position:center;background:#fff}
+#chars .ce-side .pal{grid-template-columns:repeat(10,minmax(0,1fr))}
+#chars .ce-sheet{display:grid;gap:8px}
+#chars .ce-sheet .ct-ph{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#chars .ce-sheet .ct-ph small{color:var(--tbt,#8b95a1)}
+#chars .ce-sheetp summary{cursor:pointer;font-size:13px;color:var(--tbt,#8b95a1)}
+#conti .ct-sheetn{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;margin:0 0 12px;border:1px solid var(--line);border-radius:12px}

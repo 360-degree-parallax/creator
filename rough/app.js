@@ -739,21 +739,21 @@ function charStat(name){const bs=RE.parseCuts(CUTS,engineChars());return{cuts:bs
 const tagEx=c=>c.body==='male'?'예: 1boy, black hair, short hair, slicked back hair, green eyes, tall, tailcoat, white bowtie':'예: 1girl, brown hair, long hair, ponytail, brown eyes, maid, apron, white headdress';
 function charCard(c,i){const n=c.name.trim(),im=n&&IMG.char[n],st=n?charStat(n):{cuts:0,lines:0};
   return `<article class="cedit" data-ci="${i}" data-old="${esc(n)}">
-    <div class="ce-side"><div class="drop ce-img${im?' has':''}" data-cimg tabindex="0" role="button" aria-label="${esc(n||'캐릭터')} 대표 이미지" style="${im?'':`background:${avBg(n||'?')}`}">${im?`<img src="${im.src}" alt=""><button class="x" data-cimgdel aria-label="이미지 지우기">×</button>`:`<span class="ini">${esc((n||'?').slice(0,1))}</span><small>+ 대표 이미지</small>`}</div>
+    <div class="ce-side"><div class="drop ce-img${im?' has':''}" data-cimg tabindex="0" role="button" aria-label="${esc(n||'캐릭터')} 캐릭터 시트" style="${im?'':`background:${avBg(n||'?')}`}">${im?`<img src="${im.src}" alt=""><button class="x" data-cimgdel aria-label="이미지 지우기">×</button>`:`<span class="ini">${esc((n||'?').slice(0,1))}</span><small>+ 캐릭터 시트 넣기 · 가로형(정면 · 옆 · 뒤 · 얼굴)</small>`}</div>
       ${im?`<div class="pal">${im.palette.map(h=>`<i style="background:${h}" title="${h}"></i>`).join('')}</div>`:''}</div>
+    ${sheetBar(n)}
     <div class="ce-f">
-      <div class="ce-top"><input class="ce-name" data-ck="name" value="${esc(c.name)}" maxlength="20" placeholder="이름" aria-label="이름" spellcheck="false"><div class="seg3">${[['female','여자'],['male','남자']].map(([v,l])=>`<button type="button" data-cbody="${v}" aria-pressed="${c.body===v}">${l}</button>`).join('')}</div><span class="cbadge" data-badge></span></div>
+      <div class="ce-top"><input class="ce-name" data-ck="name" value="${esc(c.name)}" maxlength="20" placeholder="이름" aria-label="이름" spellcheck="false"><div class="seg3">${[['female','여자'],['male','남자']].map(([v,l])=>`<button type="button" data-cbody="${v}" aria-pressed="${c.body===v}">${l}</button>`).join('')}</div></div>
       <label class="cf"><span>다른 호칭 <small>쉼표로 구분 · 줄글에서 같은 인물로 찾아요</small></span><input data-ck="aliases" value="${esc(c.aliases||'')}" placeholder="예: 도련님, 에드" spellcheck="false"></label>
       <label class="cf"><span>외형 <small>NovelAI 태그 · 쉼표로 구분 · 비우면 특징 글에서 자동으로 만들어요</small></span><textarea class="ce-tags" data-ck="tags" rows="3" placeholder="${esc(tagEx(c))}" spellcheck="false">${esc(NAITAGS[n]??'')}</textarea></label>
       <label class="cf cf-big"><span>특징 <small data-cnt>${(c.look||'').length}/1000</small></span><textarea data-ck="look" rows="9" maxlength="1000" placeholder="성격, 말투, 버릇, 관계, 태그로 다 못 담는 외형 특징(흉터·분위기·체격) 등을 자유롭게">${esc(c.look||'')}</textarea></label>
       <div class="ce-foot"><span class="cstat">이 씬 ${st.cuts}컷 · 대사 ${st.lines}</span>${n?(INFER_BUSY.has(n)?'<span class="ce-infer busy">외형 추론 중…</span>':`<button type="button" class="link ce-infer" data-act="charinfer" title="구성안·씬 글에서 이 인물이 나오는 대목을 읽고 비어 있는 외형 태그·특징을 채워요">글에서 외형 추론</button>`):''}<span class="grow"></span><button type="button" class="btn" data-act="librevert" hidden>보관함 버전으로</button><button type="button" class="btn" data-act="libsave">보관함에 저장</button><button type="button" class="btn" data-act="chdel">작품에서 빼기</button></div>
     </div></article>`}
 function updateCard(i){const el=document.querySelector(`#chars .cedit[data-ci="${i}"]`),c=CHARS[i];if(!el||!c)return;const st=libState(c);
-  const bd=el.querySelector('[data-badge]');bd.textContent=st==='same'?'보관함과 같음':st==='diff'?'보관함과 다름':'';bd.className='cbadge'+(st==='diff'?' diff':'');bd.hidden=!st;
   const sv=el.querySelector('[data-act=libsave]');sv.textContent=st?'보관함 갱신':'보관함에 저장';sv.disabled=st==='same';el.querySelector('[data-act=librevert]').hidden=st!=='diff';
   el.querySelector('[data-cnt]').textContent=`${(c.look||'').length}/1000`;el.querySelector('[data-ck=tags]').placeholder=tagEx(c);
   const n=c.name.trim();if(!IMG.char[n]){const d=el.querySelector('[data-cimg]');d.style.background=avBg(n||'?');const ini=d.querySelector('.ini');if(ini)ini.textContent=(n||'?').slice(0,1)}}
-function updateCastStat(){const k=CHARS.filter(c=>libState(c)==='same').length,d=CHARS.filter(c=>libState(c)==='diff').length;$('#castst').textContent=`${CHARS.length}명 · 보관함 저장 ${k}${d?` · 보관함과 다름 ${d}`:''}`}
+function updateCastStat(){$('#castst').textContent=`${CHARS.length}명`}  // §214 「보관함과 같음·다름」 표시 없앰
 function renderChars(){
   $('#chars').innerHTML=CHARS.map(charCard).join('')+`<button class="ccadd" data-act="addchar">+ 새 캐릭터</button>`;
   CHARS.forEach((_,i)=>updateCard(i));updateCastStat();renderSugg();renderCastSum();if(!$('#v-chars').hidden)renderLib()}
@@ -937,7 +937,7 @@ function worldRow(){const w=WORLD;
   // 세계관을 뺀 상태(0개): 빈 자리 + 새로 만들기 · 보관함에서 고르기
   if(w.off)return `<div class="wnone"><b>세계관이 없어요</b><span>세계관 없이도 씬·콘티를 만들 수 있어요. 필요하면 새로 만들거나 아래 보관함에서 골라 넣어요.</span><button type="button" class="btn dark" data-act="wnew">+ 새 세계관</button></div>`;
   return `<article class="cedit" data-wk="world"><div class="ce-side">${imgBox(IMG.world,w.name||'세계관','data-wimg="world"',' cover')}</div>
-  <div class="ce-f"><div class="ce-top"><input class="ce-name" data-wf="name" value="${esc(w.name||'')}" maxlength="30" placeholder="세계관 이름" aria-label="세계관 이름" spellcheck="false"><span class="cbadge" data-badge hidden></span></div>
+  <div class="ce-f"><div class="ce-top"><input class="ce-name" data-wf="name" value="${esc(w.name||'')}" maxlength="30" placeholder="세계관 이름" aria-label="세계관 이름" spellcheck="false"></div>
     <div class="ce-grid2"><label class="cf"><span>장르 <small>쉼표로 구분</small></span><input data-wf="genre" value="${esc(w.genre||'')}" placeholder="예: 로맨스 판타지, 미스터리"></label>
       <label class="cf"><span>시대·배경</span><input data-wf="era" value="${esc(w.era||'')}" placeholder="예: 19세기 말 가상의 왕국"></label>
       <label class="cf"><span>분위기·톤</span><input data-wf="tone" value="${esc(w.tone||'')}" placeholder="예: 잔잔하고 서정적"></label>
@@ -946,13 +946,12 @@ function worldRow(){const w=WORLD;
     <label class="cf"><span>NovelAI 태그 <small>모든 컷의 기본 프롬프트에 붙어요</small></span><input data-wf="tags" value="${esc(w.tags||'')}" placeholder="victorian, 19th century" spellcheck="false"></label>
     <div class="ce-foot"><span class="cstat">설정 항목 ${LORE.length}개</span>${libBtns()}<button type="button" class="btn" data-act="wdel">작품에서 빼기</button></div></div></article>`}
 function loreRow(e,i){const c=LORE_CAT[e.cat]||LORE_CAT.place,n=loreStat(e);return `<article class="cedit" data-li="${i}"><div class="ce-side">${imgBox(IMG.lore[e.id],e.name||c[0],`data-wimg="lore"`)}</div>
-  <div class="ce-f"><div class="ce-top"><input class="ce-name" data-lf="name" value="${esc(e.name||'')}" maxlength="30" placeholder="항목 이름" aria-label="항목 이름" spellcheck="false"><select class="ce-sel" data-lf="cat" aria-label="분류">${Object.entries(LORE_CAT).map(([k,v])=>`<option value="${k}"${e.cat===k?' selected':''}>${v[0]}</option>`).join('')}</select><span class="cbadge" data-badge hidden></span></div>
+  <div class="ce-f"><div class="ce-top"><input class="ce-name" data-lf="name" value="${esc(e.name||'')}" maxlength="30" placeholder="항목 이름" aria-label="항목 이름" spellcheck="false"><select class="ce-sel" data-lf="cat" aria-label="분류">${Object.entries(LORE_CAT).map(([k,v])=>`<option value="${k}"${e.cat===k?' selected':''}>${v[0]}</option>`).join('')}</select></div>
     <label class="cf"><span>키워드 <small>쉼표로 구분 · 이름이나 이 단어가 컷 글에 나오면 적용</small></span><input data-lf="keys" value="${esc(e.keys||'')}" placeholder="예: 복도, 대저택" spellcheck="false"></label>
     <label class="cf"><span>${e.cat==='item'?'형태 <small>(고정) 컷 글에 #'+esc(e.name||'이름')+'으로 쓰면 이 형태·태그·이미지가 모든 컷에 똑같이 들어가요</small> ':'설명 '}<small data-cnt="desc">${(e.desc||'').length}/1000</small></span><textarea data-lf="desc" rows="3" maxlength="1000" placeholder="${e.cat==='item'?'색·재질·모양·크기 예: 금색 회중시계, 뚜껑에 장미 문양, 낡은 은색 체인':'생김새, 역할, 얽힌 사연, 규칙'}">${esc(e.desc||'')}</textarea></label>
     <label class="cf"><span>NovelAI 태그 <small>이 항목이 나오는 컷의 기본 프롬프트에 붙어요</small></span><input data-lf="tags" value="${esc(e.tags||'')}" placeholder="mansion, long hallway" spellcheck="false"></label>
     <div class="ce-foot"><span class="cstat"><i class="catdot" style="background:${c[1]}"></i>${c[0]}${e.prop?' · #소품에서 등록':''} · 이 씬 ${n}컷에 등장</span>${libBtns()}<button type="button" class="btn" data-act="ldel">작품에서 빼기</button></div></div></article>`}
 function updateWRow(el){const isW=el.dataset.wk==='world',x=isW?WORLD:LORE[+el.dataset.li];if(!x)return;const st=wState(x,isW?'world':'lore');
-  const bd=el.querySelector('[data-badge]');bd.textContent=st==='same'?'보관함과 같음':st==='diff'?'보관함과 다름':'';bd.className='cbadge'+(st==='diff'?' diff':'');bd.hidden=!st;
   const sv=el.querySelector('[data-act=wsave]');sv.textContent=st?'보관함 갱신':'보관함에 저장';sv.disabled=st==='same';el.querySelector('[data-act=wrevert]').hidden=st!=='diff';
   el.querySelectorAll('[data-cnt]').forEach(c=>{const f=c.dataset.cnt;c.textContent=`${(x[f]||'').length}/${f==='summary'?80:f==='detail'?3000:1000}`})}
 function renderWorld(){if(!$('#worldov'))return;$('#worldov').innerHTML=worldRow();
@@ -2417,7 +2416,7 @@ function showView(v){if(v==='nai')v='layout';
   // 설정집 = 캐릭터 + 세계관(하위 탭). 상단 탭은 마지막으로 본 쪽을 엶
   if(v==='setbook'){try{v=localStorage.getItem('rough-setbook-sub')||'chars'}catch(_){v='chars'}}if(v==='chars'||v==='world'){try{localStorage.setItem('rough-setbook-sub',v)}catch(_){}}  // 작화는 콘티에 합침(예전 주소·저장된 화면 호환)
   if(!['chars','world','plan','write','layout','nai','webtoon','db'].includes(v))v='write';VIEW=v;document.querySelectorAll('.topnav [data-view]').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v||(b.dataset.view==='setbook'&&(v==='chars'||v==='world'))));
-  ['chars','world','plan','write','layout','nai','webtoon','db'].forEach(k=>$('#v-'+k).hidden=k!==v);
+  ['chars','world','plan','write','layout','nai','webtoon','db'].forEach(k=>$('#v-'+k).hidden=k!==v);if(v==='chars')renderChars();
   if(v==='write'||v==='layout'){try{ensureProps(SCENES.flatMap(s=>s.cuts||[]))}catch(_){}}
   if(v==='webtoon'&&LAYER_MODE){try{SCENES.forEach((_,si)=>syncLayers(si))}catch(e){console.warn('레이어 맞추기',e)}}  // 소품 그림은 모든 씬에 같은 한 장  // 구성에서 넘어온 씬의 #소품도 세계관에 고정
   if(v==='chars'){renderChars();renderLib()}if(v==='world')renderWorld();
@@ -2470,7 +2469,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-view]');if
 
 // ---------- 프롬프트 시안 ----------
 function copyText(t){navigator.clipboard?.writeText(t).then(()=>toast('프롬프트를 복사했어요'),()=>toast('복사가 막혀 있어요. 글을 직접 선택해 복사하세요'))}
-document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
+document.addEventListener('click',e=>{const sg=e.target.closest('[data-naigensheet]');if(sg){e.stopPropagation();naiGenSheet(sg.dataset.naigensheet);return}const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
   if(a==='aikeyopen')openKey(null);
   else if(a==='nairefine')confirmRefine()
   else if(a==='keycancel')closeKey();
@@ -2681,11 +2680,11 @@ async function naiRun(key,opts,done){if(NAI_GEN.has(key))return;const again=()=>
   if(!NAIKEY){if(SP?.on&&!SP.valid()){SP.prompt().then(ok=>{if(ok&&passApply()&&NAIKEY)again();else openNaiKey(again)});return}openNaiKey(again);return}
   const API=window.RoughNaiApi;if(!API){toast('NovelAI 모듈을 불러오지 못했어요');return}
   const st=t=>{NAI_GEN.set(key,t);const b=document.querySelector(`[data-naigenkey="${CSS.escape(key)}"]`);if(b)b.innerHTML=`<i class="spin" aria-hidden="true"></i>${esc(t)}`};
-  NAI_GEN.set(key,'준비 중');renderConti();
+  NAI_GEN.set(key,'준비 중');renderConti();if(VIEW==='chars')renderChars();
   try{if(opts.upscale){st('업스케일 중');const blob=await API.upscale(NAIKEY,opts.upscale,{onStatus:st});await done(new File([blob],key.replace(/[^\w가-힣]+/g,'-')+'.png',{type:'image/png'}));return}
     const c=API.cost(API.payload(opts));st(`생성 중 · ${costTxt(c)}`);const blob=await API.generate(NAIKEY,opts,{onStatus:st}),pp=API.payload(opts).parameters,f=new File([blob],key.replace(/[^\w가-힣]+/g,'-')+'.png',{type:'image/png'});f.naiOrig={w:pp.width,h:pp.height};await done(f);toast('NovelAI 그림을 넣었어요')}
   catch(err){console.warn(err);toast(err.message||'NovelAI 생성 실패',4200);if(err.status===401){if(err.pass||SV)SP?.prompt(err.message).then(ok=>ok&&passApply());else openNaiKey()}}
-  finally{NAI_GEN.delete(key);if(VIEW==='layout')renderConti()}}
+  finally{NAI_GEN.delete(key);if(VIEW==='layout')renderConti();if(VIEW==='chars')renderChars()}}
 // 예상 비용 표시: Opus 무료 조건(1024×1024 이하·28단계·1장·캐릭터 참고 없음)이면 「Opus 무료」, 아니면 「약 n Anlas」
 const naiCost=opts=>{try{return window.RoughNaiApi?RoughNaiApi.cost(RoughNaiApi.payload(opts)):null}catch(_){return null}};
 const costTxt=c=>!c?'':c.opusFree?'Opus 무료':`약 ${c.anlas} Anlas`;
@@ -2698,14 +2697,14 @@ async function naiGenSheet(n){const c=naiChars().find(x=>x.name===n)||{name:n},s
 async function naiGenCut(i){const x=naiCuts()[i];if(!x)return;const o=x.o,S=o.settings||{};
   const refs=window.RoughNaiApi?await Promise.all(cutRefNames(o).map(n=>RoughNaiApi.refImage(IMG.char[n].src))).catch(()=>[]):[];
   await naiRun('cut:'+i,cutOpts(o,refs),f=>attachCuts([f],i))}
-// 콘티 맨 위 캐릭터 시트(NovelAI): GPT로 만드는 컷에 나오는 인물마다 시트 프롬프트 + 시트 그림 칸(넣으면 그 인물 캐릭터 이미지 = GPT 참고 이미지)
+// 캐릭터 시트(NovelAI, §214): 만들기·넣기는 설정집 캐릭터 카드로 옮김. 콘티 맨 위에는 GPT 컷에 나오는데 시트가 없는 인물만 알리고 설정집으로 보냄
 function sheetSection(L){const names=[...new Set(L.filter(x=>genOf(x.i)==='gpt').flatMap(x=>(x.o.layerCast||[]).map(c=>c.name)))];if(!names.length)return '';
-  const chars=naiChars(),miss=names.filter(n=>!IMG.char[n]);
-  return `<details class="ct-sheets"${miss.length?' open':''}><summary><b>캐릭터 시트 (NovelAI)</b> <span>${miss.length?`<span class="ct-warn">${miss.length}명 시트 없음 — GPT 컷 전에 먼저 만들어 넣어 주세요</span>`:`${names.length}명 모두 시트 있음 · GPT 컷에 참고 이미지로 함께 올려요`}</span></summary>
-    <p class="hint">NovelAI에 아래 프롬프트를 넣어 인물마다 시트(흰 배경·전신 정면·옆·뒤)를 뽑고, 그 그림을 칸에 넣거나(Ctrl+V도 됨) 끌어다 놓으세요. 넣은 시트는 이 인물이 나오는 모든 GPT 컷 프롬프트에 「n번 이미지」로 연결돼요.</p>
-    <div class="ct-sheetl">${names.map(n=>{const c=chars.find(x=>x.name===n)||{name:n},sp=NAI.sheetPrompt(c,NAITAGS[n]??NAI.lookTags(c.look).join(', '),NAISTYLE),im=IMG.char[n];
-      return `<div class="ct-sheet" data-sheet="${esc(n)}"><div class="drop ct-sheetimg${im?' has':''}" data-sheetslot="${esc(n)}" tabindex="0" role="button" aria-label="${esc(n)} 캐릭터 시트 ${im?'바꾸기':'넣기'}">${im?`<img src="${im.src}" alt="${esc(n)} 시트">`:'<span class="ct-plus"><b>+</b>시트 넣기</span>'}</div>
-        <div class="ct-sheetp"><div class="ct-ph"><b>${esc(n)}</b>${im?'<span class="tag">시트 있음</span>':''}${origBtn('char',n,im)}<button class="tpill" data-act="sheetcopy" data-n="${esc(n)}">시트 프롬프트 복사</button>${naiBusyBtn('sheet:'+n,'NovelAI로 생성'+costLabel(naiCost(sheetOpts(n))),`data-naigensheet="${esc(n)}" data-naigenkey="sheet:${esc(n)}"`)}</div>${ctBlk('기본 프롬프트',withArtist(sp.base))}${ctBlk('제외 태그 <small>Undesired Content</small>',sp.uc)}</div></div>`}).join('')}</div></details>`}
+  const miss=names.filter(n=>!IMG.char[n]);
+  return `<div class="ct-sheets ct-sheetn">${miss.length?`<span class="ct-warn">캐릭터 시트 없음: ${miss.map(esc).join(', ')}</span> <span>GPT 컷 전에 설정집에서 먼저 만들어 주세요</span>`:`<span>캐릭터 시트 ${names.length}명 모두 있음 · GPT 컷에 참고 이미지로 함께 올려요</span>`}<span class="grow"></span><button type="button" class="tpill" data-act="gosheet">설정집에서 시트 ${miss.length?'만들기':'보기'}</button></div>`}
+// 설정집 캐릭터 카드의 시트 줄: 프롬프트 복사 · NovelAI로 생성 · 원본 받기 · 프롬프트 보기(접힘). 처음 그릴 때 아직 안 읽힌 값이 있으면 빈 줄(설정집을 열 때 다시 그림)
+function sheetBar(n){if(!n)return '';try{const c=naiChars().find(x=>x.name===n)||{name:n},sp=NAI.sheetPrompt(c,NAITAGS[n]??NAI.lookTags(c.look).join(', '),NAISTYLE),im=IMG.char[n];
+  return `<div class="ce-sheet"><div class="ct-ph"><b>캐릭터 시트</b><small>NovelAI · 가로형 4칸(정면 · 옆 · 뒤 · 얼굴)</small><span class="grow"></span>${origBtn('char',n,im)}<button type="button" class="tpill" data-act="sheetcopy" data-n="${esc(n)}">시트 프롬프트 복사</button>${naiBusyBtn('sheet:'+n,'NovelAI로 생성'+costLabel(naiCost(sheetOpts(n))),`data-naigensheet="${esc(n)}" data-naigenkey="sheet:${esc(n)}"`)}</div>
+    <details class="ce-sheetp"><summary>시트 프롬프트 보기</summary>${ctBlk('기본 프롬프트',withArtist(sp.base))}${ctBlk('제외 태그 <small>Undesired Content</small>',sp.uc)}</details></div>`}catch(_){return ''}}
 // GPT 프롬프트: 문장 글이라 태그처럼 쪼개거나 흐리게 하지 않고 그대로, 길면 칸 안에서 스크롤
 function gptBlk(title,txt,ek){if(ek&&PE_OPEN===ek)return peEditor(title,txt,ek,true);return `<div class="nf ct-gptb"><header><h4>${title}${ek?peBadge(ek):''}</h4>${ek?peBtns(ek):''}<button class="btn" data-act="ncopy">복사</button></header><pre class="ct-gpt">${esc(txt)}</pre></div>`}
 // 고치기 칸: 저장·취소, 자동으로(고친 것 지우기)
@@ -2786,7 +2785,7 @@ function ctGo(i,smooth=true){const L=state.panels.length;if(!L)return;i=Math.max
   el.addEventListener('keydown',e=>{const a=e.target.closest('[data-pein]');if(!a)return;if(e.key==='Escape'){e.preventDefault();PE_OPEN='';renderConti()}else if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();a.closest('.ct-pe').querySelector('[data-pesave]').click()}});
   el.addEventListener('click',e=>{const b=e.target.closest('[data-ctgen]');if(!b)return;e.stopPropagation();setGen(+b.dataset.ctgen,b.dataset.v)});
   el.addEventListener('click',e=>{const s=e.target.closest('[data-naigensheet]'),c=e.target.closest('[data-naigencut]'),k=e.target.closest('[data-act="naikey"]');
-    if(s){e.stopPropagation();naiGenSheet(s.dataset.naigensheet)}else if(c){e.stopPropagation();naiGenCut(+c.dataset.naigencut)}else if(k){e.stopPropagation();openNaiKey()}});
+    if(s){}else if(c){e.stopPropagation();naiGenCut(+c.dataset.naigencut)}else if(k){e.stopPropagation();openNaiKey()}});
   el.addEventListener('change',e=>{if(!e.target.matches('[data-scenemood]'))return;const v=e.target.value;if(v)SCENES[SCUR].mood=v;else delete SCENES[SCUR].mood;saveScenes();renderNai();
     const m=sceneMoodOf(SCUR);toast(`씬 무드: ${v?m:'자동 · '+m}${(NAI.SCENE_MOOD[m]||[]).length?' — '+NAI.SCENE_MOOD[m].join(', '):''} · 모든 컷 프롬프트에 들어가요`,2600)});
   el.addEventListener('click',e=>{const d=e.target.closest('[data-ctgo]');if(d){if(CT_EMPTY&&$('#conti').querySelector(`.ccard[data-ct="${d.dataset.ctgo}"]`)?.hidden){CT_EMPTY=false;renderConti()}ctGo(+d.dataset.ctgo);return}
@@ -2849,6 +2848,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   if(a==='ncopy')copyText(el.closest('.nf').querySelector('pre').textContent);
   else if(a==='ncopyall'){const i=+(el.dataset.i??el.closest('.pcard').querySelector('[data-cutslot]').dataset.cutslot);copyText(cutCopy(naiCuts()[i]))}
   else if(a==='sheetcopy'){const c=naiChars().find(x=>x.name===el.dataset.n);if(c){target={kind:'char',key:c.name};const sp=NAI.sheetPrompt(c,NAITAGS[c.name]??NAI.lookTags(c.look).join(', '),NAISTYLE);copyText(withArtist(sp.base)+'\n\n제외 태그: '+sp.uc);toast(`${c.name} 캐릭터 시트 프롬프트를 복사했어요 · NovelAI로 뽑은 그림을 캐릭터 이미지로 넣으면 GPT 컷에 참고로 붙어요`,2800)}}
+  else if(a==='gosheet')showView('chars');
   else if(a==='artgen')artGen();
   else if(a==='naidown'){download(`${sceneLabel(SCENES[SCUR],SCUR)}-prompts.txt`,URL.createObjectURL(new Blob([naiText()],{type:'text/plain'})));toast('txt로 저장했어요')}
   else if(a==='naimulti'){target=null;$('#filem').click()}
