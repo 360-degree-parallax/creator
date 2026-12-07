@@ -959,7 +959,7 @@ function renderWorld(){if(!$('#worldov'))return;$('#worldov').innerHTML=worldRow
   const rows=LORE.map((e,i)=>[e,i]).filter(([e])=>!LORECAT||e.cat===LORECAT);
   $('#lore').innerHTML=rows.map(([e,i])=>loreRow(e,i)).join('')+`<button class="ccadd" data-act="loreadd">+ 새 설정 항목${LORECAT?` (${LORE_CAT[LORECAT][0]})`:''}</button>`;
   document.querySelectorAll('#worldov .cedit,#lore .cedit').forEach(updateWRow);
-  const k=LORE.filter(e=>wState(e,'lore')==='same').length;$('#lorest').textContent=`항목 ${LORE.length}개 · 보관함 저장 ${k}`;renderWlib();renderWorldSum()}
+  $('#lorest').textContent=`항목 ${LORE.length}개`;renderWlib();renderWorldSum()}
 function renderWorldSum(){const el=$('#worldsum');if(!el)return;if(WORLD.off&&!LORE.length){el.innerHTML='<span class="wl">세계관 없음</span>';return}const w=WORLD,bits=[w.genre,w.era].filter(Boolean).join(' · ');
   el.innerHTML=`<span class="av" style="${IMG.world?'':`background:${avBg(w.name||'?')}`}">${IMG.world?`<img src="${IMG.world.src}" alt="">`:esc((w.name||'?').slice(0,1))}</span><span class="wl" title="${esc([w.name,bits,w.summary].filter(Boolean).join(' · '))}"><b>${esc(w.name||'이름 없음')}</b>${bits?` · ${esc(bits)}`:''} · 설정 ${LORE.length}개${LORE.length?` (${LORE.map(e=>esc(e.name)).join(', ')})`:''}</span><button class="btn" data-view="world">세계관 페이지에서 편집</button>`}
 // 보관함: 개요(kind world)와 항목(kind lore)을 함께 보관

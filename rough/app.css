@@ -1784,3 +1784,8 @@ body.rimp-on .toast{z-index:2147483600}
 #chars .ce-sheet .ct-ph small{color:var(--tbt,#8b95a1)}
 #chars .ce-sheetp summary{cursor:pointer;font-size:13px;color:var(--tbt,#8b95a1)}
 #conti .ct-sheetn{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;margin:0 0 12px;border:1px solid var(--line);border-radius:12px}
+/* §215 세계관 카드·설정 항목 카드도 캐릭터 카드처럼: 이미지를 맨 위 한 줄(가로 전체 · 16:9), 그 아래 입력 칸 */
+#v-world .wrows .cedit{grid-template-columns:minmax(0,1fr)}
+#v-world .wrows .ce-img,#v-world .wrows .cedit .ce-img.cover{min-height:0;aspect-ratio:16/9;flex:none}
+#v-world .wrows .ce-img img{object-fit:contain;object-position:center;background:#fff}
+#v-world .wrows .ce-side .pal{grid-template-columns:repeat(10,minmax(0,1fr))}

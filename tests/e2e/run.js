@@ -36,6 +36,13 @@ test('설정집: 하위 탭 · 마지막 탭 기억 · 이동 바', async ({p, e
   await p.keyboard.press('Alt+Shift+ArrowRight'); await p.waitForTimeout(300);
   assert(await ev(() => VIEW === 'write'), 'Alt+Shift+→ → 씬');
 });
+test('세계관 카드: 이미지를 맨 위 한 줄로(§215)', async ({p, ev}) => {
+  await ev(() => { if (WORLD.off) delete WORLD.off; LORE.push({id: 'lt' + Date.now(), name: '저택', cat: 'place', keys: '', desc: '', tags: ''}); showView('world'); }); await p.waitForTimeout(400);
+  const r = await ev(() => [...document.querySelectorAll('#v-world .wrows .cedit')].map(c => { const a = c.getBoundingClientRect(), b = c.querySelector('.ce-img').getBoundingClientRect(); return [b.width / a.width, b.width / b.height, b.bottom <= c.querySelector('.ce-f').getBoundingClientRect().top + 1]; }));
+  assert(r.length >= 2 && r.every(([w, k, top]) => w > 0.9 && Math.abs(k - 16 / 9) < 0.1 && top), '세계관·설정 항목 카드: 이미지가 위 한 줄(16:9) ' + JSON.stringify(r));
+  assert(await ev(() => !/보관함 저장/.test(document.querySelector('#lorest').textContent)), '보관함 저장 숫자 없음');
+  await ev(() => { LORE.pop(); renderWorld(); showView('write'); });
+});
 test('씬 글 고치기 → 저장 → 다시 열어도 남음', async ({p, ev}) => {
   await ev(() => showView('write')); await p.waitForTimeout(400);
   const ta = await p.$('#cutlist li[data-i="0"] .cutin'); await ta.click(); await p.keyboard.press('End'); await p.keyboard.type(' 테스트문장');
