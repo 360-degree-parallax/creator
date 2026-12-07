@@ -80,7 +80,17 @@
     const rows=(await res.text()).trim().split(/\r?\n/).slice(1).map(line=>line.split(','));
     return rows.filter(([id,word,category,,...paths])=>/^\d{3}$/.test(id)&&word&&category&&paths.length===4&&
       paths.every((path,i)=>path==='png/'+id+'/'+variants[i]+'.png'))
-      .map(([id,word,category,,...paths])=>({id,word,category,paths,source:path=>fetch('sfx/'+path).then(r=>{if(!r.ok)throw error();return r.blob()})}));
+      .map(([id,word,category,,...paths])=>({id,word,category,paths,source:path=>sfxFile(path)}));
+  }
+  // §209 배포본은 그림을 묶음 파일(sfx/pack/번호.bin + index.json)로 합쳐 둠(파일 수 한도). 없으면(로컬·저장소) 낱개로
+  let packIndex=null;const packs=new Map();
+  async function sfxFile(path){
+    if(!packIndex)packIndex=fetch('sfx/pack/index.json').then(r=>r.ok?r.json():{}).catch(()=>({}));
+    const at=(await packIndex)[path];
+    if(!at)return fetch('sfx/'+path).then(r=>{if(!r.ok)throw error();return r.blob()});
+    const [n,off,len]=at;
+    if(!packs.has(n))packs.set(n,fetch('sfx/pack/'+n+'.bin').then(r=>{if(!r.ok)throw error();return r.blob()}).catch(e=>{packs.delete(n);throw e}));
+    return (await packs.get(n)).slice(off,off+len,'image/png');
   }
   function ready(){
     if(installed)return Promise.resolve(installed);

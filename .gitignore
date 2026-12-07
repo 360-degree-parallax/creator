@@ -22,6 +22,7 @@ tools/ml/cache/
 # 중계 서버 로컬 비밀값·빌드 파일(올리지 않음)
 worker/.dev.vars
 worker/.wrangler/
+_site/
 
 # 단보루 태그 원본(설명 포함 · tools/fetch_danbooru_tags.py로 다시 받음)
 data/danbooru-tags/

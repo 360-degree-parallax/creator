@@ -146,11 +146,16 @@ export default {
   },
 };
 
+// 중계 경로. 나머지는 사이트 파일(§209 — wrangler.toml [assets], 잠금은 Cloudflare Access)
+const isApi = p => p === '/login' || p === '/session' || p.startsWith('/anthropic/') || p.startsWith('/nai/');
+
 async function handle(req, env) {
   {
     const url = new URL(req.url);
-    const origin = req.headers.get('origin') || '';
-    const allowed = list(env.ALLOWED_ORIGINS, DEFAULT_ORIGINS);
+    if (!isApi(url.pathname)) return env.ASSETS ? env.ASSETS.fetch(req) : new Response('Not found', { status: 404 });
+    // 이 Worker가 내준 사이트에서 온 요청(같은 주소)도 받음. 같은 주소 GET은 브라우저가 Origin을 안 붙여서 sec-fetch-site로 봄
+    const origin = req.headers.get('origin') || (req.headers.get('sec-fetch-site') === 'same-origin' ? url.origin : '');
+    const allowed = [...list(env.ALLOWED_ORIGINS, DEFAULT_ORIGINS), url.origin];
     if (!allowed.includes(origin)) return fail(403, 'forbidden_origin', '허용하지 않은 사이트에서 온 요청이에요');
     const h = cors(origin, req.headers.get('access-control-request-headers'));
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });

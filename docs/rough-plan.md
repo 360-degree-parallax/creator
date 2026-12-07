@@ -1781,3 +1781,13 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - 누르면 콘티 「인페인트」 탭으로 넘어가 그 컷의 ③ 그림을 바로 엶
 - ③ 그림이 없는 컷이면 인페인트 탭으로 넘어가고 「그림을 넣어 주세요」 알림
 - 프롬프트 복사는 C 키(설정 통째로 복사)로 함
+
+## 209. 사이트를 Cloudflare Worker로 옮기고 잠금(2026-12-07)
+- GitHub Pages는 공개라 페이지·연출 DB(`rough/db/`)·컷 그림을 주소만 알면 누구나 받을 수 있었음 → 사이트를 중계 서버 Worker(`parallax-api`)가 같이 내줌
+- 주소 하나: 페이지 `parallax-api.66everlast99.workers.dev/rough/`, 중계는 예전 경로 그대로(`/login` · `/session` · `/anthropic/…` · `/nai/…`)
+- 잠금은 Cloudflare Access(허락한 이메일만, 메일 코드로 로그인). 대시보드에서 직접 켬. 켜면 페이지·DB·중계 모두 로그인해야 열림
+- 배포: `wrangler deploy` 때 `worker/wrangler.toml` [build]가 `tools/build_site.sh`로 사이트 파일을 `_site/`에 모음(예전 pages.yml과 같은 내용, `?v=` 커밋 번호 §206 포함). `.github/workflows/pages.yml`은 지움
+- 무료 요금제 정적 파일 한도 20,000개: 효과음 그림 2,460장을 배포 때만 묶음 62개로 합침(`tools/pack_sfx.py`, `sfx/pack/번호.bin` + `index.json`). 저장소·로컬은 낱개 그대로, `rough/materials.js`가 묶음이 있으면 묶음에서 잘라 씀. 지금 18,660개
+- Worker: 중계 경로가 아니면 사이트 파일(ASSETS). 같은 주소에서 온 요청도 받음(같은 주소 GET은 Origin이 없어 `sec-fetch-site`로 봄). planning(github.io)·로컬(localhost:8000) 출처 허용은 그대로
+- 주의: Access를 켜면 planning·로컬 serve.py에서 중계를 부르는 것은 막힘(로그인 쿠키가 없음) → 그쪽은 각자 키를 쓰거나 Worker 주소의 사이트를 씀
+- 확인: `wrangler dev`로 사이트·DB·묶음 index가 200, 브라우저에서 묶음 효과음 그림 읽기, Worker 시험 17개. 실제 Cloudflare 배포·Access는 아직 못 돌려 봄
