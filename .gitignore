@@ -21,6 +21,8 @@ tools/ml/cache/
 
 # 중계 서버 로컬 비밀값·빌드 파일(올리지 않음)
 worker/.dev.vars
+.dev.vars
+.wrangler/
 worker/.wrangler/
 _site/
 

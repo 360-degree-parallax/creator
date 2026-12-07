@@ -146,7 +146,7 @@ export default {
   },
 };
 
-// 중계 경로. 나머지는 사이트 파일(§209 — wrangler.toml [assets], 잠금은 Cloudflare Access)
+// 중계 경로. 나머지는 사이트 파일(§209 — 저장소 맨 위 wrangler.toml [assets], 잠금은 출입증 쿠키)
 const isApi = p => p === '/login' || p === '/session' || p.startsWith('/anthropic/') || p.startsWith('/nai/');
 
 // §209 사이트 파일(페이지·DB·그림)은 출입증 쿠키가 있어야 내줌. 없으면 비번 화면

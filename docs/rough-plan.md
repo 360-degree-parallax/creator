@@ -1789,7 +1789,8 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - 잠금: Worker가 모든 요청을 먼저 받음(`run_worker_first = true`). 페이지·DB·그림 파일은 출입증 쿠키(`site_pass`, HttpOnly, 30일)가 있어야 내줌. 없으면 페이지는 비번 화면, 나머지 파일은 401
 - 비번 화면에서 들어가면 쿠키 + 앱 출입증(localStorage `parallax-pass`)을 같이 저장 → 앱에서 비번을 다시 묻지 않음. 비번은 `SITE_PASSWORD` 그대로, 틀린 시도 제한도 그대로. Cloudflare Access는 쓰지 않음(planning·로컬 serve.py 중계가 막히지 않게)
 - 쿠키는 이 Worker 주소에서 로그인할 때만 줌. planning(github.io)·로컬(localhost:8000)에서 로그인하면 지금처럼 출입증만
-- 배포: `wrangler deploy`(또는 Cloudflare 자동 배포) 때 `worker/wrangler.toml` [build]가 `tools/build_site.sh`로 사이트 파일을 `_site/`에 모음(예전 pages.yml과 같은 내용, `?v=` 커밋 번호 §206 포함). `.github/workflows/pages.yml`은 지움
+- 배포: `wrangler deploy`(또는 Cloudflare 자동 배포) 때 저장소 맨 위 `wrangler.toml` [build]가 `tools/build_site.sh`로 사이트 파일을 `_site/`에 모음(예전 pages.yml과 같은 내용, `?v=` 커밋 번호 §206 포함). `.github/workflows/pages.yml`은 지움
 - 무료 요금제 정적 파일 한도 20,000개: 효과음 그림 2,460장을 배포 때만 묶음 62개로 합침(`tools/pack_sfx.py`, `sfx/pack/번호.bin` + `index.json`). 저장소·로컬은 낱개 그대로, `rough/materials.js`가 묶음이 있으면 묶음에서 잘라 씀. 지금 18,660개
 - 확인: `wrangler dev`에서 비번 없이 DB 401 · 비번 화면 · 틀린 비번 알림 · 들어가면 앱이 열리고 출입증 유지 · 같은 주소 중계 200 · 묶음 효과음 그림 읽기. Worker 시험 17개. 실제 Cloudflare 배포는 아직 못 돌려 봄
 - 옮김 완료(2026-12-07): webtoon 브랜치 40개를 creator로(main = 잠금 작업 포함, 나머지 38개는 커밋 번호까지 같음). 새로 받은 creator에서 DB 검사·엔진·app.js·효과음 규칙·Worker 시험 통과. webtoon은 모든 브랜치를 빈 커밋으로 덮고 공개 사이트를 「옮겼습니다」 한 줄 페이지로 덮음. Cloudflare 자동 배포는 creator(루트 `worker`)로 다시 연결
+- 첫 자동 배포 실패(2026-12-07): Cloudflare가 저장소 맨 위에서 wrangler를 돌려 `worker/wrangler.toml`을 못 찾음(설정 자동 생성으로 빠짐) → `wrangler.toml`을 저장소 맨 위로 옮김(`main = "worker/worker.js"`). `workers_dev = true`(대시보드에서 꺼져 있던 주소를 다시 켬), `preview_urls = false`, 날짜는 대시보드 값 2026-11-29

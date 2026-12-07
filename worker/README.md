@@ -17,7 +17,7 @@
 
 ### 터미널로
 ```bash
-cd worker
+# 저장소 맨 위 폴더에서(wrangler.toml이 여기 있음, §209)
 npx wrangler login
 npx wrangler deploy        # 주소가 출력됨
 ```
@@ -65,7 +65,7 @@ npx wrangler deploy        # 주소가 출력됨
 - `npx wrangler deploy`(또는 Cloudflare 자동 배포)가 먼저 `tools/build_site.sh`를 돌려 사이트 파일을 `_site/`에 모으고 함께 올립니다.
 - **잠금은 사이트 비번**입니다. 모든 요청을 Worker가 먼저 받고, 출입증 쿠키가 없으면 비번 화면만 보여 줍니다. DB·그림 파일도 쿠키 없이는 401입니다.
 - 비번이 새면 `SITE_PASSWORD`를 바꿉니다. 그러면 쿠키·출입증이 모두 바로 무효가 됩니다.
-- Cloudflare 자동 배포: 저장소 `360-degree-parallax/creator`, 루트 폴더 `worker`, 빌드 명령은 비워 둠(wrangler가 [build]를 돌림).
+- Cloudflare 자동 배포: 저장소 `360-degree-parallax/creator`, 루트 폴더는 비워 둠(저장소 맨 위, `wrangler.toml`이 거기 있음), 빌드 명령도 비워 둠(wrangler가 [build]를 돌림), 배포 명령 `npx wrangler deploy`.
 - 무료 요금제는 정적 파일 20,000개까지라, 효과음 그림은 배포 때 묶음 파일로 합칩니다(`tools/pack_sfx.py`).
 
 ## 시험
