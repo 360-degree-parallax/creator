@@ -1776,7 +1776,7 @@ body.rimp-on .toast{z-index:2147483600}
 
 /* §214 설정집 캐릭터 카드: 시트를 맨 위 한 줄(가로 전체 · 16:9)로, 그 아래 시트 줄 · 입력 칸 */
 #chars .cedit{grid-template-columns:minmax(0,1fr)}
-#chars .ce-img{min-height:0;aspect-ratio:16/9;flex:none}
+#chars .ce-img{min-height:0;aspect-ratio:2/1;flex:none}
 #chars .ce-img img{object-fit:contain;object-position:center;background:#fff}
 #chars .ce-side .pal{grid-template-columns:repeat(10,minmax(0,1fr))}
 #chars .ce-sheet{display:grid;gap:8px}
@@ -1789,3 +1789,7 @@ body.rimp-on .toast{z-index:2147483600}
 #v-world .wrows .ce-img,#v-world .wrows .cedit .ce-img.cover{min-height:0;aspect-ratio:16/9;flex:none}
 #v-world .wrows .ce-img img{object-fit:contain;object-position:center;background:#fff}
 #v-world .wrows .ce-side .pal{grid-template-columns:repeat(10,minmax(0,1fr))}
+/* §216 설정집 캐릭터 카드 2열(좁은 화면은 1열) · 시트 칸 2:1(4장 이어 붙인 비율) */
+#chars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;align-items:start}
+#chars .ccadd{grid-column:1/-1}
+@media(max-width:900px){#chars{grid-template-columns:minmax(0,1fr)}}

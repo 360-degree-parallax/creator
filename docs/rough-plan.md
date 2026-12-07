@@ -1836,3 +1836,13 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - 세계관 카드와 설정 항목(장소·소품 …) 카드: 이미지를 맨 위 한 줄, 가로 전체 16:9로(잘라내지 않음). 그 아래 입력 칸. §214 캐릭터 카드와 같은 구조
 - 설정 항목 숫자 줄의 「보관함 저장 n」을 없앰(항목 수만). §214와 맞춤
 - 확인: e2e 「세계관 카드: 이미지를 맨 위 한 줄로(§215)」 통과
+
+## 216. 캐릭터 시트 = 같은 크기 4장을 이어 붙임 · 설정집 캐릭터 2열(2026-12-07, §213 한 장 프롬프트를 대체)
+- §213처럼 한 장 프롬프트(reference sheet · turnaround · inset)로는 칸 배치·크기가 고정되지 않음
+- 이제 「NovelAI로 생성」은 같은 크기(704×1408 · 1:2) · 같은 시드로 4장을 차례로 뽑음: 정면 → 옆 → 뒤 → 얼굴 정면. 툴이 왼쪽부터 이 순서로 이어 붙여 가로로 긴 한 장(2816×1408)을 시트로 넣음. 원본 받기는 이어 붙인 PNG
+- 장마다 Opus 무료 범위(1024×1024 픽셀 이하 · 28단계). 진행 표시는 「k/4 정면 생성 중」
+- 장마다 태그(단보루 + n::태그::): 정면 `1.5::full body::, standing, 2::straight-on::, looking at viewer, arms at sides` · 옆 `… 2::from side::, 2::profile::` · 뒤 `… 2::from behind::, facing away` · 얼굴 `2::portrait::, upper body, 2::straight-on::, looking at viewer`. 공통 `expressionless, closed mouth, white background, simple background` + 외형 + 그림체
+- 제외 태그: `multiple views, reference sheet, multiple boys, multiple girls, busy background, scenery, dynamic pose, dutch angle, from above, from below, text, watermark` (전신 3장은 앞에 `cropped, out of frame`)
+- 「시트 프롬프트 복사」는 4장 프롬프트 + 이어 붙이는 순서 안내. 시트 칸 비율은 2:1
+- 설정집 캐릭터 카드를 2열로(화면 폭 900px 이하는 1열)
+- 실제 NovelAI로 뽑아 보지 않음. 같은 시드라도 장마다 얼굴·옷 세부가 조금 다를 수 있음
