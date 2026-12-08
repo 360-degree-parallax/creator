@@ -293,6 +293,30 @@ test('콘티 그림 작업: NovelAI 마감 — 사전 고르기 · 결과 보고
   await p.click('#conti [data-dwfin="0"][data-v="sd"]'); await p.waitForTimeout(200);
   assert(await ev(() => finOf(0) === 'sd' && !document.querySelector('#conti .dw-nfin') && !!document.querySelector('#conti .dcard[data-ct="0"] .dw-fin [data-dwsdp]')), '컷마다 SD로 바꿈');
 });
+test('콘티 인페인트: NovelAI로 칠한 곳만 다시 그림(§226)', async ({p, ev}) => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const name = Buffer.from('image_0.png'), crc = (b => { let c, t = []; for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } let x = 0xFFFFFFFF; for (const v of b) x = t[(x ^ v) & 0xFF] ^ (x >>> 8); return (x ^ 0xFFFFFFFF) >>> 0; })(png);
+  const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(png.length, 18); lh.writeUInt32LE(png.length, 22); lh.writeUInt16LE(name.length, 26);
+  const zip = Buffer.concat([lh, name, png]); const sent = [];
+  await p.route('https://image.novelai.net/**', route => { const r = route.request(); const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+    if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: h }); sent.push(JSON.parse(r.postData())); return route.fulfill({ status: 200, headers: { ...h, 'content-type': 'application/zip' }, body: zip }); });
+  await ev(async () => { CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; compute(false); NAIKEY = 'pst-test'; CT_TAB = 'draw'; showView('layout');
+    const c = document.createElement('canvas'); c.width = 600; c.height = 800; const g = c.getContext('2d'); g.fillStyle = '#8ac'; g.fillRect(0, 0, 600, 800); const b = await new Promise(ok => c.toBlob(ok)); await drawAttach(new File([b], 'f.png', { type: 'image/png' }), '0|final'); });
+  await ev(async () => { CT_TAB = 'inpaint'; renderConti(); await inpPick(0); });
+  await p.waitForFunction(() => !!INP.img && INP.w === 600, null, { timeout: 8000 });
+  assert(await ev(() => inpEng() === 'nai' && document.querySelector('#conti [data-inpeng="nai"]').getAttribute('aria-checked') === 'true' && !document.querySelector('#conti .inp-ad') && /NovelAI/.test(document.querySelector('#conti [data-inpgo]').textContent) && document.querySelector('#conti [data-inpgo]').disabled && !!INP.nprompt), 'WebUI 없으면 NovelAI 엔진 · ADetailer 칸 없음 · 칠하기 전 꺼짐 · NovelAI 프롬프트 채움');
+  await ev(() => { INP.strokes.push({ m: 'b', r: 60, p: [[200, 300], [320, 380]] }); inpRedrawMask(); inpToolsSync(); });
+  assert(await ev(() => !document.querySelector('#conti [data-inpgo]').disabled && /Opus/.test(document.querySelector('#conti [data-inpgo]').textContent)), '칠하면 켜짐 · 무료 표시');
+  await ev(() => { INP.nprompt = 'closed eyes, smile'; });
+  await p.click('#conti [data-inpgo]'); await p.waitForFunction(() => INP.res.length === 1 && !INP.busy, null, { timeout: 15000 });
+  const b = sent[0], q = b.parameters;
+  assert(sent.length === 1 && b.action === 'infill' && b.model === 'nai-diffusion-4-5-full-inpainting' && !!q.image && !!q.mask && q.width * q.height <= 1048576 && q.width % 64 === 0 && q.height % 64 === 0 && Math.abs(q.strength - 0.7) < 0.001 && /closed eyes, smile/.test(b.input), 'NovelAI 인페인트 요청: 칠한 둘레만 · 무료 크기 · 세기 0.7 → ' + JSON.stringify({ w: q.width, h: q.height, s: q.strength }));
+  assert(await ev(() => INP.res[0].eng === 'nai' && INP.res[0].im.naturalWidth === 600 && INP.strokes.length === 0 && INP.lastMask.length === 1), '결과는 원본 크기 그대로 · 마스크 풀림');
+  await p.click('#conti [data-inpapply]'); await p.waitForTimeout(400);
+  assert(await ev(() => INP.sent === 0 && IMG.cut[cutId(SCENES[SCUR].id, 0)].ow === 600), '컷으로 내보내기');
+  await ev(() => { document.querySelector('#conti [data-inpeng="sd"]').click(); });
+  assert(await ev(() => inpEng() === 'sd' && localStorage.getItem('rough-inp-eng') === 'sd' && !!document.querySelector('#conti .inp-ad')), 'SD로 바꾸면 기억 · ADetailer 칸');
+});
 test('콘티 그림 작업 탭: 스케치 → SD 마감(§192 GPT 초안 없음 · 기본 프롬프트에 자세 끼우기) → 컷 그림', async ({p, ev}) => {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   const name = Buffer.from('image_0.png'), crc = (b => { let c, t = []; for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } let x = 0xFFFFFFFF; for (const v of b) x = t[(x ^ v) & 0xFF] ^ (x >>> 8); return (x ^ 0xFFFFFFFF) >>> 0; })(png);

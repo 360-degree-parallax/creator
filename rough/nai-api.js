@@ -42,7 +42,7 @@
       director_reference_secondary_strength_values: o.refs.map(() => 1 - (o.refFidelity ?? 1)) });
     let action = 'generate', model = MODEL;
     // 인페인트(§224): mask(흰색 = 다시 그릴 곳)가 있으면 인페인트 모델로, 흰색 밖은 원본 그대로(add_original_image)
-    if (o.image && o.mask) { action = 'infill'; model = MODEL + '-inpainting'; Object.assign(p, { image: o.image, mask: o.mask, strength: o.strength ?? 1, noise: 0, extra_noise_seed: Math.floor(Math.random() * 4294967288), add_original_image: true, inpaintImg2ImgStrength: 1 }); }
+    if (o.image && o.mask) { action = 'infill'; model = MODEL + '-inpainting'; Object.assign(p, { image: o.image, mask: o.mask, strength: o.strength ?? 1, noise: 0, extra_noise_seed: Math.floor(Math.random() * 4294967288), add_original_image: true, inpaintImg2ImgStrength: o.strength ?? 1 }); }
     else if (o.image) { action = 'img2img'; Object.assign(p, { image: o.image, strength: o.strength ?? 0.6, noise: 0, extra_noise_seed: Math.floor(Math.random() * 4294967288) }); }
     return { input: prompt, model, action, parameters: p };
   }
