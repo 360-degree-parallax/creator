@@ -1,5 +1,5 @@
 // 자동 생성: tools/build_app.py — 고치지 말고 rough/src/의 조각을 고친 뒤 다시 만드세요
-// src/app-core.js → src/app-setbook.js → src/app-scene.js → src/app-edit.js → src/app-edit2.js → src/app-views.js → src/app-layers.js → src/app-import.js → src/app-draw.js → src/app-inpaint.js → src/app-ko.js
+// src/app-core.js → src/app-setbook.js → src/app-scene.js → src/app-edit.js → src/app-edit2.js → src/app-views.js → src/app-layers.js → src/app-import.js → src/app-draw.js → src/app-naifin.js → src/app-inpaint.js → src/app-ko.js
 // 러프 툴 본체 1/6 — 공통: 계산·읽기·표·메뉴·그리기·식자·참고 이미지·프롬프트 내보내기
 // 원본 조각: tools/build_app.py가 6개를 순서대로 이어 rough/app.js를 만듦(사이트는 app.js 하나를 실음 — 조각끼리 불러올 때 서로 부르는 곳이 많아 따로 싣지 않음)
 // UX 시안(docs/ux-brief-plan.md): 기본은 채택안 C(컷 우선). ?ux=A(예전 화면) · B(문구 정리)는 사람 확인이 끝날 때까지 비교용으로 남김
@@ -3788,7 +3788,7 @@ function sdProgHtml(i){const g=SD_PROG.get(i);if(!g)return'';const pc=Math.round
   return `<div class="dw-pbar" data-sdprog="${i}"><div class="ct-prog${ind?' dw-indet':''}" role="progressbar" aria-label="${i+1}번 컷 SD 생성"${ind?'':` aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"`}><i${ind?'':` style="width:${pc}%"`}></i></div><span>${txt}${g.t0?` · ${ela}`:''}</span>${stop}</div>`}
 function sdProgPaint(i){const el=document.querySelector(`[data-sdprog="${i}"]`);if(el)el.outerHTML=sdProgHtml(i)}
 const naiProgHtml=(i,what)=>`<div class="dw-pbar"><div class="ct-prog dw-indet" role="progressbar" aria-label="${i+1}번 컷 ${what}"><i></i></div><span>${what}</span></div>`;
-function runAllHtml(){return['sd','nai'].map(k=>{const r=RUN_ALL[k];if(!r)return'';const pc=Math.round(r.k/r.n*100),t=k==='sd'?'모든 컷 SD 마감':'모든 컷 GPT 초안';
+function runAllHtml(){return['sd','nai'].map(k=>{const r=RUN_ALL[k];if(!r)return'';const pc=Math.round(r.k/r.n*100),t=r.t||(k==='sd'?'모든 컷 SD 마감':'모든 컷 GPT 초안');
   return `<div class="ct-progw dw-allbar"><b>${t}</b><div class="ct-prog" role="progressbar" aria-label="${t}" aria-valuemin="0" aria-valuemax="${r.n}" aria-valuenow="${r.k}"><i style="width:${pc}%"></i></div><span>${r.k}/${r.n}컷${r.cur!=null?` · 지금 ${r.cur+1}번 컷`:''}</span></div>`}).join('')}
 
 // ---------- 그림 칸 ----------
@@ -3820,7 +3820,7 @@ function naiFromSd(str){const trig=new Set(Object.values(SDK().kit||{}).flatMap(
     if(/^emphasize a blend/.test(n))return'painterly, anime coloring';if(trig.has(n)||NAI_SDONLY.test(n))return null;return w!==1?`${w}::${name}::`:name}).filter(Boolean).flatMap(sdTags)}
 const naiUniq=a=>{const s=new Set();return a.filter(t=>{const n=nName(t);if(!n||s.has(n))return false;s.add(n);return true})};
 function naiAdjust(x,opts){const o=x.o,T=sdCutTags(x),who=(o.layerCast||[]).map(c=>c.name),main=o.who||who[0]||'',K=kitOf(main);
-  const C=null,E=sdExprOf(x,main,'naiexpr'),tn=sdEdit(x.i,'naitone'),TN=tn&&SDK().tone?.[tn];
+  const C=null,E=sdExprOf(x,main,sdEdit(x.i,'naiexpr')!=null?'naiexpr':'sdexpr'),tn=sdEdit(x.i,'naitone')??sdEdit(x.i,'sdtone'),TN=tn&&SDK().tone?.[tn];  // §225 SD 마감과 같은 칸
   let P=sdTags(opts.prompt),N=sdTags(String(opts.negative||'').replace(/\n/g,','));
   if(C){P=naiUniq([...P,...naiFromSd(C.pos)]);N=naiUniq([...naiFromSd(C.neg),...N])}
   if(K&&opts.chars&&opts.chars.length){const ci=Math.max(0,(o.chars||[]).findIndex(c=>c.name===main)),ch=opts.chars[ci];
@@ -3872,7 +3872,7 @@ async function drawBulkSketch(files){const fs=[...files].filter(f=>f.type.starts
 // ---------- 화면 ----------
 var DW_OPEN=new Set(),DW_SHUT=new Set();  // 펼친·접은 칸(다시 그려도 유지)
 // §190 크게 보기 — 컷마다 ① 스케치 · ③ SD 마감을 화면 가득. ←→ 단계(끝에서 다음·이전 컷으로) · ↑↓·J K 컷 · 1 2 단계 · Esc 닫기
-const DWV_K=[['sketch','① 레퍼런스'],['final','③ SD 마감']];
+const DWV_K=[['sketch','① 레퍼런스'],['final','③ 마감']];
 var DWV=null;
 function dwViewList(){return naiCuts().map(x=>x.i).filter(i=>DWV_K.some(([k])=>dImg(i,k)))}
 function dwViewOpen(i,k){const L=dwViewList();if(!L.length){toast('아직 크게 볼 그림이 없어요');return}
@@ -3952,6 +3952,8 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
   const head=`<div class="ct-head"><div class="ct-hrow"><h2 data-work>${esc(sc.title||'제목 없는 씬')}</h2><span class="grow"></span><label class="link dw-bulk" title="파일 이름 순서대로 레퍼런스가 빈 컷에 차례로 들어가요">레퍼런스 여러 장 넣기<input type="file" accept="image/*" multiple hidden data-dwbulk></label></div>
     <div class="ct-ratio"><label>컷 비율 기준 <select data-ratioref aria-label="컷 비율 기준">${ratioOptions()}</select></label><small>식자·대사는 그림에 넣지 않아요</small></div>
     ${sdBase()?`<p class="dw-ai${SD_CONN.state==='ok'?' ok':''}">SD WebUI: ${SD_CONN.state==='ok'?`<b>연결됨</b> · ${esc(SD_CONN.model||'')}`:SD_CONN.state==='err'?`<span class="ct-warn">${esc(SD_CONN.msg)}</span>`:SD_CONN.state==='busy'?'확인 중…':'연결 확인 전'} <button type="button" class="link" data-sdcheck>연결 확인</button>${SD_CONN.state==='ok'?` <button type="button" class="tpill" data-sdgenall${RUN_ALL.sd?' disabled':''}>모든 컷 SD 마감</button>`:''}</p>`:''}
+    ${(()=>{const d=FIN_DEF||(sdBase()?'sd':'nai'),b=(v,t)=>`<button type="button" role="radio" data-dwfindef data-v="${v}" aria-checked="${d===v}">${t}</button>`,nN=L.filter(x=>finOf(x.i)==='nai').length;
+      return `<div class="dw-ai dw-finrow"><div class="dw-eng" role="radiogroup" aria-label="마감 기본 방식"><span>마감 기본</span>${b('sd','SD WebUI')}${b('nai','NovelAI')}</div>${nN?`<button type="button" class="tpill" data-naifinall${RUN_ALL.nai?' disabled':''}>모든 컷 NovelAI 마감 <small>${nN}컷</small></button>`:''}</div>`})()}
     ${runAllHtml()}
     <p class="ct-sub">${nF===n?'모든 컷을 SD로 마감했어요':`레퍼런스 ${nS} · 완성 ${nF} — ${!nS?'컷마다 ① 레퍼런스를 넣고 「SD로 생성」을 눌러 주세요 · 프롬프트는 자동으로 만들어요':nS>nF?'레퍼런스를 넣은 컷은 「SD로 생성」으로 바로 마감해요':'고칠 곳은 「인페인트」 탭에서'}`}</p>
     <div class="ct-progw"><div class="ct-prog" role="progressbar" aria-label="SD 완성 컷" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${nF}"><i style="width:${pct}%"></i></div><span>${nF}/${n}</span></div></div>
@@ -3959,13 +3961,13 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
       <label class="ct-filter"><span>안 끝난 컷만</span><input type="checkbox" role="switch" data-ctempty${CT_EMPTY?' checked':''}><i aria-hidden="true"></i></label>
       <button type="button" class="tpill dw-vbtn" data-dwview="" title="컷마다 레퍼런스·SD 마감을 크게 넘겨 봐요 · ←→ 단계 · ↑↓ 컷">크게 보기</button>
       <span class="ct-keys" title="J·K 다음·이전 컷 · C 지금 컷 SD 설정 통째로 복사 · Ctrl+V 복사한 컷 ③에 붙여 넣기"><span><kbd>J</kbd><kbd>K</kbd>이동</span><span><kbd>C</kbd>설정 복사</span><span><kbd>Ctrl</kbd><kbd>V</kbd>붙여 넣기</span></span></nav>
-    <div class="dw-panels">${dwDet('com',comSum,com)}</div>`;  // §197 캐릭터 SD 기본 프롬프트 · SD 마감 가이드 · SD 사전은 「정보」 탭으로
+    <div class="dw-panels">${dwDet('com',comSum,com)}${dwDet('naicom',`<b>NovelAI 공통 세팅</b><span>${NAICOM.steps} steps · Guidance ${NAICOM.cfg} · ${esc(NAICOM.sampler)} · ${NAICOM.size==='free'?'Opus 무료 크기':'긴 쪽 1408'} · ${NAICOM.quality==='arca'?'총정리 프리셋':'기본 퀄리티'}</span>`,naiComHtml())}</div>`;  // §197 캐릭터 SD 기본 프롬프트 · SD 마감 가이드 · SD 사전은 「정보」 탭으로
   L.forEach(({i})=>{const r=dImg(i,'sketch');if(r&&r.color===undefined){r.color=null;imgIsColor(r.src).then(c=>{r.color=c;idb.put(r);if(c&&CT_TAB==='draw')renderConti()})}});
   return head+L.map(x=>{const {p,i,o}=x,sk=dImg(i,'sketch'),fi=dImg(i,'final');
     const auto=sdAuto(x),P=sdpOf(x),ad=sdAd(x,P),f=sdFin(x,P),[w,h]=sdSize(x,P),picked=!!sdpPick(i);
     const busy=false,next=!sk?'sketch':!fi?'sd':'',rough=IMG.rough[roughId(SCENES[SCUR].id,i)];
     // ① 스케치는 작가가 넣음 · ③은 SD 마감 결과(「SD로 생성」 또는 WebUI에서 만든 그림을 받아 두는 칸) — §192 ② GPT 초안 단계 없음
-    const ph={sketch:['<b>+</b>레퍼런스를 넣어 주세요','눌러서 고르기 · 끌어다 놓기 · Ctrl+V · 선화든 색 그림이든'],final:['SD 마감 결과','아래 SD 마감대로 WebUI에서 만든 그림 · Ctrl+V로 받아요']};
+    const ph={sketch:['<b>+</b>레퍼런스를 넣어 주세요','눌러서 고르기 · 끌어다 놓기 · Ctrl+V · 선화든 색 그림이든'],final:['마감 결과','아래 SD·NovelAI 마감으로 만든 그림 · Ctrl+V로도 받아요']};
     const slot=(kind,label,im,extra)=>{const nx=next===kind,up=!(busy&&kind==='draft');return `<div class="dw-slot${nx?' dw-next':''}">${im?`<button type="button" class="dw-zbtn" data-dwview="${i}|${kind}" title="크게 보기 · ←→ 단계 · ↑↓ 컷" aria-label="${i+1}번 컷 ${label} 크게 보기"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 2h4v4M6 14H2v-4M14 2 9.5 6.5M2 14l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>`:''}<div class="drop dw-drop${im?' has':''}${nx?' dw-next':''}${up?'':' dw-auto'}${busy&&kind==='draft'?' busy':''}" style="aspect-ratio:${o.size.w}/${o.size.h}"${up?` tabindex="0" role="button" data-dslot="${i}|${kind}" aria-label="${i+1}번 컷 ${label} ${im?'바꾸기':'넣기'}"`:''}>${im?`<img src="${im.src}" alt="${i+1}번 컷 ${label}">`:`<span class="ct-plus${nx?' dw-ask':''}">${ph[kind][0]}<small>${ph[kind][1]}</small></span>`}</div><div class="dw-cap"><b>${label}</b>${nx&&kind==='sketch'?'<span class="dw-nx">여기부터</span>':''}${extra||''}</div></div>`};
     const chip=q=>`<button type="button" class="dw-chip" data-dwsdp="${i}" data-v="${q.id}" aria-pressed="${q.id===P.id}" title="${esc(q.when)}">${q.no} ${q.name}${q.id===auto.id?' <small>추천</small>':''}</button>`;
     const spec=[['탭',`${SD_TAB[P.tab]}${P.way&&/방식/.test(P.way)?` <small>${P.way}</small>`:''}`],['ControlNet',P.cn?`${P.cn[0]} <small>/ ${P.cn[1]}~${P.cn[2]}</small>`:'끔'],['디노이즈',P.hires?`— <small>Hires ${SDCOM.hrDn}</small>`:P.dn!=null?String(P.dn):'—'],['ADetailer',ad.on?`켬 <small>${ad.dn}</small>`:'끔'],['크기',`${w}×${h}`],...(P.inp?[['마스크',`blur ${P.inp.blur} <small>· padding ${P.inp.pad}</small>`]]:[])];
@@ -3973,8 +3975,8 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
     return `<article class="ccard dcard${i===CT_CUR?' cur':''}" data-ct="${i}"${CT_EMPTY&&fi?' hidden':''}>
       <header><b class="ct-no">컷 ${i+1}</b><div class="ct-beat"><p data-work>${esc(p.act)}</p>${(p.dialogs||[]).length?`<span class="dw-dlg">${esc(p.dialogs.map(d=>`${d.who?d.who+' ':''}"${d.text}"`).join(' · '))} <small>그림에 안 넣음 · 표정 근거</small></span>`:''}<small>${esc([p.shot,p.ang,p.emo].filter(Boolean).join(' · '))} · ${o.size.w}×${o.size.h}</small></div><button type="button" class="ct-edbtn" data-ctedit="${i}" aria-expanded="${CT_EDIT.has(i)}" title="이 컷의 샷·앵글·감정·길이·칸 높이를 고쳐요 · 씬·편집·NovelAI·SD 프롬프트가 모두 같은 값을 봐요">${CT_EDIT.has(i)?'수정 닫기':'이 컷 수정'+(ctNote(i).trim()||['shot','ang','emo','h'].some(f=>p.dir&&p.dir[f]!=null)?' •':'')}</button><button type="button" class="ct-del" data-ctdel="${i}" title="이 컷을 씬에서 지워요 · Ctrl+Z로 되돌리기" aria-label="${i+1}번 컷 지우기">지우기</button></header>
       ${CT_EDIT.has(i)?ctEditor(p,i).replace(/<button type="button" class="tpill[^"]*" data-ctregen="\d+"[^>]*>[\s\S]*?<\/button>/,'').replace('컷 프롬프트 생성(씬 전체)에도 같이 보내요','SD 프롬프트에 바로 들어가요'):''}
-      <div class="dw-imgs">${slot('sketch','① 레퍼런스',sk,sk?`<small class="dw-mode" title="선화는 ControlNet으로 선만 따라 새로 그리고(txt2img), 색이 있는 그림은 바탕 그림으로 써서 색·옷·배경·빛까지 따라요(img2img) · 자동으로 골라요">${refMode(i)==='ref'?'색 그림 · 바탕 그림으로':'선화 · 선만 따라'}</small>`:!sk&&rough?`<button type="button" class="link" data-dwrough="${i}" title="러프 원고에서 잘라 온 이 컷 그림을 레퍼런스로 써요">러프 그림 쓰기</button>`:'')}${slot('final','③ SD 마감',fi,`${sdProgHtml(i)}${fi?`<small>편집 화면이 이 그림을 써요</small>${sdUp2Btn(i,fi,origBtn('cut',cutId(SCENES[SCUR].id,i),fi))}`:''}`)}</div>
-      <section class="dw-fin${next==='sd'?' dw-next':''}" aria-label="${i+1}번 컷 SD 마감">
+      <div class="dw-imgs">${slot('sketch','① 레퍼런스',sk,sk?`<small class="dw-mode" title="선화는 ControlNet으로 선만 따라 새로 그리고(txt2img), 색이 있는 그림은 바탕 그림으로 써서 색·옷·배경·빛까지 따라요(img2img) · 자동으로 골라요">${refMode(i)==='ref'?'색 그림 · 바탕 그림으로':'선화 · 선만 따라'}</small>`:!sk&&rough?`<button type="button" class="link" data-dwrough="${i}" title="러프 원고에서 잘라 온 이 컷 그림을 레퍼런스로 써요">러프 그림 쓰기</button>`:'')}${slot('final','③ 마감',fi,`${sdProgHtml(i)}${fi?`<small>편집 화면이 이 그림을 써요</small>${sdUp2Btn(i,fi,origBtn('cut',cutId(SCENES[SCUR].id,i),fi))}`:''}`)}</div>
+      ${finOf(i)==='nai'?naiFinHtml(x):`<section class="dw-fin${next==='sd'?' dw-next':''}" aria-label="${i+1}번 컷 SD 마감">${finSeg(i)}
         <div class="dw-fh"><div><h4>SD 마감 <span class="dw-pn">${P.no} ${P.name}</span>${next==='sd'?' <span class="dw-nx">다음 단계</span>':''}</h4><p>${picked&&P.id!==auto.id?`직접 고름 · 추천은 ${SDP_BY[auto.id].no} ${SDP_BY[auto.id].name} <button type="button" class="link" data-dwsdp="${i}" data-v="">추천으로</button>`:`추천 — ${esc(auto.why)}`}</p></div>
           <div class="dw-copy">${sdBase()?(()=>{const b=SD_BUSY.get(i),no=P.tab==='inpaint'||!(P.id==='merge'?fi:sk);return `<button type="button" class="tpill done${b?' busy':''}" data-sdgen="${i}"${b||no?' disabled':''} title="${P.tab==='inpaint'?'인페인트는 「인페인트」 탭에서':no?(P.id==='merge'?'먼저 ③ 그림이 있어야 해요':'먼저 ① 레퍼런스를 넣어 주세요'):`WebUI API로 ${P.no} ${P.name} 설정 그대로 ①에서 만들어 ③에 넣어요`}">${b?`<i class="spin" aria-hidden="true"></i>${esc(b)}`:'SD로 생성'}</button>`})():''}<label class="tpill${sdBase()?'':' done'}" data-sdmetadrop title="WebUI에서 만든 PNG를 넣으면 생성 정보(PNG Info)를 읽어 이 컷 값과 비교하고 그대로 세팅해요 · 끌어 놓아도 돼요"><span class="lg">PNG 메타 </span>세팅<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-sdmeta="${i}"></label><button type="button" class="tpill" data-dwinp="${i}" title="이 컷을 「인페인트」 탭에서 열기 · 프롬프트 복사는 C 키">인페인트로</button></div>${SD_META&&SD_META.to===i?sdMetaView():''}</div>
         ${sdLvHtml(x,P,ad)}
@@ -3997,7 +3999,7 @@ function drawView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.l
             return `<div class="dw-tipg"><b>${SD_TIPG[g]}</b><div class="dw-chips dw-tipbtns">${bs.map(([[sym,lab],j])=>`<button type="button" class="tpill" data-sdtip="${i}" data-j="${j}"${busy?' disabled':''} title="${esc(sym)} → ${esc(lab)} · 이 컷만 바꾸고 SD가 연결돼 있으면 바로 다시 생성"><span>${esc(sym)}</span> <b>${esc(lab)}</b></button>`).join('')}</div></div>`}).join('');
           const rng=P.cnR?`ControlNet 범위 ${P.cnR}${P.dnR?` · 디노이즈 ${P.dnR}`:''}`:P.dnR?`디노이즈 ${P.dnR}`:'';
           return dwDet(`${i}|t`,`<b>결과 보고 조절하기</b>${now?`<span>${now}</span>`:''}`,`<div class="dw-tipgs" role="group" aria-label="${i+1}번 컷 결과 보고 조절하기">${groups}${adj?`<button type="button" class="link" data-sdtipreset="${i}">프리셋 값으로</button>`:''}</div>${rng||kd==='inp'?`<p class="dw-note">${rng?`권장 ${rng}`:''}${kd==='inp'?`${rng?' · ':''}${esc(tip[2])}`:''}</p>`:''}`)})()}
-      </section>
+      </section>`}
     </article>`}).join('')+(CT_EMPTY&&nF===n?'<p class="empty ct-alldone">모든 컷을 마감했어요</p>':'')}
 // ---------- 이벤트 ----------
 (function(){const el=$('#conti');if(!el)return;
@@ -4147,6 +4149,123 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest?.('#conti .
 // 그림 작업 화면에 PNG를 끌어 놓을 때 「PNG 정보로 세팅」 칸 위면 읽기
 document.addEventListener('drop',e=>{const z=e.target.closest?.('#conti .sdmeta,#conti [data-sdmetadrop]');if(!z)return;const f=[...(e.dataTransfer?.files||[])][0];if(!f)return;e.preventDefault();e.stopPropagation();const n=z.querySelector('[data-sdmeta]')?.dataset.sdmeta;sdMetaLoad(f,n?+n:SD_META?.to)},true);
 document.addEventListener('dragover',e=>{if(e.target.closest?.('#conti .sdmeta,#conti [data-sdmetadrop]'))e.preventDefault()});
+
+// ---------- §225 콘티 그림 작업 — NovelAI 마감(SD 마감과 나란히) ----------
+// ① 레퍼런스를 바탕 그림(img2img)으로 NovelAI가 ③ 컷 그림을 만듦. Claude 추론(스케치 읽기)·표정 블록·톤 보정·한글 태그·세기·결과 보고 조절하기는 SD 마감과 같은 값을 씀
+// NovelAI 쪽 값은 SD 사전 「NovelAI 태그」·「NovelAI 팁」(sd-db.js nai, §212)에서: 샷·앵글·시선·조명·색감·배경 고르기, 그림 비율 팁, 퀄리티 프리셋, 오류 대처
+var FIN_DEF='';try{FIN_DEF=localStorage.getItem('rough-fin')||''}catch(_){}
+const finOf=i=>sdEdit(i,'fin')||FIN_DEF||(sdBase()?'sd':'nai');  // 컷마다 > 기본 > WebUI 주소가 있으면 SD, 없으면 NovelAI
+const NAI_COM_DEF={steps:28,cfg:5,rescale:0,sampler:'Euler Ancestral',noise:'karras',size:'free',quality:'nai'};
+var NAICOM={...NAI_COM_DEF};try{Object.assign(NAICOM,JSON.parse(localStorage.getItem('rough-nai-com')||'{}'))}catch(_){}
+const saveNaiCom=()=>{const d={};for(const k in NAICOM)if(NAICOM[k]!==NAI_COM_DEF[k])d[k]=NAICOM[k];try{localStorage.setItem('rough-nai-com',JSON.stringify(d))}catch(_){}};
+const NDB=()=>SDK().nai||{};
+const naiCat=cat=>(NDB().tags||[]).filter(r=>r[0]===cat);
+const naiTip=(a,b)=>((NDB().tips||[]).find(t=>t[0]===a&&t[1].startsWith(b))||[])[2]||'';
+// 사전에서 고르는 칸: [저장 칸, 이름, 사전 분류, 같은 분류 태그는 바꿔 끼움]
+const NAI_PICK=[['naishot','샷','샷',true],['naiang','앵글','앵글',true],['naigaze','시선','시선',true],['nailight','조명','조명·효과',false],['naicolor','색감','색감 보정',false],['naibg','배경','배경',false]];
+// 결과 보고 조절하기(「NovelAI 팁」 오류 대처 · 색감 보정 · 기본 설정): [키, 증상, 하는 일, 바꾸는 값, 반대 키]
+const NAI_FIX=[
+  ['near','레퍼런스와 너무 달라요','세기 −0.1',{str:-0.1},'far'],
+  ['far','레퍼런스를 너무 그대로 따라요','세기 +0.1',{str:0.1},'near'],
+  ['loud','색이 너무 쨍해요','색감 낮춤 · Rescale +0.2',{pos:'0.7::vibrant colors::, 1.3::soft colors::, 1.1::muted tones::',rescale:0.2},'dull'],
+  ['dull','색이 탁해요','1.4::vivid colors:: · 1.2::rich colors::',{pos:'1.4::vivid colors::, 1.2::rich colors::'},'loud'],
+  ['extra','인물이 하나 더 생겨요','solo focus · 네거티브 multiple girls',{pos:'solo, 1.2::solo focus::',neg:'multiple girls, multiple boys, extra girls'}],
+  ['hand','손·팔다리가 이상해요','detailed hands · 네거티브 bad hands',{pos:'detailed hands, anatomically correct',neg:'bad hands, extra digits, amputee'}],
+  ['persp','원근이 어색해요','perspective · 네거티브 bad perspective',{pos:'perspective',neg:'bad perspective'}],
+  ['ghost','유령처럼 투명해요','solid skin, opaque',{pos:'solid skin, opaque',negRm:['translucent']}],
+  ['bleed','배경색이 인물에 묻어요','simple background · 배경은 인페인트로',{pos:'simple background, white background',posRm:['detailed background','scenery']}],
+  ['weak','프롬을 덜 따라요','Prompt Guidance +1',{cfg:1},'burn'],
+  ['burn','색이 깨지고 과포화돼요','Prompt Guidance −1 · Rescale +0.2',{cfg:-1,rescale:0.2},'weak'],
+];
+const NAI_FIN_LV={sketch:[0.55,0.75],ref:[0.25,0.45]};
+const naiFixOf=i=>sdEdit(i,'naifix')||[];
+// Opus 무료 크기: 비율 그대로 1024×1024 픽셀 안(64 배수)
+function naiFreeSize(w,h){const k=Math.sqrt(1048576/(w*h)),f=v=>Math.max(64,Math.floor(v*k/64)*64);return[f(w),f(h)]}
+const naiRatio=x=>{const r=x.o.size.w/x.o.size.h;return r<0.8?'세로':r>1.25?'가로':'정사각'};
+function naiFinOpts(x){const i=x.i,o=x.o,opts=draftOpts(x),notes=[],fix=naiFixOf(i),F=NAI_FIX.filter(f=>fix.includes(f[0])).map(f=>f[3]),cast=(o.layerCast||[]).length;
+  let P=sdTags(opts.prompt),N=sdTags(String(opts.negative||'').replace(/\n/g,','));
+  const add=(arr,s)=>naiUniq([...arr,...sdTags(s)]),rm=(arr,names)=>arr.filter(t=>!names.includes(nName(t)));
+  for(const [f,,cat,swap] of NAI_PICK){const v=sdEdit(i,f);if(!v)continue;if(swap)P=rm(P,naiCat(cat).map(r=>nName(r[1])));P=add(P,v)}
+  const ko=Object.values(sdEdit(i,'sdadd')||{}).filter(Boolean).join(', ');if(ko)P=naiUniq([...P,...naiFromSd(ko)]);  // 한글 태그(SD 마감과 같은 칸)
+  if(naiRatio(x)==='가로'&&cast===1&&!fix.includes('extra')){P=add(P,'solo');N=add(N,'multiple girls, multiple boys');notes.push('가로 그림에 인물 하나 — solo · 네거티브 multiple girls를 붙였어요(NovelAI 팁 「그림 비율」)')}
+  for(const g of F){if(g.posRm)P=rm(P,g.posRm);if(g.negRm)N=rm(N,g.negRm);if(g.pos)P=add(P,g.pos);if(g.neg)N=add(N,g.neg)}
+  if(NAICOM.quality==='arca'){const Q=NDB().presets||{};opts.quality=false;opts.ucPreset=false;P=add(P,Q.pos||'');N=naiUniq([...sdTags(Q.neg||''),...N])}
+  opts.prompt=P.join(', ');opts.negative=N.join(', ');
+  const ref=refMode(i)==='ref',st=sdEdit(i,'naistr'),ds=F.reduce((a,g)=>a+(g.str||0),0);opts.strength=Math.min(0.95,Math.max(0.1,+((st!=null?+st:ref?NAI_REF_STR:NAI_STR)+ds).toFixed(2)));
+  opts.steps=+NAICOM.steps||28;opts.scale=Math.max(1,(+NAICOM.cfg||5)+F.reduce((a,g)=>a+(g.cfg||0),0));opts.rescale=Math.min(1,(+NAICOM.rescale||0)+F.reduce((a,g)=>a+(g.rescale||0),0));opts.sampler=NAICOM.sampler;opts.noise=NAICOM.noise;
+  if(NAICOM.size==='free'){const[w,h]=naiFreeSize(...draftDim(x));opts.width=w;opts.height=h;opts.exact=true}
+  const seed=sdEdit(i,'naiseed');if(sdEdit(i,'naiseedlock')&&seed!=null)opts.seed=+seed;else delete opts.seed;
+  opts.notes=notes;return opts}
+function naiFinSize(O){return window.RoughNaiApi?(()=>{const p=RoughNaiApi.payload({...O,image:undefined}).parameters;return[p.width,p.height]})():[O.width,O.height]}
+async function naiFin(i,noInfer){if(!dImg(i,'sketch')){toast('먼저 이 컷 ① 레퍼런스를 넣어 주세요');return false}
+  if(!noInfer){const ok=await drawInfer(()=>naiFin(i));if(!ok&&DW_INFER_FAIL!==drawSig())return false}
+  const x=naiCuts()[i];if(!x)return false;const sk=dImg(i,'sketch'),O=naiFinOpts(x),[w,h]=naiFinSize(O);delete O.notes;
+  O.image=await sketchBase(sk.src,w,h);O.refs=window.RoughNaiApi?await Promise.all(cutRefNames(x.o).map(n=>RoughNaiApi.refImage(IMG.char[n].src))).catch(()=>[]):[];
+  const seed=O.seed??Math.floor(Math.random()*4294967288);O.seed=seed;let ok=false;
+  const run=naiRun('fin:'+i,O,async f=>{setSdEdit(i,'naiseed',seed);await drawAttach(f,`${i}|final`);ok=true});if(VIEW==='layout')renderConti();await run;if(VIEW==='layout')renderConti();return ok}
+async function naiFinAll(){const todo=naiCuts().filter(x=>finOf(x.i)==='nai'&&dImg(x.i,'sketch')&&!dImg(x.i,'final')).map(x=>x.i);if(!todo.length){toast('레퍼런스가 있고 마감이 없는 NovelAI 컷이 없어요');return}
+  if(RUN_ALL.nai)return;const ok=await drawInfer(naiFinAll);if(!ok&&DW_INFER_FAIL!==drawSig())return;
+  RUN_ALL.nai={k:0,n:todo.length,t:'모든 컷 NovelAI 마감'};try{for(const i of todo){RUN_ALL.nai.cur=i;renderConti();if(!(await naiFin(i,true)))break;RUN_ALL.nai.k++}}finally{RUN_ALL.nai=null;renderConti()}}  // NovelAI는 한 번에 하나 — 차례로, 실패하면 멈춤
+// 마감 방식 고르기(컷마다)
+function finSeg(i){const f=finOf(i),b=(v,t)=>`<button type="button" role="radio" data-dwfin="${i}" data-v="${v}" aria-checked="${f===v}">${t}</button>`;
+  return `<div class="dw-eng" role="radiogroup" aria-label="${i+1}번 컷 마감 방식"><span>마감</span>${b('sd','SD')}${b('nai','NovelAI')}</div>`}
+// NovelAI 공통 세팅(그림 작업 머리) — 「NovelAI 팁」 기본 설정을 설명으로
+function naiComHtml(){const C=NAICOM,opt=(v,t,cur)=>`<option value="${v}"${String(v)===String(cur)?' selected':''}>${esc(t)}</option>`,tip=k=>esc(naiTip('기본 설정',k));
+  return `<div class="dw-com">
+    <label title="${tip('Steps')}"><span>Steps</span><input data-naicom="steps" type="number" min="1" max="50" value="${C.steps}"></label>
+    <label title="${tip('Prompt Guidance')}"><span>Prompt Guidance</span><input data-naicom="cfg" type="number" min="1" max="10" step="0.5" value="${C.cfg}"></label>
+    <label title="${tip('Prompt Guidance Rescale')}"><span>Rescale</span><input data-naicom="rescale" type="number" min="0" max="1" step="0.05" value="${C.rescale}"></label>
+    <label title="${tip('Sampler')}"><span>Sampler</span><select data-naicom="sampler">${['Euler Ancestral','Euler','DPM++ 2M','DPM++ 2S Ancestral','DPM++ SDE'].map(s=>opt(s,s,C.sampler)).join('')}</select></label>
+    <label title="${tip('Noise Schedule')}"><span>Noise Schedule</span><select data-naicom="noise">${['karras','native','exponential','polyexponential'].map(s=>opt(s,s,C.noise)).join('')}</select></label>
+    <label><span>크기</span><select data-naicom="size">${opt('free','Opus 무료(1024×1024 안)',C.size)}${opt('big','긴 쪽 1408(Anlas)',C.size)}</select></label>
+    <label title="NovelAI 팁 「퀄리티 태그 / 네거티브」 총정리 프리셋"><span>퀄리티</span><select data-naicom="quality">${opt('nai','NovelAI 기본(Add Quality · Light)',C.quality)}${opt('arca','총정리 프리셋(퀄리티 · 네거티브)',C.quality)}</select></label></div>
+    <p class="dw-note">Steps ${tip('Steps')} · Guidance ${tip('Prompt Guidance')} · ${tip('Seed')} <button type="button" class="link" data-naicomreset>기본값으로</button></p>`}
+function naiFinHtml(x){const i=x.i,o=x.o,p=x.p,sk=dImg(i,'sketch'),fi=dImg(i,'final'),O=naiFinOpts(x),ref=refMode(i)==='ref',[lo,hi]=NAI_FIN_LV[ref?'ref':'sketch'],base=ref?NAI_REF_STR:NAI_STR,st=sdEdit(i,'naistr'),key='fin:'+i,busy=NAI_GEN.has(key),next=sk&&!fi;
+  const [w,h]=naiFinSize(O),cost=naiCost({...O,image:'x'}),fix=naiFixOf(i),eq=v=>Math.abs(O.strength-v)<0.001;
+  const lvb=(v,t,tip)=>`<button type="button" role="radio" data-naifinlv="${i}" data-v="${v}" aria-checked="${eq(v)}" title="${esc(tip)}"${busy?' disabled':''}>${t} <small>${v}</small></button>`;
+  const opt=(v,t,cur)=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(t)}</option>`;
+  const main=o.who||(o.layerCast||[])[0]?.name||'',K=kitOf(main),ev=sdEdit(i,'sdexpr'),ea=K?K.exprByEmo?.[p.emo]||'':'',tv=sdEdit(i,'sdtone')||'';
+  const has=(cat)=>{const L=naiCat(cat).map(r=>nName(r[1]));return sdTags(O.prompt).map(nName).filter(n=>L.includes(n))};
+  const picks=NAI_PICK.map(([f,lab,cat,swap])=>{const cur=sdEdit(i,f)||'',now=swap?has(cat):[];return `<label><span>${lab}</span><select data-naipick="${i}" data-f="${f}">${opt('',`자동${now.length?' · '+now.join(', '):''}`,cur)}${naiCat(cat).map(r=>opt(r[1],swap?`${r[1]} · ${r[2]}`:r[2],cur)).join('')}</select></label>`}).join('');
+  const end=Object.entries(sdEdit(i,'sdadd')||{}).filter(([,v])=>v).map(([,v])=>v).join(', ');
+  const R=naiRatio(x),rt=naiTip('그림 비율',R);
+  const fixes=NAI_FIX.filter(f=>f[0]!=='extra'||(o.layerCast||[]).length<=1).map(([k,lab,does])=>`<button type="button" class="tpill" data-naifix="${i}" data-k="${k}" aria-pressed="${fix.includes(k)}"${busy?' disabled':''} title="${esc(does)} · 이 컷만 바꾸고 바로 다시 생성"><span>${esc(lab)}</span> <b>${esc(does)}</b></button>`).join('');
+  return `<section class="dw-fin dw-nfin${next?' dw-next':''}" aria-label="${i+1}번 컷 NovelAI 마감">${finSeg(i)}
+    <div class="dw-fh"><div><h4>NovelAI 마감${next?' <span class="dw-nx">다음 단계</span>':''}</h4><p>① ${ref?'색 그림을 바탕 그림으로 — 색·옷·배경까지 따라요':'선화를 바탕 그림으로 — 선을 따라 새로 칠해요'} · ${w}×${h} · img2img 세기 ${O.strength}</p></div>
+      <div class="dw-copy">${naiBusyBtn(key,'NovelAI로 생성'+costLabel(cost),`data-naifin="${i}" data-naigenkey="${key}"${sk?'':' disabled'}`)}</div></div>
+    ${busy?naiProgHtml(i,'NovelAI 마감'):''}
+    <div class="dw-lvs" role="group" aria-label="${i+1}번 컷 세기"><div class="dw-lvh"><b>세기</b><small>이 컷만 · 낮을수록 ① 그림을 그대로</small></div>
+      <div class="dw-lv" role="radiogroup" aria-label="img2img 세기"><span class="dw-lvl">img2img</span>${lvb(lo,'낮음','① 그림을 더 살려요')}${lvb(hi,'높음','NovelAI가 더 새로 그려요')}<small class="dw-lvn">${eq(lo)||eq(hi)?'':`지금 ${O.strength}`}${st!=null?` · 기본 ${base} <button type="button" class="link" data-naifinlv="${i}" data-v="">되돌리기</button>`:''}</small></div></div>
+    ${koBox(` data-kocut="${i}"`,'예: 뒷모습, 벚꽃, 바람에 날리는 머리','<option value="">프롬프트 끝</option>')}${end?`<p class="ko-end">붙인 태그: <code>${esc(end)}</code> <button type="button" class="link" data-naikoclr="${i}">지우기</button></p>`:''}
+    <div class="dw-opts">${K?`<label><span>표정 블록</span><select data-sdopt="${i}" data-f="sdexpr">${opt('__auto','자동 · '+(K.expr[ea]?.label||'웃지 않음(감정 태그)'),ev==null?'__auto':'')}${opt('','감정 태그 그대로',ev==null?'__auto':ev)}${Object.entries(K.expr).map(([k,e])=>opt(k,e.label,ev==null?'__auto':ev)).join('')}</select></label>`:''}<label><span>톤 보정</span><select data-sdopt="${i}" data-f="sdtone">${opt('','기본',tv)}${Object.entries(SDK().tone||{}).map(([k,t])=>opt(k,t.label,tv)).join('')}</select></label></div>
+    <div class="dw-opts dw-npick" role="group" aria-label="NovelAI 사전에서 고르기">${picks}</div>
+    <p class="dw-why">${R} 그림 — ${esc(rt)}</p>
+    ${O.notes.map(t=>`<p class="ct-refs">${esc(t)}</p>`).join('')}
+    <div class="dw-nseed"><label>시드 <input type="number" min="0" step="1" data-naifinseed="${i}" value="${sdEdit(i,'naiseed')??''}" placeholder="생성하면 정해짐"></label><label class="ce-chk" title="${esc(naiTip('기본 설정','Seed'))}"><input type="checkbox" data-naiseedlock="${i}"${sdEdit(i,'naiseedlock')?' checked':''}> 시드 고정</label></div>
+    ${dwDet(`${i}|nfix`,`<b>결과 보고 조절하기</b>${fix.length?`<span>${fix.map(k=>esc(NAI_FIX.find(f=>f[0]===k)?.[1]||'')).join(' · ')}</span>`:'<span>NovelAI 팁 오류 대처</span>'}`,`<div class="dw-chips dw-tipbtns" role="group" aria-label="${i+1}번 컷 결과 보고 조절하기">${fixes}</div>${fix.length?`<button type="button" class="link" data-naifixreset="${i}">모두 풀기</button>`:''}`)}
+    ${dwDet(`${i}|np`,'<b>프롬프트 보기</b><span>프롬프트 · 제외 태그</span>',`${gptBlk('프롬프트',withArtist(O.prompt))}${gptBlk('제외 태그 <small>Undesired Content</small>',O.negative)}`)}
+  </section>`}
+// ---------- 이벤트 ----------
+(function(){const el=$('#conti');if(!el)return;
+  const re=i=>{if(i!=null)CT_CUR=i;renderConti()};
+  el.addEventListener('click',e=>{const t=e.target;
+    const nf=t.closest('[data-naifin]');if(nf){e.stopPropagation();const i=+nf.dataset.naifin;CT_CUR=i;naiFin(i);return}
+    if(t.closest('[data-naifinall]')){naiFinAll();return}
+    const fs=t.closest('[data-dwfin]');if(fs){const i=+fs.dataset.dwfin,v=fs.dataset.v;setSdEdit(i,'fin',v===(FIN_DEF||(sdBase()?'sd':'nai'))?null:v);re(i);return}
+    const fd=t.closest('[data-dwfindef]');if(fd){FIN_DEF=fd.dataset.v;try{localStorage.setItem('rough-fin',FIN_DEF)}catch(_){}naiCuts().forEach(x=>setSdEdit(x.i,'fin',null));re();toast(`모든 컷을 ${FIN_DEF==='nai'?'NovelAI':'SD'}로 마감해요 · 컷마다 바꿀 수 있어요`,2400);return}
+    const lv=t.closest('[data-naifinlv]');if(lv){const i=+lv.dataset.naifinlv;setSdEdit(i,'naistr',lv.dataset.v===''?null:+lv.dataset.v);re(i);return}
+    const fx=t.closest('[data-naifix]');if(fx){const i=+fx.dataset.naifix,k=fx.dataset.k,F=NAI_FIX.find(f=>f[0]===k);let L=naiFixOf(i).slice();
+      if(L.includes(k))L=L.filter(v=>v!==k);else{L=L.filter(v=>v!==F[4]);L.push(k)}setSdEdit(i,'naifix',L.length?L:null);re(i);
+      if(L.includes(k)&&dImg(i,'sketch')&&(NAIKEY||SV))naiFin(i,true);return}
+    const fr=t.closest('[data-naifixreset]');if(fr){setSdEdit(+fr.dataset.naifixreset,'naifix',null);re(+fr.dataset.naifixreset);return}
+    const kc=t.closest('[data-naikoclr]');if(kc){setSdEdit(+kc.dataset.naikoclr,'sdadd',null);re(+kc.dataset.naikoclr);return}
+    if(t.closest('[data-naicomreset]')){NAICOM={...NAI_COM_DEF};saveNaiCom();re();toast('NovelAI 공통 세팅을 기본값으로 돌렸어요');return}},true);
+  el.addEventListener('change',e=>{const t=e.target;
+    if(t.matches('[data-naipick]')){const i=+t.dataset.naipick;setSdEdit(i,t.dataset.f,t.value||null);re(i);return}
+    if(t.matches('[data-naifinseed]')){const i=+t.dataset.naifinseed,v=parseInt(t.value,10);setSdEdit(i,'naiseed',Number.isFinite(v)&&v>=0?v:null);re(i);return}
+    if(t.matches('[data-naiseedlock]')){const i=+t.dataset.naiseedlock;setSdEdit(i,'naiseedlock',t.checked||null);re(i);return}
+    if(t.matches('[data-naicom]')){const k=t.dataset.naicom,num=typeof NAI_COM_DEF[k]==='number';NAICOM[k]=num?(+t.value||NAI_COM_DEF[k]):t.value;saveNaiCom();re();return}});
+})();
 
 // ---------- §191 콘티 인페인트 탭 — 컷 그림에 마스크를 칠하고 WebUI로 그 부분만 다시 그림 · 크기는 원본 그대로 · 결과는 콘티 ③(컷 그림)에 ----------
 // 흐름: 컷 고르기 → 붓으로 마스크 → 프롬프트·디노이즈 → 「인페인트」(WebUI img2img · Only masked) → 후보 중 고르기 → 「콘티에 넣기」

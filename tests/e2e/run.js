@@ -257,6 +257,42 @@ test('SD 사전: NovelAI 그림체·구도 가이드(§212)', async ({p, ev}) =>
   assert(await ev(() => document.querySelectorAll('#conti .dw-dtbl tbody tr').length === 2 && SD_DB.nai.tags.length > 300), 'NovelAI 팁 탭 · 추천 프리셋');
   await ev(() => { DW_DQ = ''; DW_DT = 'tag'; CT_TAB = 'prompt'; renderConti(); });
 });
+test('콘티 그림 작업: NovelAI 마감 — 사전 고르기 · 결과 보고 조절하기 · ③에 넣음(§225)', async ({p, ev}) => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const name = Buffer.from('image_0.png'), crc = (b => { let c, t = []; for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } let x = 0xFFFFFFFF; for (const v of b) x = t[(x ^ v) & 0xFF] ^ (x >>> 8); return (x ^ 0xFFFFFFFF) >>> 0; })(png);
+  const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(png.length, 18); lh.writeUInt32LE(png.length, 22); lh.writeUInt16LE(name.length, 26);
+  const zip = Buffer.concat([lh, name, png]); const sent = [];
+  await p.route('https://image.novelai.net/**', route => { const r = route.request(); const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+    if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: h }); sent.push(JSON.parse(r.postData())); return route.fulfill({ status: 200, headers: { ...h, 'content-type': 'application/zip' }, body: zip }); });
+  await p.route('**/claude.js', route => route.fulfill({contentType: 'text/javascript', body:
+    "export async function refineNai(k,pl,o){return {cuts:pl.cuts.map(c=>({n:c.n,base:'1girl, solo, sitting, upper body, window, '+c.n,chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}" +
+    "export async function refineNaiCuts(k,pl,ns,o){return {cuts:ns.map(n=>({n,base:'1girl, solo, sitting, upper body, window',chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}export function explain(e){return String(e)}"}));
+  await ev(() => { setKey('sk-test', 'session'); CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; delete AIN[SCENES[SCUR].id]; compute(false); NAIKEY = 'pst-test'; CT_TAB = 'draw'; showView('layout'); });
+  await p.waitForSelector('#conti .dcard');
+  assert(await ev(() => !sdBase() && finOf(0) === 'nai' && !!document.querySelector('#conti .dw-nfin') && !!document.querySelector('#conti [data-dwdet="naicom"]') && document.querySelector('#conti [data-dwfindef][data-v="nai"]').getAttribute('aria-checked') === 'true'), 'WebUI 주소가 없으면 NovelAI 마감이 기본 · 공통 세팅 칸');
+  assert(await ev(() => document.querySelectorAll('#conti [data-naipick]').length === 6 && document.querySelectorAll('#conti [data-naipick="0"][data-f="naiang"] option').length > 10 && !!document.querySelector('#conti .dw-nfin [data-kocut="0"]') && !!document.querySelector('#conti .dw-nfin [data-f="sdtone"]')), '사전 고르기 6칸(샷·앵글·시선·조명·색감·배경) · 한글 태그 · 톤 보정(SD와 같은 칸)');
+  assert(await ev(() => /Opus/.test(document.querySelector('#conti [data-naifin="0"]').textContent) && document.querySelector('#conti [data-naifin="0"]').disabled), '레퍼런스 전에는 생성 버튼 꺼짐 · 무료 크기라 Opus 무료');
+  await ev(async () => { const c = document.createElement('canvas'); c.width = 60; c.height = 80; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 60, 80); g.strokeRect(10, 10, 40, 60); const b = await new Promise(ok => c.toBlob(ok)); await drawAttach(new File([b], 's.png', { type: 'image/png' }), '0|sketch', false); });
+  await ev(() => { setSdEdit(0, 'naiang', 'from below'); setSdEdit(0, 'nailight', 'rim lighting'); setSdEdit(0, 'sdtone', Object.keys(SD_DB.tone || {})[0] || null); renderConti(); });
+  await p.click('#conti [data-naifin="0"]');
+  await p.waitForFunction(() => !!cutImg(SCUR, 0, state.panels[0]), null, { timeout: 15000 });
+  const b = sent[0], q = b.parameters;
+  assert(sent.length === 1 && b.action === 'img2img' && !!q.image && q.width * q.height <= 1048576 && q.width % 64 === 0 && /from below/.test(b.input) && /rim lighting/.test(b.input) && Math.abs(q.strength - 0.7) < 0.001 && q.steps === 28 && q.scale === 5, 'NovelAI 마감 요청: img2img · 무료 크기 · 고른 앵글·조명 · 세기 0.7 → ' + JSON.stringify({ w: q.width, h: q.height, s: q.strength, i: b.input.slice(0, 120) }));
+  assert(await ev(s => sdEdit(0, 'naiseed') === s, q.seed), '쓴 시드를 컷에 저장');
+  // 결과 보고 조절하기: 손 → 프롬·네거티브 · 세기 낮춤 → 바로 다시 생성
+  await ev(() => { document.querySelector('#conti [data-dwdet="0|nfix"]').open = true; });
+  await p.click('#conti [data-naifix="0"][data-k="hand"]'); await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 }); await p.waitForTimeout(200);
+  assert(sent.length === 2 && /detailed hands/.test(sent[1].input) && /bad hands/.test(sent[1].parameters.negative_prompt), '손 고치기: 프롬 detailed hands · 네거티브 bad hands · 바로 다시 생성');
+  await p.click('#conti [data-naifix="0"][data-k="near"]'); await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 }); await p.waitForTimeout(200);
+  assert(sent.length === 3 && Math.abs(sent[2].parameters.strength - 0.6) < 0.001, '레퍼런스와 너무 달라요: 세기 −0.1');
+  // 시드 고정 → 같은 시드 · 총정리 퀄리티 프리셋
+  await ev(() => { setSdEdit(0, 'naiseedlock', true); NAICOM.quality = 'arca'; renderConti(); });
+  const s0 = await ev(() => sdEdit(0, 'naiseed')); await p.click('#conti [data-naifin="0"]'); await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 }); await p.waitForTimeout(200);
+  assert(sent.length === 4 && sent[3].parameters.seed === s0 && /best illustration/.test(sent[3].input) && /bad portrait/.test(sent[3].parameters.negative_prompt) && sent[3].parameters.qualityToggle === false, '시드 고정 · 총정리 퀄리티 프리셋');
+  // 컷마다 SD로 바꾸기
+  await p.click('#conti [data-dwfin="0"][data-v="sd"]'); await p.waitForTimeout(200);
+  assert(await ev(() => finOf(0) === 'sd' && !document.querySelector('#conti .dw-nfin') && !!document.querySelector('#conti .dcard[data-ct="0"] .dw-fin [data-dwsdp]')), '컷마다 SD로 바꿈');
+});
 test('콘티 그림 작업 탭: 스케치 → SD 마감(§192 GPT 초안 없음 · 기본 프롬프트에 자세 끼우기) → 컷 그림', async ({p, ev}) => {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   const name = Buffer.from('image_0.png'), crc = (b => { let c, t = []; for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } let x = 0xFFFFFFFF; for (const v of b) x = t[(x ^ v) & 0xFF] ^ (x >>> 8); return (x ^ 0xFFFFFFFF) >>> 0; })(png);
@@ -268,6 +304,7 @@ test('콘티 그림 작업 탭: 스케치 → SD 마감(§192 GPT 초안 없음 
   await p.route('**/claude.js', route => route.fulfill({contentType: 'text/javascript', body:
     "export async function refineNai(k,pl,o){window._dcalls=(window._dcalls||0)+1;window._dpl=pl;window._dsk=(o.sketches||[]).map(x=>x.n+':'+x.media+':'+(x.data.length>20));return {cuts:pl.cuts.map(c=>({n:c.n,base:'AI draft base, '+c.n,chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}" +
     "export async function refineNaiCuts(k,pl,ns,o){window._dcalls=(window._dcalls||0)+1;window._donly=ns;window._dsk=(o.sketches||[]).map(x=>x.n+':'+x.media+(x.kind==='ref'?':ref':''));return {cuts:ns.map(n=>({n,base:'AI sketch base, '+n,chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}export function explain(e){return String(e)}"}));
+  await ev(() => { FIN_DEF = 'sd'; });  // 이 시험은 SD 마감(§225 NovelAI 마감은 따로)
   await ev(() => { setKey('sk-test', 'session'); CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}\n@준 "누구?"', '빈 복도. {설정}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; delete AIN[SCENES[SCUR].id]; compute(false); NAIKEY = 'pst-test'; showView('layout'); });
   await p.click('#conti [data-cttab="draw"]'); await p.waitForSelector('#conti .dcard');
   assert(await ev(() => CT_TAB === 'draw' && localStorage.getItem('rough-ct-tab') === 'draw' && document.querySelectorAll('#conti .dcard').length === 2), '그림 작업 탭 · 기억');

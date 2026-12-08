@@ -1803,3 +1803,11 @@ body.rimp-on .toast{z-index:2147483600}
 #chars .ce-sheetrow .pal{display:flex;gap:6px;margin:0}
 #chars .ce-sheetrow .pal i{width:28px;height:28px;border-radius:7px;border:1px solid var(--line)}
 #chars .ce-sheetp .ce-sheetc{margin:8px 0}
+/* §225 그림 작업 — 마감 방식(SD · NovelAI) · NovelAI 마감 */
+#conti .dw-eng{display:inline-flex;align-items:center;gap:4px;margin:0 0 8px;font-size:12px;font-weight:600;color:var(--tg5)}#conti .dw-eng>span{margin-right:4px}
+#conti .dw-eng button[role=radio]{border:1px solid var(--tg2);padding:4px 12px;border-radius:999px;background:var(--tcard);color:var(--tg7);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+#conti .dw-eng button[aria-checked=true]{background:var(--tb);border-color:var(--tb);color:#fff}
+#conti .dw-finrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}#conti .dw-finrow .dw-eng{margin:0}
+#conti .dw-npick select{max-width:200px}
+#conti .dw-nseed{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:10px 0 0;font-size:12.5px;color:var(--tg7)}#conti .dw-nseed input[type=number]{width:130px;height:30px;padding:0 8px;border:1px solid var(--tg2);border-radius:8px;background:var(--tcard);color:var(--tg9);font:inherit}
+#conti .dw-tipbtns .tpill[aria-pressed=true]{background:var(--tb);border-color:var(--tb);color:#fff}#conti .dw-tipbtns .tpill[aria-pressed=true] b,#conti .dw-tipbtns .tpill[aria-pressed=true] span{color:#fff}
