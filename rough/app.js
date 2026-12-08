@@ -3372,10 +3372,12 @@ if(/[?&]import\b/.test(location.search))setTimeout(openRoughImport,800);
 // - 이어서 하는 작업도 그대로: 지금 씬의 컷 글·Claude 컷 프롬프트·러프 불러오기 그림(IMG.rough)·컷 그림(IMG.cut)을 같은 자리에서 읽음
 // - 초안 = IMG.draft(NovelAI가 컷 프롬프트로 바로 그림 · 그림을 직접 넣어도 됨, 러프 불러오기 그림은 「러프 그림 쓰기」), 완성 = IMG.cut(편집 화면이 쓰는 컷 그림)
 // - 캐릭터 블록(SD 작업 DB의 캐릭터 블록 · rough/sd-db.js): 얼굴·의상·표정을 NovelAI 문법으로 바꿔 인물 프롬프트에 넣음(naiAdjust)
-var CT_TAB='prompt';try{CT_TAB=localStorage.getItem('rough-ct-tab')||'prompt'}catch(_){}
+// §229 「프롬프트」 탭은 화면에서 숨김(코드는 남김) — 콘티는 그림 작업 · 인페인트 · 정보 탭만, 기본은 그림 작업
+const CT_TABS=[['draw','그림 작업'],['inpaint','인페인트'],['info','정보']];
+var CT_TAB='draw';try{const v=localStorage.getItem('rough-ct-tab');if(CT_TABS.some(t=>t[0]===v))CT_TAB=v}catch(_){}
 var SDBASE={};try{SDBASE=JSON.parse(localStorage.getItem('rough-sd-base')||'{}')}catch(_){SDBASE={}}
 const saveSdBase=()=>{try{localStorage.setItem('rough-sd-base',JSON.stringify(SDBASE))}catch(_){}};
-function ctTabs(){const cur=CT_TAB||'prompt';return `<div class="ct-tabs" role="tablist" aria-label="콘티 보기">${[['prompt','프롬프트'],['draw','그림 작업'],['inpaint','인페인트'],['info','정보']].map(([v,t])=>`<button type="button" role="tab" data-cttab="${v}" aria-selected="${cur===v}">${t}</button>`).join('')}</div>`}
+function ctTabs(){const cur=CT_TAB||'draw';return `<div class="ct-tabs" role="tablist" aria-label="콘티 보기">${CT_TABS.map(([v,t])=>`<button type="button" role="tab" data-cttab="${v}" aria-selected="${cur===v}">${t}</button>`).join('')}</div>`}
 
 const sdName=t=>String(t).trim().replace(/^\(+|\)+$/g,'').replace(/:[\d.]+$/,'').trim().toLowerCase();
 const SD_FRAME={설정:'very wide shot, full body',전경:'full body, wide shot',전신:'full body',중경:'cowboy shot',클로즈업:'portrait, close-up','효과 배경':'upper body',디테일:'close-up'};

@@ -16,7 +16,7 @@ function serve() {
 }
 const assert = (ok, msg) => { if (!ok) throw new Error(msg); };
 const T = [];
-const test = (name, fn) => T.push({name, fn});
+const test = (name, fn, o = {}) => T.push({name, fn, ...o});
 
 // ---------- 시나리오 ----------
 test('처음 열기: 오류 없음 · 단계 5개 · 씬 화면', async ({p, ev}) => {
@@ -258,6 +258,15 @@ async function naiMock(p, sent) {
   const fn = (route) => { const r = route.request(); if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: h }); const b = JSON.parse(r.postData()); b._url = r.url(); sent.push(b); return route.fulfill({ status: 200, headers: { ...h, 'content-type': 'application/zip' }, body: zip }); };
   await p.route('https://image.novelai.net/**', fn); await p.route('https://api.novelai.net/ai/upscale', fn);
 }
+test('콘티 탭: 「프롬프트」는 숨김 · 기본은 그림 작업(§229)', async ({p, ev}) => {
+  assert(await ev(() => CT_TAB === 'draw'), '처음 기본 탭은 그림 작업');
+  await ev(() => { showView('layout'); }); await p.waitForSelector('#conti .ct-tabs');
+  assert(await ev(() => [...document.querySelectorAll('#conti [data-cttab]')].map(b => b.dataset.cttab).join(',') === 'draw,inpaint,info' && !!document.querySelector('#conti .dcard')), '탭은 그림 작업 · 인페인트 · 정보만');
+  await ev(() => localStorage.setItem('rough-ct-tab', 'prompt')); await p.reload(); await p.waitForTimeout(2000);
+  assert(await ev(() => CT_TAB === 'draw'), '예전에 프롬프트 탭을 보던 사람도 그림 작업으로 열림');
+  await ev(() => localStorage.setItem('rough-ct-tab', 'inpaint')); await p.reload(); await p.waitForTimeout(2000);
+  assert(await ev(() => CT_TAB === 'inpaint'), '다른 탭은 기억함');
+}, {keepTab: true});
 test('사전: NovelAI와 맞는 것만 · NovelAI 문법으로(§212 · §227)', async ({p, ev}) => {
   await ev(() => showView('conti')); await p.waitForTimeout(400);
   await ev(() => { DW_OPEN.add('dict'); CT_TAB = 'info'; DW_DQ = ''; DW_DT = 'tag'; renderConti(); }); await p.waitForTimeout(200);
@@ -821,6 +830,8 @@ test('씬 그림 캐시가 새로 그린 것과 같음(?sacheck)', async ({b, ur
     try {
       await p.goto(url); await p.waitForTimeout(2200);
       await p.evaluate(() => localStorage.setItem('rough-coach', '{"start":1,"cut":1,"letter":1}'));
+      // §229 「프롬프트」 탭은 화면에서 숨겼지만 코드는 남김 — 그 화면을 시험하는 기존 시험은 숨은 탭을 직접 엶(다른 탭 시험은 CT_TAB을 따로 정함)
+      if (!t.keepTab) await p.evaluate(() => { CT_TAB = 'prompt'; });
       await t.fn({p, b, url, ev: (f, a) => p.evaluate(f, a)});
       assert(!errs.length, '페이지 오류: ' + errs.join(' / '));
       console.log(`✓ ${t.name} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
