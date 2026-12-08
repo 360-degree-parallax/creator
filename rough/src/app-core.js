@@ -699,6 +699,12 @@ async function naiUp(store,key){const M=store==='char'?IMG.char:store==='draft'?
   await naiRun(`up:${store}:${key}`,{upscale:{image:b64,width:iw,height:ih,scale}},async f=>{const big=await createImageBitmap(f);let out=f;
     if(big.width!==TW||big.height!==TH){const d=document.createElement('canvas');d.width=TW;d.height=TH;const h=d.getContext('2d');h.imageSmoothingQuality='high';h.drawImage(big,0,0,TW,TH);out=await new Promise(ok=>d.toBlob(ok,'image/png'))}
     const rec=M[key];if(!rec)return;rec.orig=new File([out],`${key}-x2.png`,{type:'image/png'});rec.ow=TW;rec.oh=TH;rec.up=2;await idb.put(rec);toast(`2배로 키웠어요 · ${TW}×${TH} · 원본 받기로 받아요`,2600);if(typeof renderConti==='function'&&VIEW==='layout')renderConti()})}
+// §227 그림(캔버스)을 NovelAI 업스케일로 k배(×2 · ×4) → PNG Blob(실패하면 null). 입력이 1024×1024 픽셀을 넘으면 줄여서 4배로 키운 뒤 목표 크기로 맞춤
+async function naiUpTo(key,cv,k){const W=cv.width,H=cv.height,TW=Math.round(W*k),TH=Math.round(H*k);let iw=W,ih=H,sc=k>2?4:2;
+  if(W*H>NAI_UP_MAX){const r=Math.sqrt(NAI_UP_MAX/(W*H));iw=Math.max(8,Math.floor(W*r/8)*8);ih=Math.max(8,Math.floor(H*r/8)*8);sc=4}
+  const c=document.createElement('canvas');c.width=iw;c.height=ih;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(cv,0,0,iw,ih);let out=null;
+  await naiRun(key,{upscale:{image:c.toDataURL('image/png').split(',')[1],width:iw,height:ih,scale:sc}},async f=>{const big=await createImageBitmap(f),d=document.createElement('canvas');d.width=TW;d.height=TH;const h=d.getContext('2d');h.imageSmoothingQuality='high';h.drawImage(big,0,0,TW,TH);out=await new Promise(ok=>d.toBlob(ok,'image/png'))});
+  return out}
 function origDownload(store,key){const r=(store==='char'?IMG.char:store==='draft'?IMG.draft:IMG.cut)[key];if(!r||!(r.orig instanceof Blob)){toast('원본이 없어요 · NovelAI로 만든 그림만 원본을 받을 수 있어요');return}
   const u=URL.createObjectURL(r.orig),a=document.createElement('a');a.href=u;a.download=`${(SCENES[SCUR]?.title||'webtoon').replace(/[\\/:*?"<>|]+/g,'').slice(0,30)}-${store==='char'?key+'-시트':(r.idx!=null?`컷${r.idx+1}`:'컷')+(store==='draft'?'-초안':'')}-${r.ow||''}x${r.oh||''}.png`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 document.addEventListener('click',e=>{const u=e.target.closest('[data-naiup]');if(u){e.preventDefault();e.stopPropagation();naiUp(u.dataset.naiup,u.dataset.k);return}const b=e.target.closest('[data-origdl]');if(!b)return;e.preventDefault();e.stopPropagation();origDownload(b.dataset.origdl,b.dataset.k)},true);

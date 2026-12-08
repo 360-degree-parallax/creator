@@ -330,7 +330,7 @@ ctx.addEventListener('change',e=>{const c=e.target.dataset.ctx;
   if(c==='lfont'&&selectedLetter){const L=selectedLetter,key=pageKey(L.closest('[data-slot-index]')),id=L.dataset.letter,v=e.target.value;withKey(key,()=>{const st=pageSettings(true);const o={...st.letters?.[id]};if(v)o.font=v;else delete o.font;(st.letters||={})[id]=o});saveScenes();renderWebtoon();const L2=groupBy(key)?.querySelector(`[data-letter="${CSS.escape(id)}"]`);if(L2)selectLetter(L2);flash(v?`글꼴: ${FONT_PRESETS[v].name}`:'글꼴: 작품 기본')}
   if(c==='lstyle'){const s=$('#wballoonstyle');s.value=e.target.value;s.dispatchEvent(new Event('change'))}
   if(c==='gap'&&pageSelection){const s=pageSettings(true),v=e.target.value;if(v==='')delete s.gap;else s.gap=clamp(Math.round(+v),0,1600);saveScenes();renderWebtoon()}
-  if(c==='cutupk'||c==='cutupad'){CUTUP_OPT[c==='cutupk'?'k':'ad']=c==='cutupk'?+e.target.value:e.target.checked;cutUpOptSave()}
+  if(c==='cutupk'){CUTUP_OPT.k=+e.target.value;cutUpOptSave()}
   if(c==='zoom'){const z=$('#wzoom');z.value=e.target.value;z.dispatchEvent(new Event('change'))}
   if(c==='ovscale')window.RoughOverlayScale?.(+e.target.value,true);
   if(c==='fatop'||c==='fabot'){setFrameAngles(ctx.querySelector('[data-ctx=fatop]').value,ctx.querySelector('[data-ctx=fabot]').value);renderCtx()}
