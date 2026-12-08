@@ -1549,7 +1549,6 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .ct-tabs button[aria-selected="true"]{color:var(--t1);border-bottom-color:var(--accent-ink,#333)}
 /* 그림 작업 카드 — 프롬프트 탭과 같은 토스 톤(회색 바탕 · 흰 카드 · 연파랑 알약) */
 #conti .dcard .dw-imgs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 20px}
-#conti .dcard .dw-imgs.dw-imgs3{grid-template-columns:repeat(3,minmax(0,1fr))}  /* §227 ① 레퍼런스 · ② 초안 · ③ 완성 */
 #conti .dw-finrow .dw-flow{font-size:13px;color:var(--muted,#667);margin-right:auto}
 #conti .dw-slot{display:flex;flex-direction:column;gap:8px;min-width:0}
 #conti .dw-drop.drop{width:100%;height:auto;max-height:420px;display:flex;align-items:center;justify-content:center;border:0;border-radius:16px;overflow:hidden;cursor:pointer;background:var(--tg1);box-shadow:none}
@@ -1598,7 +1597,6 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .dw-dq{width:100%;box-sizing:border-box;height:40px;padding:0 14px;border:0;border-radius:10px;background:var(--tg1);color:var(--tg9);font:14px var(--font);margin:0 0 6px}
 #conti .dw-dtbl td{white-space:normal;vertical-align:top;min-width:90px;line-height:1.55}#conti .dw-dtbl{font-size:13px}#conti .dw-dict .dw-tblw{max-height:520px;overflow:auto}
 #conti .dw-cp{display:inline;font:12.5px/1.55 ui-monospace,monospace;background:var(--tg1);color:var(--tg9);border-radius:6px;padding:1px 5px;cursor:pointer;word-break:break-word}#conti .dw-cp:hover{background:var(--tb50);color:var(--tb)}
-#conti .dw-mode{display:inline-flex;align-items:center;background:var(--tg1);border-radius:9px;padding:3px 9px;font:600 12px var(--font);color:var(--tg7)}#conti .dw-mode button{border:0;background:none;height:26px;padding:0 9px;border-radius:7px;font:600 12.5px var(--font);color:var(--tg7);cursor:pointer}#conti .dw-mode button[aria-pressed="true"]{background:var(--tcard);color:var(--tb);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 #conti .dw-nadj{border-radius:14px;background:var(--tg05);padding:14px 16px;margin:0 0 10px}#conti .dw-nadjh{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}#conti .dw-nadjh b{font-size:14.5px;color:var(--tg9)}#conti .dw-nadjh small{font-size:12.5px;color:var(--tg5)}
 #conti .dw-nadj .dw-opts{margin-top:8px}#conti .dw-nstr .dw-nstrv{display:flex;align-items:center;gap:8px;height:34px}#conti .dw-nstr input{width:140px}#conti .dw-nstr b{font-size:14px;color:var(--tg9);font-variant-numeric:tabular-nums}#conti .dw-nstr .link{font-size:12px}
 /* SD 마감 */
@@ -1813,4 +1811,4 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .dw-npick select{max-width:200px}
 #conti .dw-nseed{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:10px 0 0;font-size:12.5px;color:var(--tg7)}#conti .dw-nseed input[type=number]{width:130px;height:30px;padding:0 8px;border:1px solid var(--tg2);border-radius:8px;background:var(--tcard);color:var(--tg9);font:inherit}
 #conti .dw-tipbtns .tpill[aria-pressed=true]{background:var(--tb);border-color:var(--tb);color:#fff}#conti .dw-tipbtns .tpill[aria-pressed=true] b,#conti .dw-tipbtns .tpill[aria-pressed=true] span{color:#fff}
-@media(max-width:640px){#conti .dcard .dw-imgs.dw-imgs3{grid-template-columns:none}}
+

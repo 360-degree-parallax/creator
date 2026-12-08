@@ -273,29 +273,28 @@ test('사전: NovelAI와 맞는 것만 · NovelAI 문법으로(§212 · §227)',
   assert(kb && kb.kit === 'chara' && /yellow eyes/.test(kb.ch) && !/lora:|\(yellow eyes:/.test(kb.ch) && kb.info, '캐릭터 블록 → 인물 프롬프트에 NovelAI 문법으로 ' + JSON.stringify(kb));
   await ev(() => { delete SDBASE['준']; saveSdBase(); CT_TAB = 'prompt'; renderConti(); });
 });
-test('콘티 그림 작업: ② 초안 · ③ 완성 모두 NovelAI — 사전 고르기 · 결과 보고 조절하기(§225 · §227)', async ({p, ev}) => {
+test('콘티 그림 작업: ② 초안(바로 그림) · ③ 완성(초안에서) 모두 NovelAI — 사전 고르기 · 결과 보고 조절하기(§225 · §227 · §228)', async ({p, ev}) => {
   const sent = []; await naiMock(p, sent);
   await p.route('**/claude.js', route => route.fulfill({contentType: 'text/javascript', body:
     "export async function refineNai(k,pl,o){return {cuts:pl.cuts.map(c=>({n:c.n,base:'1girl, solo, sitting, upper body, window, '+c.n,chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}" +
     "export async function refineNaiCuts(k,pl,ns,o){return {cuts:ns.map(n=>({n,base:'1girl, solo, sitting, upper body, window',chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}export function explain(e){return String(e)}"}));
   await ev(() => { setKey('sk-test', 'session'); CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; delete AIN[SCENES[SCUR].id]; compute(false); NAIKEY = 'pst-test'; CT_TAB = 'draw'; showView('layout'); });
   await p.waitForSelector('#conti .dcard');
-  assert(await ev(() => !!document.querySelector('#conti [data-dslot="0|sketch"]') && !!document.querySelector('#conti [data-dslot="0|draft"]') && !!document.querySelector('#conti [data-dslot="0|final"]') && !!document.querySelector('#conti .dw-nfin') && !!document.querySelector('#conti [data-dwdet="naicom"]')
-    && !document.querySelector('#conti [data-dwfin],#conti [data-dwfindef],#conti [data-sdgen],#conti [data-sdcheck],#conti [data-sdcom],#conti [data-dwsdp],#conti [data-sdmetadrop]') && !/\bSD\b|WebUI/.test(document.querySelector('#conti').textContent.replace(/SD 작업/g, ''))), '① 레퍼런스 · ② 초안 · ③ 완성 칸 · SD 칸은 없음');
+  assert(await ev(() => !document.querySelector('#conti [data-dslot="0|sketch"]') && !/레퍼런스/.test(document.querySelector('#conti .dcard').textContent) && !!document.querySelector('#conti [data-dslot="0|draft"]') && !!document.querySelector('#conti [data-dslot="0|final"]') && !!document.querySelector('#conti .dw-nfin') && !!document.querySelector('#conti [data-dwdet="naicom"]')
+    && !document.querySelector('#conti [data-dwfin],#conti [data-dwfindef],#conti [data-sdgen],#conti [data-sdcheck],#conti [data-sdcom],#conti [data-dwsdp],#conti [data-sdmetadrop]') && !/\bSD\b|WebUI/.test(document.querySelector('#conti').textContent.replace(/SD 작업/g, ''))), '② 초안 · ③ 완성 칸만 · ① 레퍼런스·SD 칸은 없음');
   assert(await ev(() => document.querySelectorAll('#conti [data-naipick]').length === 6 && !!document.querySelector('#conti .dw-nfin [data-kocut="0"]') && !!document.querySelector('#conti .dw-nfin [data-f="sdtone"]')), '사전 고르기 6칸 · 한글 태그 · 톤 보정');
-  assert(await ev(() => { const d = document.querySelector('#conti [data-naifin="0"][data-stage="draft"]'), f = document.querySelector('#conti [data-naifin="0"][data-stage="final"]'); return /Opus/.test(d.textContent) && d.disabled && f.disabled; }), '레퍼런스 전에는 초안·완성 버튼 꺼짐 · Opus 무료');
-  await ev(async () => { const c = document.createElement('canvas'); c.width = 60; c.height = 80; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 60, 80); g.strokeRect(10, 10, 40, 60); const b = await new Promise(ok => c.toBlob(ok)); await drawAttach(new File([b], 's.png', { type: 'image/png' }), '0|sketch', false); });
+  assert(await ev(() => { const d = document.querySelector('#conti [data-naifin="0"][data-stage="draft"]'), f = document.querySelector('#conti [data-naifin="0"][data-stage="final"]'); return /Opus/.test(d.textContent) && !d.disabled && f.disabled; }), '초안 버튼은 바로 켜짐 · 완성은 초안 전엔 꺼짐 · Opus 무료');
   await ev(() => { setSdEdit(0, 'naiang', 'from below'); setSdEdit(0, 'nailight', 'rim lighting'); setSdEdit(0, 'sdtone', Object.keys(SD_DB.tone || {})[0] || null); renderConti(); });
   await p.click('#conti [data-naifin="0"][data-stage="draft"]');
   await p.waitForFunction(() => !!IMG.draft[draftId(SCENES[SCUR].id, 0)] && !NAI_GEN.size, null, { timeout: 15000 });
   const b = sent[0], q = b.parameters;
-  assert(sent.length === 1 && b.action === 'img2img' && !!q.image && q.width * q.height <= 1048576 && q.width % 64 === 0 && /from below/.test(b.input) && /rim lighting/.test(b.input) && Math.abs(q.strength - 0.7) < 0.001 && q.steps === 28 && q.scale === 5, '② 초안 요청: ①에서 img2img · 무료 크기 · 고른 앵글·조명 · 세기 0.7 → ' + JSON.stringify({ w: q.width, h: q.height, s: q.strength }));
+  assert(sent.length === 1 && b.action === 'generate' && !q.image && q.strength == null && q.width * q.height <= 1048576 && q.width % 64 === 0 && /from below/.test(b.input) && /rim lighting/.test(b.input) && q.steps === 28 && q.scale === 5, '② 초안 요청: 바탕 그림 없이 바로 그림(txt2img) · 무료 크기 · 고른 앵글·조명 → ' + JSON.stringify({ a: b.action, w: q.width, h: q.height, s: q.strength }));
   assert(await ev(s => sdEdit(0, 'naiseed') === s && !cutImg(SCUR, 0, state.panels[0]), q.seed), '초안은 ②에만 · 쓴 시드를 컷에 저장');
   // ③ 완성: ② 초안을 바탕으로 · 세기 0.4 · 같은 시드
   await p.click('#conti [data-naifin="0"][data-stage="final"]');
   await p.waitForFunction(() => !!cutImg(SCUR, 0, state.panels[0]) && !NAI_GEN.size, null, { timeout: 15000 });
   const f = sent[1].parameters;
-  assert(sent.length === 2 && sent[1].action === 'img2img' && Math.abs(f.strength - 0.4) < 0.001 && f.seed === q.seed && f.image !== q.image, '③ 완성 요청: ② 초안을 바탕으로 · 세기 0.4 · 같은 시드 → ' + JSON.stringify({ s: f.strength, seed: f.seed === q.seed }));
+  assert(sent.length === 2 && sent[1].action === 'img2img' && Math.abs(f.strength - 0.4) < 0.001 && f.seed === q.seed && !!f.image, '③ 완성 요청: ② 초안을 바탕으로 · 세기 0.4 · 같은 시드 → ' + JSON.stringify({ s: f.strength, seed: f.seed === q.seed }));
   // ③ 완성 세기 높음
   await p.click('#conti [data-naifinlv="0"][data-f="naifstr"][data-v="0.5"]'); await p.waitForTimeout(100);
   assert(await ev(() => sdEdit(0, 'naifstr') === 0.5 && sdEdit(0, 'naistr') == null), '③ 완성 세기는 따로 저장');
