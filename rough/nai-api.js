@@ -16,9 +16,9 @@
   const snap = v => Math.max(64, Math.round(v / 64) * 64);
   // 크기: 비율은 그대로, 긴 쪽을 A.long(기본 1408 ≈ 1400)에 맞춘 64의 배수. 1024×1024 픽셀을 넘으면 Opus 무료가 아니라 Anlas가 듦
   function size(w, h, long = A.long || 1408) { let W = w || 832, H = h || 1216; const k = long / Math.max(W, H); return [snap(W * k), snap(H * k)]; }
-  // opts: { prompt, negative, chars:[{prompt, uc, x, y}], width, height, steps, scale, sampler, seed, quality, refs:[base64], refStrength, refFidelity, image(base64, img2img), strength }
+  // opts: { prompt, negative, chars:[{prompt, uc, x, y}], width, height, steps, scale, sampler, seed, quality, refs:[base64], refStrength, refFidelity, image(base64, img2img), mask(base64, 인페인트), strength, exact }
   function payload(o) {
-    const [width, height] = size(o.width, o.height);
+    const [width, height] = o.exact ? [snap(o.width || 832), snap(o.height || 1216)] : size(o.width, o.height);  // exact = 크기 그대로(무료 시트, §224)
     const chars = (o.chars || []).filter(c => c && c.prompt).map(c => ({ prompt: dedup(c.prompt), uc: dedup(c.uc || 'lowres, aliasing'), center: { x: +(c.x ?? 0.5).toFixed(2), y: +(c.y ?? 0.5).toFixed(2) } }));
     // 그림체(작가 태그)는 적은 그대로 — 2::a,b:: 처럼 쉼표가 든 가중치 묶음을 쪼개거나 중복 정리하지 않음
     const artist = String(o.artist || '').trim().replace(/,\s*$/, '');
@@ -40,9 +40,11 @@
       director_reference_images: o.refs, director_reference_descriptions: o.refs.map(() => ({ caption: { base_caption: 'character&style', char_captions: [] }, legacy_uc: false })),
       director_reference_information_extracted: o.refs.map(() => 1), director_reference_strength_values: o.refs.map(() => o.refStrength ?? 1),
       director_reference_secondary_strength_values: o.refs.map(() => 1 - (o.refFidelity ?? 1)) });
-    let action = 'generate';
-    if (o.image) { action = 'img2img'; Object.assign(p, { image: o.image, strength: o.strength ?? 0.6, noise: 0, extra_noise_seed: Math.floor(Math.random() * 4294967288) }); }
-    return { input: prompt, model: MODEL, action, parameters: p };
+    let action = 'generate', model = MODEL;
+    // 인페인트(§224): mask(흰색 = 다시 그릴 곳)가 있으면 인페인트 모델로, 흰색 밖은 원본 그대로(add_original_image)
+    if (o.image && o.mask) { action = 'infill'; model = MODEL + '-inpainting'; Object.assign(p, { image: o.image, mask: o.mask, strength: o.strength ?? 1, noise: 0, extra_noise_seed: Math.floor(Math.random() * 4294967288), add_original_image: true, inpaintImg2ImgStrength: 1 }); }
+    else if (o.image) { action = 'img2img'; Object.assign(p, { image: o.image, strength: o.strength ?? 0.6, noise: 0, extra_noise_seed: Math.floor(Math.random() * 4294967288) }); }
+    return { input: prompt, model, action, parameters: p };
   }
   // 예상 Anlas(커뮤니티 라이브러리의 계산식). Opus 구독은 1024×1024·28단계 이하 한 장이 무료
   function cost(pl) {

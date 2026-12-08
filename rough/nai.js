@@ -768,7 +768,10 @@
     const app = splitTags(look || '').filter(t => !COUNT_TAG.test(tagName(t)) && !/^no humans$/i.test(tagName(t)));
     const n = c.body === 'male' ? '1boy' : c.body === 'female' ? '1girl' : '1other';
     const views = SHEET_VIEWS.map(v => ({ k: v.k, label: v.label, prompt: joinTags([n, 'solo', ...v.tags, 'expressionless', 'closed mouth', 'white background', 'simple background', ...app, ...splitTags(style || ''), 'no text']), uc: 'cropped, out of frame, ' + SHEET_UC }));
-    return { views, base: views[0].prompt, uc: views[0].uc, w: 704, h: 1408 };
+    // §224 무료 방식: 1024×1024 한 장의 왼쪽에 정면(512×1024)을 놓고 오른쪽 반만 인페인트로 뒷모습. 정면을 보면서 그려 참고(유료) 없이 맞춤
+    const pair = { prompt: joinTags([n, '1.5::multiple views::', 'reference sheet', 'same character', '1.5::full body::', 'standing', '2::from behind::', 'arms at sides', 'white background', 'simple background', ...app, ...splitTags(style || ''), 'no text']),
+      uc: 'cropped, out of frame, multiple boys, multiple girls, busy background, scenery, dynamic pose, dutch angle, from above, from below, text, watermark' };
+    return { views, base: views[0].prompt, uc: views[0].uc, w: 704, h: 1408, pair, free: { w: 512, h: 1024, W: 1024, H: 1024 } };
   }
   Object.assign(N, { sheetPrompt, audit, poseTags: t => tagsOf(String(t || ''), POSE), interactTags: t => tagsOf(String(t || ''), INTERACT), cut, refine, layers, propPresence, sceneMood, SCENE_MOOD, text, lookTags, size, cellPos, FOCUS, SHOT, ANG, EXPR });
 })(typeof module !== 'undefined' ? module.exports : (window.RoughNAI = {}));

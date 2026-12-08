@@ -135,7 +135,7 @@ test('NovelAI 연결: 캐릭터 시트·NovelAI 컷을 바로 생성해 칸에 �
   await p.route('https://image.novelai.net/**', route => { const r = route.request(); const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST' };
     if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: h });
     sent.push({ auth: r.headers()['authorization'], body: JSON.parse(r.postData()) }); return route.fulfill({ status: 200, headers: { ...h, 'content-type': 'application/zip' }, body }); });
-  await ev(() => { CUTS.splice(0, CUTS.length, '@준이 창가에 선다. {중경}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; delete IMG.char['준']; compute(false); showView('chars'); });
+  await ev(() => { CUTS.splice(0, CUTS.length, '@준이 창가에 선다. {중경}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; delete IMG.char['준']; CHARS.find(c => c.name === '준').sheetMode = 'ref'; compute(false); showView('chars'); });
   await p.locator('#chars .ce-sheet').first().waitFor();
   await p.click('#chars [data-naigensheet="준"]'); await p.waitForSelector('#naikeydlg[open]');
   await p.fill('#naikin', 'pst-test'); await p.click('#naikeydlg [data-r=go]');
@@ -185,7 +185,21 @@ test('NovelAI 연결: 캐릭터 시트·NovelAI 컷을 바로 생성해 칸에 �
   await ev(() => { const c = CHARS.find(c => c.name === '준'); c.sheetLock = false; saveChars(); });
   const n2 = sent.length; await ev(() => naiGenSheet('준')); await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 });
   assert(sent.length - n2 === 2 && sent[n2].body.parameters.seed !== seed1, '고정 끄면 새 시드로 2장');
-  await ev(() => { const c = CHARS.find(c => c.name === '준'); delete c.sheetLock; saveChars(); showView('layout'); });
+  // §224 무료 방식(기본): 정면 512×1024 → 1024×1024 오른쪽 반 인페인트, 둘 다 Opus 무료 · 캐릭터 참고 없음
+  await ev(() => { const c = CHARS.find(c => c.name === '준'); delete c.sheetLock; delete c.sheetMode; delete c.sheetSeed; delete IMG.char['준']; saveChars(); renderChars(); }); await p.waitForTimeout(200);
+  assert(await ev(() => /Opus/.test(document.querySelector('#chars .cedit[data-old="준"] [data-naigensheet] .ct-cost')?.textContent || '') && document.querySelector('#chars [data-sheetmode-sel="준"]').value === 'free'), '무료 방식이 기본 · Opus 무료 표시');
+  const nf = sent.length; await p.click('#chars [data-naigensheet="준"]'); await p.waitForFunction(() => !NAI_GEN.size && !!IMG.char['준'], null, { timeout: 15000 });
+  const fr = sent.slice(nf).map(x => x.body), q = fr.map(b => b.parameters);
+  assert(fr.length === 2 && fr[0].action === 'generate' && q[0].width === 512 && q[0].height === 1024 && /straight-on/.test(fr[0].input)
+    && fr[1].action === 'infill' && fr[1].model === 'nai-diffusion-4-5-full-inpainting' && q[1].width === 1024 && q[1].height === 1024 && !!q[1].image && !!q[1].mask && q[1].add_original_image === true && /from behind/.test(fr[1].input)
+    && fr.every(b => !(b.parameters.director_reference_images || []).length) && await ev(pl => pl.every(x => RoughNaiApi.cost(x).opusFree), fr), '무료 시트: 정면 512×1024 + 인페인트 1024×1024 · 참고 없음 · 둘 다 무료 ' + JSON.stringify(q.map(x => [x.width, x.height])));
+  assert(await ev(() => IMG.char['준'].front instanceof Blob && /^free\|/.test(IMG.char['준'].frontPrompt)), '무료 방식 정면 보관(방식 구분)');
+  const nb2 = sent.length; await p.click('#chars .cedit[data-old="준"] [data-sheetmode="back"]'); await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 });
+  assert(sent.length - nb2 === 1 && sent[nb2].body.action === 'infill', '무료 방식 뒷모습 다시: 인페인트 1장');
+  // 고품질로 바꾸면 무료 정면은 다시 쓰지 않음
+  await ev(() => { const s = document.querySelector('#chars [data-sheetmode-sel="준"]'); s.value = 'ref'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(200);
+  assert(await ev(() => CHARS.find(c => c.name === '준').sheetMode === 'ref' && document.querySelectorAll('#chars .cedit[data-old="준"] .ce-sheetrow [data-naigensheet]').length === 1 && /24 Anlas/.test(document.querySelector('#chars .cedit[data-old="준"] [data-naigensheet]').textContent)), '고품질: 버튼 하나 · 뒷모습 값만 약 24 Anlas');
+  await ev(() => { const c = CHARS.find(c => c.name === '준'); delete c.sheetMode; saveChars(); showView('layout'); });
 });
 test('콘티 프롬프트 수정: 저장 → 복사·저장 파일에 반영 · 자동으로 되돌리기', async ({p, ev}) => {
   await ev(() => { CUTS.splice(0, CUTS.length, '@준이 창가에 선다. {중경}', '빈 복도. {설정}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; compute(false); showView('layout'); });
