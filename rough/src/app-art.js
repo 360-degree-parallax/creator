@@ -61,8 +61,8 @@ function artBlock(lane,b,k,col){const wt=b.w!==1&&artCanW(b.t)?`<i class="art-w"
   return `<span class="art-blk art-${col}${b.w<0?' neg':''}" title="${esc(artDesc(b.t))}"><button type="button" class="art-bt" data-artw="${lane}" data-k="${k}" title="강도 바꾸기 · ${esc(artDesc(b.t))}"${artCanW(b.t)?'':' disabled'}>${esc(b.t)}${wt}</button><button type="button" class="art-x" data-artrm="${lane}" data-k="${k}" aria-label="${esc(b.t)} 빼기">×</button></span>`}
 function artDrawer(lane){const L=ART_LANES.find(l=>l[0]===lane),have=new Set((ART.b[lane]||[]).map(b=>b.t)),q=ART_Q.trim().toLowerCase();
   const rows=artRows(lane).filter(r=>!q||r[1].toLowerCase().includes(q)||r[2].includes(q));
-  return `<div class="art-drawer" role="group" aria-label="${esc(L[1])} 블록 고르기"><div class="art-dh"><b>${esc(L[1])}</b><small>${esc(L[4])} · ${rows.length}개</small><input type="search" data-artq placeholder="찾기 (영어·한국어)" value="${esc(ART_Q)}" aria-label="${esc(L[1])} 찾기"><button type="button" class="link" data-artclose>닫기</button></div>
-    <div class="art-pool">${rows.map(r=>`<button type="button" class="art-chip art-${L[2]}${have.has(r[1])?' on':''}" data-artadd="${lane}" data-t="${esc(r[1])}" aria-pressed="${have.has(r[1])}"><b>${esc(r[1])}</b><small>${esc(r[2])}</small></button>`).join('')||'<p class="hint">맞는 블록이 없어요</p>'}</div></div>`}
+  return `<div class="art-drawer" role="group" aria-label="${esc(L[1])} 블록 고르기"><div class="art-dh"><b>${esc(L[1])}</b><small>${esc(L[4])} · ${rows.length}개</small><input type="search" data-artq data-lane="${lane}" placeholder="찾거나 직접 쓰기 · Enter로 넣기" enterkeyhint="done" value="${esc(ART_Q)}" aria-label="${esc(L[1])} 찾기"><button type="button" class="link" data-artclose>닫기</button></div>
+    <div class="art-pool">${ART_Q.trim()&&!rows.some(r=>r[1].toLowerCase()===q)?`<button type="button" class="art-chip art-custom" data-artcustom="${lane}"><b>+ 「${esc(ART_Q.trim())}」 그대로 넣기</b><small>사전에 없는 태그도 적은 그대로 · Enter</small></button>`:''}${rows.map(r=>`<button type="button" class="art-chip art-${L[2]}${have.has(r[1])?' on':''}" data-artadd="${lane}" data-t="${esc(r[1])}" aria-pressed="${have.has(r[1])}"><b>${esc(r[1])}</b><small>${esc(r[2])}</small></button>`).join('')||(ART_Q.trim()?'':'<p class="hint">맞는 블록이 없어요</p>')}</div></div>`}
 // §237 기본 프롬프트도 블록 조립 판 안에: 작가 태그 · 기본 화풍(위) → 작화 블록 8줄 → 퀄리티 → 〔컷〕 → 마무리(아래)
 // 쉼표로 블록을 나누되 가중치 묶음 2::a,b:: 은 한 블록. 다시 붙일 때 ', '
 function artSplit(s){const str=String(s||''),out=[];let cur='',g=false;
@@ -79,6 +79,10 @@ function artBaseLane([k,name,col,sub]){const ed=ART_BEDIT===k,toks=artSplit(artB
   return `<div class="art-lane art-blane" data-lane="b-${k}"><div class="art-lh"><span class="art-dot art-${col} art-fix" title="기본 프롬프트">기본</span><span class="art-ln"><b>${esc(name)}</b><small>${esc(sub)}</small></span></div>
     <div class="art-row">${ed?`<textarea data-artbase="${k}" rows="3" spellcheck="false" aria-label="${esc(name)}">${esc(artBaseGet(k))}</textarea>`:toks.map((t,j)=>artBasePill(k,t,j,col)).join('')+`<input class="art-badd" data-artbadd="${k}" placeholder="+ ${esc(name)} (쓰고 Enter)" aria-label="${esc(name)} 더하기" spellcheck="false">`}<button type="button" class="link art-bedit" data-artbedit="${k}">${ed?'완료':'글로 고치기'}</button></div></div>`}
 const artCutSlot=()=>`<div class="art-lane art-cutslot"><div class="art-lh"><span class="art-dot art-fix">컷</span><span class="art-ln"><b>캐릭터 · 동작</b><small>컷마다</small></span></div><div class="art-row"><span class="art-slot">컷마다 들어가요 · 작화에선 생략</span></div></div>`;
+// + 서랍에서 직접 쓰기(§238): 사전에 똑같은 태그가 있으면 그것, 없으면 적은 그대로 블록. 쉼표로 여러 개
+function artTypeAdd(lane){const v=ART_Q.trim();if(!lane||!v)return;const rows=artRows(lane);
+  for(const x of artSplit(v)){const hit=rows.find(r=>r[1].toLowerCase()===x.toLowerCase());artAdd(lane,hit?hit[1]:x)}
+  ART.recipe='';ART_Q='';saveArt();renderArt();setTimeout(()=>$('#artboard [data-artq]')?.focus(),0)}
 function renderArt(){const el=$('#artboard');if(!el)return;const tags=artTags(),tail=artWrap('〔캐릭터·동작 프롬프트〕'),n=ART_LANES.reduce((a,[id])=>a+(ART.b[id]||[]).length,0);
   const rec=ART_RECIPES.map(([id,name,sub,col])=>{const on=String(ART.recipe||'').split('+').includes(id);return `<div class="art-rec art-${col}${on?' on':''}"><button type="button" class="art-rmain" data-artrec="${id}" aria-pressed="${on}"><b>${esc(name)}</b><small>${esc(sub)}</small></button><button type="button" class="art-rmix" data-artmix="${id}" title="지금 블록에 더하기">+ 섞기</button></div>`}).join('');
   const lanes=ART_LANES.map(([id,name,col,,sub])=>{const bs=ART.b[id]||[],off=!!ART.off[id];
@@ -102,6 +106,7 @@ function artMount(){const v=$('#v-art');if(!v||v._m)return;v._m=1;
     if((d=t.closest('[data-artrec]'))){artApply(d.dataset.artrec,false);renderArt();toast(`「${ART_RECIPES.find(r=>r[0]===d.dataset.artrec)[1]}」 블록으로 펼쳤어요`);return}
     if((d=t.closest('[data-artmix]'))){artApply(d.dataset.artmix,true);renderArt();toast('지금 블록에 섞었어요');return}
     if((d=t.closest('[data-artopen]'))){ART_OPEN=ART_OPEN===d.dataset.artopen?null:d.dataset.artopen;ART_Q='';renderArt();setTimeout(()=>$('#artboard [data-artq]')?.focus(),0);return}
+    if((d=t.closest('[data-artcustom]'))){artTypeAdd(d.dataset.artcustom);return}
     if(t.closest('[data-artclose]')){ART_OPEN=null;renderArt();return}
     if((d=t.closest('[data-artadd]'))){const L=d.dataset.artadd,tt=d.dataset.t,a=ART.b[L]||[],k=a.findIndex(b=>b.t===tt);if(k>=0)a.splice(k,1);else artAdd(L,tt);ART.recipe='';saveArt();renderArt();return}
     if((d=t.closest('[data-artrm]'))){(ART.b[d.dataset.artrm]||[]).splice(+d.dataset.k,1);ART.recipe='';saveArt();renderArt();return}
@@ -114,7 +119,7 @@ function artMount(){const v=$('#v-art');if(!v||v._m)return;v._m=1;
     if(t.closest('[data-artclear]')){ART.b={};ART.off={};ART.recipe='';saveArt();renderArt();toast('블록을 모두 비웠어요');return}
     if(t.closest('[data-arttest]')){artTest();return}
     if(t.closest('[data-naicomreset]')){NAICOM={...NAI_COM_DEF};saveNaiCom();artCom();toast('NovelAI 공통 세팅을 기본값으로 돌렸어요');return}});
-  v.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&!e.isComposing&&t.matches('[data-artbadd]')&&t.value.trim()){e.preventDefault();const k=t.dataset.artbadd;artBaseSet(k,[...artSplit(artBaseGet(k)),...artSplit(t.value)].join(', '));renderArt();$(`#artboard [data-artbadd="${k}"]`)?.focus()}});
+  v.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&!e.isComposing&&t.matches('[data-artq]')&&t.value.trim()){e.preventDefault();artTypeAdd(t.dataset.lane);return}if(e.key==='Enter'&&!e.isComposing&&t.matches('[data-artbadd]')&&t.value.trim()){e.preventDefault();const k=t.dataset.artbadd;artBaseSet(k,[...artSplit(artBaseGet(k)),...artSplit(t.value)].join(', '));renderArt();$(`#artboard [data-artbadd="${k}"]`)?.focus()}});
   v.addEventListener('input',e=>{const bt=e.target.closest('[data-artbase]');if(bt){const k=bt.dataset.artbase;if(k==='artist'){NAIARTIST=bt.value;try{localStorage.setItem('rough-nai-artist',NAIARTIST)}catch(_){}const na=$('#naiartist');if(na)na.value=NAIARTIST}else{ARTBASE[k]=bt.value;saveArtBase()}
       clearTimeout(window._artb);window._artb=setTimeout(()=>{const c=$('#artboard .art-code');if(c)c.textContent=artWrap('〔캐릭터·동작 프롬프트〕')},200);return}
     if(e.target.matches('[data-artq]')){ART_Q=e.target.value;const pos=e.target.selectionStart;renderArt();const q=$('#artboard [data-artq]');if(q){q.focus();q.setSelectionRange(pos,pos)}}});

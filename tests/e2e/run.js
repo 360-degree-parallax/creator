@@ -40,6 +40,10 @@ test('작화 단계: 씬과 콘티 사이 · 레시피 · 블록 강도 · 줄 �
   await p.fill('#artboard [data-artq]', '두꺼운'); await p.waitForTimeout(150);
   await p.click('#artboard [data-artadd="line"][data-t="thick lines"]'); await p.waitForTimeout(150);
   assert(await ev(() => /thick lines/.test(artTags()) && ART.recipe === ''), '서랍에서 찾아 붙임 · 레시피 표시 풀림');
+  await p.fill('#artboard [data-artq]', 'sketchy lines, 1.2::rough::'); await p.waitForTimeout(150);
+  assert(await ev(() => /그대로 넣기/.test(document.querySelector('#artboard [data-artcustom]')?.textContent || '')), '+ 서랍: 사전에 없으면 「그대로 넣기」');
+  await p.press('#artboard [data-artq]', 'Enter'); await p.waitForTimeout(150);
+  assert(await ev(() => (ART.b.line || []).some(b => b.t === 'sketchy lines') && (ART.b.line || []).some(b => b.t === '1.2::rough::') && /1\.2::rough::/.test(artTags()) && !!document.querySelector('#artboard .art-drawer')), '+ 서랍: 직접 쓰고 Enter → 블록(쉼표로 여러 개 · 서랍은 열린 채, §238)');
   assert(await ev(() => { const t = withArtist('1girl'); return t.startsWith('2::artist:bloodybeni::') && t.indexOf('2::flat color::') < t.indexOf('1.3::watercolor (medium)::') && t.indexOf('1.3::watercolor (medium)::') < t.indexOf('beautiful face') && t.indexOf('beautiful face') < t.indexOf('1girl') && t.endsWith('1girl, masterpiece, best quality, very aesthetic'); }), '기본 프롬프트 순서: 작가 태그 → 화풍 → 블록 → 퀄리티 → 컷 → 마무리(§236)');
   assert(await ev(() => { const L = [...document.querySelectorAll('#artboard .art-lanes > .art-lane')].map(x => x.dataset.lane || (x.classList.contains('art-cutslot') ? 'cut' : '')); return L[0] === 'b-artist' && L[1] === 'b-style' && L[2] === 'medium' && L[10] === 'b-quality' && L[11] === 'cut' && L[12] === 'b-end' && /〔캐릭터·동작 프롬프트〕/.test(document.querySelector('#artboard .art-code').textContent); }), '블록 조립 판 안에 기본 프롬(작가 태그 · 기본 화풍 → 블록 → 퀄리티 → 컷 → 마무리, §237)');
   assert(await ev(() => artSplit(NAI_ARTIST_DEF).includes('1::artist:soybean_(hisoybean),artist:wanke,artist:qianben_shan::') && artSplit('-3::a::, b').length === 2), '가중치 묶음은 블록 하나');
