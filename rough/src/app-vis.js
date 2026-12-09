@@ -89,7 +89,7 @@ function planSrc(x,row){const i=x.i,p=x.p,picked=f=>!!cutEdit(i,f),ai=ainFor(),a
   if(picked('naibg'))return['직접 고름',''];return (x.o.place||[]).length?['원문','씬 글에서 읽은 장소']:['기본','장소가 없어 흰 바탕']}
 // 줄 요약에 보일 지금 값(키워드)
 function planIcons(row,auto,i){return VIS.filter(g=>g.row===row).map(g=>{const v=cutEdit(i,g.f)||visNow(g,auto),o=v&&g.opts.find(x=>x[0]===v);return o?`<span class="pl-ic" title="${esc(g.lab+' · '+o[1])}">${esc(visShow(o))}</span>`:''}).join('')}
-function planHtml(x,O,auto,busy){const i=x.i,o=x.o,rows=planSplit(x,O.prompt),chip=t=>`<code class="pl-t">${esc(t)}</code>`;
+function planHtml(x,O,auto,busy){const i=x.i,o=x.o,rows=planSplit(x,[O.lead,O.prompt].filter(Boolean).join(', ')),chip=t=>`<code class="pl-t">${esc(t)}</code>`;
   const dropped=(o.read?.dropped||[]).map(d=>`${d.who||'?'} — ${d.tags.join(', ')} (${({neg:'안 함',try:'하려다 맒',cond:'가정',con:'대조 앞 절'})[d.why]||d.why})`);
   const chars=(O.chars||[]).filter(c=>c.prompt).map(c=>c.prompt);
   const end=Object.entries(cutEdit(i,'sdadd')||{}).filter(([,v])=>v).map(([,v])=>v).join(', ');

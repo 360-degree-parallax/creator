@@ -381,6 +381,7 @@ test('콘티 그림 작업: 그리기 → 후보 고르기 → 다듬기(하나�
   await p.waitForFunction(() => !!pickedOf(0) && !NAI_GEN.size, null, { timeout: 15000 });
   const b = sent[0], q = b.parameters;
   assert(sent.length === 1 && b.action === 'generate' && !q.image && q.strength == null && q.width * q.height <= 1048576 && q.width % 64 === 0 && /low angle/.test(b.input) && !/from below/.test(b.input) && /rim lighting/.test(b.input) && /bokeh/.test(b.input) && /from side/.test(b.input) && q.steps === 28 && q.scale === 5, '그리기 요청: 바로 그림(txt2img) · 무료 크기 · 고른 앵글(같은 그룹은 바꿔 끼움)·조명·효과·몸 방향 → ' + JSON.stringify({ a: b.action, w: q.width, h: q.height, s: q.strength }));
+  assert(/^(upper body|bust shot|cowboy shot|close-up|full body|wide shot|extreme close-up), low angle, /.test(b.input) && (b.input.match(/\b(upper body|cowboy shot|bust shot|full body)\b/g) || []).length === 1 && b.input.indexOf('low angle') < b.input.indexOf('artist:'), '샷 · 앵글은 프롬프트 맨 앞(작가 태그보다 앞, §247) ' + b.input.slice(0, 60));
   assert(await ev(s => cutEdit(0, 'naiseed') === s && candsOf(0).length === 1 && pickedOf(0).cid === candsOf(0)[0].cid && pickedOf(0).seed === s && !!cutImg(SCUR, 0, state.panels[0]), q.seed), '그린 그림 = 후보 1장 · 바로 골라짐(편집 그림) · 시드 저장');
   // 다듬기: 고른 그림을 바탕으로 · 세기 0.4 · 같은 시드 → 후보 2장, 새 그림이 골라짐
   await p.click('#conti [data-naifin="0"][data-stage="refine"]');

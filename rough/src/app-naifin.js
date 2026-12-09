@@ -45,6 +45,10 @@ function naiFinOpts(x,stage){const i=x.i,fromD=stage==='refine'&&!!pickedOf(x.i)
   if(naiRatio(x)==='가로'&&cast===1&&!fix.includes('extra')){P=add(P,'solo');N=add(N,'multiple girls, multiple boys');notes.push('가로 그림에 인물 하나 — solo · 네거티브 multiple girls를 붙였어요(NovelAI 팁 「그림 비율」)')}
   for(const g of F){if(g.posRm)P=rm(P,g.posRm);if(g.negRm)N=rm(N,g.negRm);if(g.pos)P=add(P,g.pos);if(g.neg)N=add(N,g.neg)}
   if(NAICOM.quality==='arca'){const Q=NDB().presets||{};opts.quality=false;opts.ucPreset=false;P=add(P,Q.pos||'');N=naiUniq([...tagList(Q.neg||''),...N])}
+  // §247 샷·앵글은 NovelAI 프롬프트 맨 앞(작가 태그보다 앞)으로 — 뒤에 있으면 잘 안 따름
+  const leadN=new Set(VIS.filter(g=>g.k==='shot'||g.k==='ang').flatMap(g=>[...visNames(g)])),lead=P.filter(t=>!/^-/.test(t)&&leadN.has(nName(t)));
+  // 같은 그룹 태그가 둘 이상이면(예: 규칙 cowboy shot + Claude upper body) 화면에 「자동」으로 보이는 하나만
+  if(lead.length){P=P.filter(t=>!lead.includes(t));const keep=[];for(const g of VIS.filter(g=>g.k==='shot'||g.k==='ang')){const ns=visNames(g),mine=lead.filter(t=>ns.has(nName(t)));if(!mine.length)continue;const now=visNow(g,mine.join(', ')),pick=now&&mine.find(t=>nName(t)===nName(tagList(now)[0]));keep.push(pick||mine[0])}lead.length=0;lead.push(...keep)}opts.lead=lead.join(', ');
   opts.prompt=P.join(', ');opts.negative=N.join(', ');
   const st=cutEdit(i,'naifstr'),ds=F.reduce((a,g)=>a+(g.str||0),0);if(fromD)opts.strength=Math.min(0.95,Math.max(0.1,+((st!=null?+st:NAI_FINAL_STR)+ds).toFixed(2)));else delete opts.strength;opts.fromD=fromD;
   opts.steps=+NAICOM.steps||28;opts.scale=Math.max(1,(+NAICOM.cfg||5)+F.reduce((a,g)=>a+(g.cfg||0),0));opts.rescale=Math.min(1,(+NAICOM.rescale||0)+F.reduce((a,g)=>a+(g.rescale||0),0));opts.sampler=NAICOM.sampler;opts.noise=NAICOM.noise;
@@ -126,7 +130,7 @@ function naiFinHtml(x){const i=x.i,o=x.o,pk=pickedOf(i),O=naiFinOpts(x,'draw'),O
     ${rough?`<label class="ce-chk dw-rough" title="러프 원고에서 잘라 온 그림의 구도(화면 범위·인물 위치)를 「그리기」가 따라요 · img2img 세기 ${NAI_ROUGH_STR}"><input type="checkbox" data-nairough="${i}"${cutEdit(i,'nairough')?' checked':''}${busy?' disabled':''}> 그리기가 러프 구도 따르기 <small>세기 ${NAI_ROUGH_STR}</small></label>`:''}${cs&&!pk?`<p class="dw-why">인물 유지: ${cs.from+1}번 컷(${esc(naiMainOf(x))}) 시드 ${cs.seed}를 이어 써요 · 작화 「NovelAI 공통 세팅」 인물 유지</p>`:''}
     <div class="dw-nseed"><label>시드 <input type="number" min="0" step="1" data-naifinseed="${i}" value="${cutEdit(i,'naiseed')??''}" placeholder="그리면 정해짐"></label><label class="ce-chk" title="${esc(naiTip('기본 설정','Seed'))}"><input type="checkbox" data-naiseedlock="${i}"${cutEdit(i,'naiseedlock')?' checked':''}> 시드 고정</label></div>
     ${dwDet(`${i}|nfix`,`<b>결과 보고 조절하기</b>${fix.length?`<span>${fix.map(k=>esc(NAI_FIX.find(f=>f[0]===k)?.[1]||'')).join(' · ')}</span>`:'<span>NovelAI 팁 오류 대처</span>'}`,`<div class="dw-chips dw-tipbtns" role="group" aria-label="${i+1}번 컷 결과 보고 조절하기">${fixes}</div>${fix.length?`<button type="button" class="link" data-naifixreset="${i}">모두 풀기</button>`:''}`)}
-    ${dwDet(`${i}|np`,'<b>프롬프트 보기</b><span>프롬프트 · 제외 태그</span>',`${gptBlk('프롬프트',withArtist(O.prompt))}${gptBlk('제외 태그 <small>Undesired Content</small>',O.negative)}`)}
+    ${dwDet(`${i}|np`,'<b>프롬프트 보기</b><span>프롬프트 · 제외 태그</span>',`${gptBlk('프롬프트',[O.lead,withArtist(O.prompt)].filter(Boolean).join(', '))}${gptBlk('제외 태그 <small>Undesired Content</small>',O.negative)}`)}
   </section>`}
 // ---------- 이벤트 ----------
 (function(){const el=$('#conti');if(!el)return;
