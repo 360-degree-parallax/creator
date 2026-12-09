@@ -1,18 +1,16 @@
 
 // ---------- §193 한글 → 단보루 태그 번역 — 그림 작업(영역 「+ 추가」 칸 · 「한글로 태그 넣기」)과 인페인트 프롬프트 ----------
-// 사전: ① sd-db.js 캐릭터 태그 사전(작가가 고른 태그 · 먼저) ② rough/danbooru-ko.js(단보루 태그 한국어 DB, tools/fetch_danbooru_tags.py) — 처음 쓸 때만 불러옴
+// 사전: rough/danbooru-ko.js(단보루 태그 한국어 DB, tools/fetch_danbooru_tags.py) — 처음 쓸 때만 불러옴
 // 규칙: 쉼표로 나눈 조각마다 — 한글이 없으면 그대로 · (한글:1.2) 가중치는 유지 · 한국어 이름이 같으면 → 키워드가 같으면 → 띄어 쓴 낱말마다 → 못 찾으면 그대로 두고 알려 줌
 var KO_IDX=null,KO_LOAD=null;
 const koHas=s=>/[가-힣]/.test(s);
 const koNorm=s=>String(s||'').toLowerCase().replace(/[\s·_\-]+/g,'');
 function koLoad(){if(KO_IDX)return Promise.resolve(KO_IDX);if(KO_LOAD)return KO_LOAD;
-  KO_LOAD=new Promise(ok=>{const done=()=>{KO_IDX=koBuild();ok(KO_IDX)};if(window.DANBOORU_KO)return done();const s=document.createElement('script');s.src='danbooru-ko.js';s.onload=done;s.onerror=()=>{toast('단보루 태그 DB(danbooru-ko.js)를 못 불러왔어요 · 캐릭터 태그 사전만 써요');done()};document.head.appendChild(s)});return KO_LOAD}
+  KO_LOAD=new Promise(ok=>{const done=()=>{KO_IDX=koBuild();ok(KO_IDX)};if(window.DANBOORU_KO)return done();const s=document.createElement('script');s.src='danbooru-ko.js';s.onload=done;s.onerror=()=>{toast('단보루 태그 DB(danbooru-ko.js)를 못 불러왔어요');done()};document.head.appendChild(s)});return KO_LOAD}
 function koBuild(){const name=new Map(),kw=new Map(),put=(M,k,v)=>{if(!k||!/[a-z0-9]/i.test(v.t))return;const o=M.get(k);if(!o||v.n>o.n)M.set(k,v)};
   const base=new Map();
   for(const r of window.DANBOORU_KO||[]){const v={t:r[0],ko:r[1],n:r[5]||0};put(name,koNorm(r[1]),v);const b=r[1].replace(/\s*\([^)]*\)\s*$/,'');if(b!==r[1])put(base,koNorm(b),v);if(r[3]!==1){const w0=String(r[2]||'').split(',')[0];put(kw,koNorm(w0),v)}}  // 키워드는 맨 앞 하나만(뒤쪽은 연상어라 엉뚱해짐) · 작품·캐릭터 이름은 키워드로 안 맞춤
   for(const[k,v]of base)if(!name.has(k))name.set(k,v);  // 「브이 (손동작)」 → 「브이」도
-  // 캐릭터 태그 사전은 우선(게시물 수 대신 아주 큰 값) — 「효과」 칸의 쉼표 조각을 이름으로
-  for(const d of SDK().dict||[]){if(/네거티브/.test(d[0]))continue;const tags=sdTags(d[1]),ws=String(d[2]||'').split(/[,·]/);if(!tags.length)continue;ws.forEach((w,j)=>put(name,koNorm(w),{t:tags[ws.length===tags.length?j:0],ko:w,n:1e12,own:true}))}  // 네거티브 묶음은 빼고 · 한글 조각 수 = 태그 수면 짝 맞춤
   for(const[k,t]of Object.entries(KO_FIX))put(name,koNorm(k),{t,ko:k,n:1e13,own:true})
   return{name,kw}}
 const koEsc=t=>t.replace(/([()])/g,'\\$1');  // SD에서 괄호는 가중치 문법이라 태그 안 괄호는 \( \)
@@ -30,7 +28,7 @@ function koTranslate(str){const hits=[],miss=[];
   const out=String(str||'').split(/(,|\n)/).map(seg=>{if(seg===','||seg==='\n'||!koHas(seg))return seg;const lead=seg.match(/^\s*/)[0];let s=seg.trim(),w=null;
     const m=s.match(/^\((.+):([\d.]+)\)$/);if(m){s=m[1].trim();w=m[2]}
     let r=koOne(s),res;
-    if(r)res=r.own?r.t:koEsc(r.t),hits.push([s,r.t]);  // 캐릭터 사전·직접 고른 태그는 이미 SD 문법이라 그대로
+    if(r)res=r.own?r.t:koEsc(r.t),hits.push([s,r.t]);  // 직접 고른 태그(KO_FIX)는 그대로
     else res=koWords(s,hits,miss);
     return lead+(w?`(${res}:${w})`:res)}).join('');
   return{text:out,hits,miss}}

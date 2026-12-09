@@ -74,7 +74,7 @@ function naiFinHtml(x){const i=x.i,o=x.o,p=x.p,dr=dImg(i,'draft'),fi=dImg(i,'fin
   const [w,h]=naiFinSize(O),cost=naiCost(O),costF=naiCost({...OF,image:'x'}),fix=naiFixOf(i),eqF=v=>Math.abs(OF.strength-v)<0.001;
   const lvb=(v,t,tip,f)=>`<button type="button" role="radio" data-naifinlv="${i}" data-f="naifstr" data-v="${v}" aria-checked="${eqF(v)}" title="${esc(tip)}"${busy?' disabled':''}>${t} <small>${v}</small></button>`;
   const opt=(v,t,cur)=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(t)}</option>`;
-  const main=o.who||(o.layerCast||[])[0]?.name||'',K=kitOf(main),ev=sdEdit(i,'sdexpr'),ea=K?K.exprByEmo?.[p.emo]||'':'',tv=sdEdit(i,'sdtone')||'';
+  const main=o.who||(o.layerCast||[])[0]?.name||'';
   const has=(cat)=>{const L=naiCat(cat).map(r=>nName(r[1]));return sdTags(O.prompt).map(nName).filter(n=>L.includes(n))};
   const picks=NAI_PICK.map(([f,lab,cat,swap])=>{const cur=sdEdit(i,f)||'',now=swap?has(cat):[];return `<label><span>${lab}</span><select data-naipick="${i}" data-f="${f}">${opt('',`자동${now.length?' · '+now.join(', '):''}`,cur)}${naiCat(cat).map(r=>opt(r[1],swap?`${r[1]} · ${r[2]}`:r[2],cur)).join('')}</select></label>`}).join('');
   const end=Object.entries(sdEdit(i,'sdadd')||{}).filter(([,v])=>v).map(([,v])=>v).join(', ');
@@ -87,7 +87,6 @@ function naiFinHtml(x){const i=x.i,o=x.o,p=x.p,dr=dImg(i,'draft'),fi=dImg(i,'fin
     <div class="dw-lvs" role="group" aria-label="${i+1}번 컷 세기"><div class="dw-lvh"><b>③ 완성 세기</b><small>이 컷만 · 낮을수록 초안을 그대로</small></div>
       <div class="dw-lv" role="radiogroup" aria-label="③ 완성 세기"><span class="dw-lvl">③ 완성</span>${lvb(flo,'낮음','초안을 거의 그대로 · 선·색만 정리')}${lvb(fhi,'높음','초안 모양은 두고 더 많이 다시 그려요')}<small class="dw-lvn">${dr?(eqF(flo)||eqF(fhi)?'':`지금 ${OF.strength}`):'② 초안이 있을 때만'}${fst!=null?` · 기본 ${NAI_FINAL_STR} <button type="button" class="link" data-naifinlv="${i}" data-f="naifstr" data-v="">되돌리기</button>`:''}</small></div></div>
     ${koBox(` data-kocut="${i}"`,'예: 뒷모습, 벚꽃, 바람에 날리는 머리','<option value="">프롬프트 끝</option>')}${end?`<p class="ko-end">붙인 태그: <code>${esc(end)}</code> <button type="button" class="link" data-naikoclr="${i}">지우기</button></p>`:''}
-    <div class="dw-opts">${K?`<label><span>표정 블록</span><select data-sdopt="${i}" data-f="sdexpr">${opt('__auto','자동 · '+(K.expr[ea]?.label||'웃지 않음(감정 태그)'),ev==null?'__auto':'')}${opt('','감정 태그 그대로',ev==null?'__auto':ev)}${Object.entries(K.expr).map(([k,e])=>opt(k,e.label,ev==null?'__auto':ev)).join('')}</select></label>`:''}<label><span>톤 보정</span><select data-sdopt="${i}" data-f="sdtone">${opt('','기본',tv)}${Object.entries(SDK().tone||{}).map(([k,t])=>opt(k,t.label,tv)).join('')}</select></label></div>
     <div class="dw-opts dw-npick" role="group" aria-label="NovelAI 사전에서 고르기">${picks}</div>
     <p class="dw-why">${R} 그림 — ${esc(rt)}</p>
     ${O.notes.map(t=>`<p class="ct-refs">${esc(t)}</p>`).join('')}

@@ -219,8 +219,8 @@ test('러프 원고 불러오기: 덩어리 나눔 → 분석 → 새 씬 → �
   await p.route('**/claude.js', route => route.fulfill({contentType: 'text/javascript', body:
     "export async function analyzeRough(k,a){window._rparts=a.parts;return {cuts:[" +
     "{kind:'caption',blocks:['p1-2'],shot:'',angle:'',who:[],action:'',dialogs:[],sfx:[],caption:'제 4장',note:'',gradient:'',background:'있음',frame:'네모',effects:'',emphasis:false,props:[]}," +
-    "{kind:'cut',blocks:['p1-1'],shot:'전신',angle:'아이레벨',who:['캐릭터'],action:'해바라기 밭에 뒷짐 지고 서 있다',dialogs:[{who:'캐릭터',text:'어때 마음에 들어?'}],sfx:['훅'],caption:'',note:'강조 컷. 옆모습.',gradient:'아래로',background:'있음',frame:'네모',effects:'',emphasis:true,props:['복숭아 꽃가지']}," +
-    "{kind:'cut',blocks:['p1-3'],shot:'',angle:'하이앵글',who:['캐릭터'],action:'해바라기 밭을 가로질러 걷는다',dialogs:[],sfx:['저벅'],caption:'',note:'하이앵글, 풀 샷',gradient:'',background:'생략',frame:'사선',effects:'',emphasis:false,props:[]}],chars:[{name:'캐릭터',look:''}],model:'test'}}" +
+    "{kind:'cut',blocks:['p1-1'],shot:'전신',angle:'아이레벨',who:['하루'],action:'해바라기 밭에 뒷짐 지고 서 있다',dialogs:[{who:'하루',text:'어때 마음에 들어?'}],sfx:['훅'],caption:'',note:'강조 컷. 옆모습.',gradient:'아래로',background:'있음',frame:'네모',effects:'',emphasis:true,props:['복숭아 꽃가지']}," +
+    "{kind:'cut',blocks:['p1-3'],shot:'',angle:'하이앵글',who:['하루'],action:'해바라기 밭을 가로질러 걷는다',dialogs:[],sfx:['저벅'],caption:'',note:'하이앵글, 풀 샷',gradient:'',background:'생략',frame:'사선',effects:'',emphasis:false,props:[]}],chars:[{name:'하루',look:''}],model:'test'}}" +
     "export function explain(e){return String(e)}"}));
   // 흰 바탕에 컷 두 개(테두리 + 사람 모양) · 사이에 메모 글 한 줄
   const png = await ev(() => { const c = document.createElement('canvas'); c.width = 300; c.height = 1200; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 300, 1200); g.strokeStyle = '#000'; g.lineWidth = 3;
@@ -240,7 +240,7 @@ test('러프 원고 불러오기: 덩어리 나눔 → 분석 → 새 씬 → �
   await p.click('#rimp [data-r="make"]'); await p.waitForTimeout(800);
   const sc = await ev(() => ({ cuts: SCENES[SCUR].cuts, pe: SCENES[SCUR].pageEdits, view: VIEW, rough: Object.keys(IMG.rough).filter(k => k.includes(SCENES[SCUR].id)).length }));
   assert(sc.cuts.length === 3 && sc.cuts[0] === '[제 4장]', '식자 컷: ' + sc.cuts[0]);
-  assert(/^@캐릭터 해바라기 밭에 뒷짐 지고 서 있다 \{전신, 아이레벨, 하이라이트, 길이 [\d.]+/.test(sc.cuts[1]) && sc.cuts[1].includes('@캐릭터 "어때 마음에 들어?"') && sc.cuts[1].includes('-훅-'), '컷 글(씬 문법): ' + sc.cuts[1]);
+  assert(/^@하루 해바라기 밭에 뒷짐 지고 서 있다 \{전신, 아이레벨, 하이라이트, 길이 [\d.]+/.test(sc.cuts[1]) && sc.cuts[1].includes('@하루 "어때 마음에 들어?"') && sc.cuts[1].includes('-훅-'), '컷 글(씬 문법): ' + sc.cuts[1]);
   assert(sc.cuts[2].includes('천천히 걷는다') && sc.cuts[2].includes('하이앵글'), '표에서 고친 동작 반영');
   assert(sc.pe[1].rough.gradient === '아래로' && sc.pe[2].rough.background === '생략' && sc.rough === 2 && sc.view === 'layout', '러프 메모·러프 그림 저장, 콘티로 이동');
   await p.locator('#conti .ccard').nth(1).waitFor();
@@ -267,20 +267,19 @@ test('콘티 탭: 「프롬프트」는 숨김 · 기본은 그림 작업(§229)
   await ev(() => localStorage.setItem('rough-ct-tab', 'inpaint')); await p.reload(); await p.waitForTimeout(2000);
   assert(await ev(() => CT_TAB === 'inpaint'), '다른 탭은 기억함');
 }, {keepTab: true});
-test('사전: NovelAI와 맞는 것만 · NovelAI 문법으로 · 캐릭터 정보 없음(§212 · §227 · §230)', async ({p, ev}) => {
+test('사전: 단보루 태그 · NovelAI 태그 · NovelAI 팁만 · 예전 작업 가이드 데이터 없음(§212 · §227 · §231)', async ({p, ev}) => {
   await ev(() => showView('conti')); await p.waitForTimeout(400);
-  await ev(() => { DW_OPEN.add('dict'); CT_TAB = 'info'; DW_DQ = ''; DW_DT = 'tag'; renderConti(); }); await p.waitForTimeout(200);
-  assert(await ev(() => { const t = [...document.querySelectorAll('#conti [data-sddt]')].map(b => b.dataset.sddt).join(); return t === 'tag,tone,neg,ban,nai,naitip' && !SD_DB.controlnet && !SD_DB.sdItems && !SD_DB.syntax && !SD_DB.kit.chara.adPos; }), '사전 탭은 NovelAI와 맞는 것만 · ControlNet·SD 항목·SD 문법·ADetailer 값은 DB에서도 지움');
-  assert(await ev(() => { const h = document.querySelector('#conti .dw-dtbl').innerHTML; return !/lora:|BREAK/.test(h) && /1\.2::smile::/.test(h) && !/\(smile:1\.2\)/.test(h); }), '태그 사전은 NovelAI 문법(1.2::태그::) · LoRA 줄 없음');
+  await ev(() => { DW_OPEN.add('dict'); CT_TAB = 'info'; DW_DQ = ''; DW_DT = 'dan'; renderConti(); });
+  assert(await ev(() => Object.keys(SD_DB).join() === 'ver,nai' && [...document.querySelectorAll('#conti [data-sddt]')].map(b => b.dataset.sddt).join() === 'dan,nai,naitip' && !/캐릭터|톤 보정|제외 태그|쓰지 말|캐릭터 블록/.test(document.querySelector('#conti .dw-info').textContent.replace(/추천 프리셋[^|]*/g, ''))), '사전 탭은 단보루 태그 · NovelAI 태그 · NovelAI 팁 · DB는 NovelAI 가이드만');
+  // 단보루 태그: DB를 불러와 한국어로 찾기 · 복사 칩
+  await p.waitForFunction(() => !!window.DANBOORU_KO && !!document.querySelector('#conti .dw-dtbl tbody tr code'), null, { timeout: 15000 });
+  await ev(() => { DW_DQ = '미소'; renderConti(); }); await p.waitForTimeout(200);
+  assert(await ev(() => { const r = [...document.querySelectorAll('#conti .dw-dtbl tbody tr')]; return r.length > 0 && r.length <= 200 && r.some(x => x.querySelector('[data-sdcp="smile"]')) && !r.some(x => /성인용/.test(x.textContent)); }), '단보루 태그 찾기(미소 → smile) · 성인용 빼기');
   await ev(() => { document.querySelector('#conti [data-sddt="nai"]').click(); DW_DQ = 'cowboy shot'; renderConti(); }); await p.waitForTimeout(200);
   assert(await ev(() => { const r = [...document.querySelectorAll('#conti .dw-dtbl tbody tr')]; return r.length === 1 && /무릎/.test(r[0].textContent) && !!r[0].querySelector('[data-sdcp="cowboy shot"]'); }), 'NovelAI 태그 탭 · 찾기 · 복사 칩');
   await ev(() => { document.querySelector('#conti [data-sddt="naitip"]').click(); DW_DQ = '프리셋'; renderConti(); }); await p.waitForTimeout(200);
   assert(await ev(() => document.querySelectorAll('#conti .dw-dtbl tbody tr').length === 2 && SD_DB.nai.tags.length > 300), 'NovelAI 팁 탭 · 추천 프리셋');
-  // §230 캐릭터 정보 없음: 캐릭터 블록 고르기 · 사전 캐릭터 블록 탭 · 캐릭터 전용 태그 줄 · 예전에 고른 블록도 프롬프트에 안 들어감
-  await ev(() => { DW_DQ = ''; DW_DT = 'tag'; CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}'); compute(false); SDBASE['준'] = { kit: 'chara' }; renderConti(); }); await p.waitForTimeout(200);
-  const kb = await ev(() => { const o = draftOpts(naiCuts()[0]); return { sel: !!document.querySelector('#conti [data-sdkitsel]'), eh: /캐릭터/.test(document.querySelector('#conti').textContent), ch: (o.chars || []).map(c => c.prompt).join(' | '), info: !/SD 기본|WebUI|캐릭터 블록/.test(document.querySelector('#conti .dw-info').textContent) }; });
-  assert(kb && !kb.sel && !kb.eh && !/yellow eyes|lavender/.test(kb.ch) && kb.info, '정보 탭에 캐릭터 정보 없음 · 블록은 프롬프트에 안 넣음 ' + JSON.stringify(kb));
-  await ev(() => { delete SDBASE['준']; saveSdBase(); CT_TAB = 'prompt'; renderConti(); });
+  await ev(() => { DW_DQ = ''; DW_DT = 'dan'; CT_TAB = 'prompt'; renderConti(); });
 });
 test('콘티 그림 작업: ② 초안(바로 그림) · ③ 완성(초안에서) 모두 NovelAI — 사전 고르기 · 결과 보고 조절하기(§225 · §227 · §228)', async ({p, ev}) => {
   const sent = []; await naiMock(p, sent);
@@ -291,9 +290,9 @@ test('콘티 그림 작업: ② 초안(바로 그림) · ③ 완성(초안에서
   await p.waitForSelector('#conti .dcard');
   assert(await ev(() => !document.querySelector('#conti [data-dslot="0|sketch"]') && !/레퍼런스/.test(document.querySelector('#conti .dcard').textContent) && !!document.querySelector('#conti [data-dslot="0|draft"]') && !!document.querySelector('#conti [data-dslot="0|final"]') && !!document.querySelector('#conti .dw-nfin') && !!document.querySelector('#conti [data-dwdet="naicom"]')
     && !document.querySelector('#conti [data-dwfin],#conti [data-dwfindef],#conti [data-sdgen],#conti [data-sdcheck],#conti [data-sdcom],#conti [data-dwsdp],#conti [data-sdmetadrop]') && !/\bSD\b|WebUI/.test(document.querySelector('#conti').textContent.replace(/SD 작업/g, ''))), '② 초안 · ③ 완성 칸만 · ① 레퍼런스·SD 칸은 없음');
-  assert(await ev(() => document.querySelectorAll('#conti [data-naipick]').length === 6 && !!document.querySelector('#conti .dw-nfin [data-kocut="0"]') && !!document.querySelector('#conti .dw-nfin [data-f="sdtone"]')), '사전 고르기 6칸 · 한글 태그 · 톤 보정');
+  assert(await ev(() => document.querySelectorAll('#conti [data-naipick]').length === 6 && !!document.querySelector('#conti .dw-nfin [data-kocut="0"]') && !document.querySelector('#conti .dw-nfin [data-f="sdtone"],#conti .dw-nfin [data-f="sdexpr"]')), '사전 고르기 6칸 · 톤 보정·표정 블록 없음 · 한글 태그 · 톤 보정');
   assert(await ev(() => { const d = document.querySelector('#conti [data-naifin="0"][data-stage="draft"]'), f = document.querySelector('#conti [data-naifin="0"][data-stage="final"]'); return /Opus/.test(d.textContent) && !d.disabled && f.disabled; }), '초안 버튼은 바로 켜짐 · 완성은 초안 전엔 꺼짐 · Opus 무료');
-  await ev(() => { setSdEdit(0, 'naiang', 'from below'); setSdEdit(0, 'nailight', 'rim lighting'); setSdEdit(0, 'sdtone', Object.keys(SD_DB.tone || {})[0] || null); renderConti(); });
+  await ev(() => { setSdEdit(0, 'naiang', 'from below'); setSdEdit(0, 'nailight', 'rim lighting'); renderConti(); });
   await p.click('#conti [data-naifin="0"][data-stage="draft"]');
   await p.waitForFunction(() => !!IMG.draft[draftId(SCENES[SCUR].id, 0)] && !NAI_GEN.size, null, { timeout: 15000 });
   const b = sent[0], q = b.parameters;

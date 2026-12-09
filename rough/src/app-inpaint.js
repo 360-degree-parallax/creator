@@ -59,11 +59,11 @@ function inpView(L){const C=inpCuts(),A=naiCuts();
     <div class="inp-drop" data-inpdrop><b>인페인트할 그림이 없어요</b><p>「그림 작업」에서 ③ 완성을 만들거나, 고칠 그림을 바로 넣어 주세요 · 끌어 놓기 · Ctrl+V도 돼요</p>
       <label class="inp-to"><span>넣을 컷</span><select data-inpaddto aria-label="그림을 넣을 컷">${A.map(q=>`<option value="${q.i}"${q.i===j?' selected':''}>${q.i+1}번 컷</option>`).join('')}</select></label>${inpAddBtn(j,'그림 넣기')}</div></section>`}
   if(INP.i<0||!inpSrcOf(INP.i)){const j=C.find(x=>x.i===CT_CUR)||C[0];setTimeout(()=>{if(INP.i<0||!inpSrcOf(INP.i))inpPick(j.i)});return '<p class="empty">그림을 여는 중…</p>'}
-  const i=INP.i,x=naiCuts().find(q=>q.i===i),K=x?kitOf(x.o.who||(x.o.layerCast||[])[0]?.name||''):null;
+  const i=INP.i,x=naiCuts().find(q=>q.i===i);
   if(INP.nprompt==null&&x){const d=inpNaiDefault(x);INP.nprompt=d.p;INP.nneg=d.n}
   const has=INP.strokes.some(s=>s.m==='b'),R=INP.res[INP.pick],nbusy=NAI_GEN.get('inp');
   const strip=`<div class="inp-cuts" role="listbox" aria-label="인페인트할 컷">${C.map(q=>{const s=inpSrcOf(q.i);return `<button type="button" role="option" data-inpcut="${q.i}" aria-selected="${q.i===i}"${INP.busy?' disabled':''} title="컷 ${q.i+1}${s.kind==='draft'?' · ② 초안(③ 없음)':s.kind==='file'?' · 직접 넣은 그림':''}"><img src="${s.rec.src}" alt=""><small>${q.i+1}${s.kind==='draft'?' 초안':s.kind==='file'?' 넣음':''}</small></button>`}).join('')}<button type="button" class="inp-addtile" data-inpadd="${i}"${INP.busy?' disabled':''} title="내 컴퓨터의 그림을 넣어요 · 머리 줄에서 넣을 컷을 고를 수 있어요 · 끌어 놓기 · Ctrl+V도 돼요"><b>＋</b><small>그림 넣기</small></button></div>`;
-  const quick=[['cut','컷 프롬프트','x'],...(K?.inpaint?[['eye','눈',K.inpaint.eye],['mouth','입',K.inpaint.mouth],['neck','목 이음새',K.inpaint.neck]]:[])].filter(q=>q[2]);
+  const quick=[['cut','컷 프롬프트','x']];
   const DV=INP.ndn,dnb=INP_NDN.map(([v,t,ti])=>`<button type="button" role="radio" data-inpdn="${v}" aria-checked="${Math.abs(DV-v)<.001}" title="${ti}">${t} <small>${v}</small></button>`).join('');
   const res=INP.res.length?`<div class="inp-res"><b>결과 ${INP.res.length}개</b><div class="inp-resl">${INP.res.map((r,k)=>`<button type="button" data-inpres="${k}" aria-pressed="${k===INP.pick}" title="결과 ${k+1} · 디노이즈 ${r.dn}"><img src="${r.url}" alt="결과 ${k+1}"></button>`).join('')}<button type="button" data-inpres="-1" aria-pressed="${INP.pick<0}" title="원본">원본</button></div></div>`:'';
   const add=`<span class="inp-add"><select data-inpaddto aria-label="그림을 넣을 컷"${INP.busy?' disabled':''}>${A.map(q=>`<option value="${q.i}"${q.i===i?' selected':''}>${q.i+1}번 컷${inpSrcOf(q.i)?'':' (그림 없음)'}</option>`).join('')}</select>${inpAddBtn(i,'그림 넣기')}</span>`;
@@ -139,7 +139,7 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest||!t.closest
   if(t.closest('[data-inpredo]')){const s=INP.redo.pop();if(s)INP.strokes.push(s);inpRedrawMask();inpPaint();inpToolsSync();return}
   if(t.closest('[data-inprestore]')){INP.strokes=[...INP.strokes,...(INP.lastMask||[])];INP.redo=[];inpRedrawMask();inpPaint();inpToolsSync();return}
   if(t.closest('[data-inpclear]')){INP.redo=INP.strokes.slice();INP.strokes=[];inpRedrawMask();inpPaint();inpToolsSync();return}
-  const q=t.closest('[data-inpq]');if(q){const x=naiCuts().find(z=>z.i===INP.i),K=x&&kitOf(x.o.who||(x.o.layerCast||[])[0]?.name||''),k=q.dataset.inpq;INP.nprompt=k==='cut'?inpNaiDefault(x).p:naiFromSd(K?.inpaint?.[k]||'').join(', ');renderConti();return}
+  const q=t.closest('[data-inpq]');if(q){const x=naiCuts().find(z=>z.i===INP.i);if(x)INP.nprompt=inpNaiDefault(x).p;renderConti();return}
   const d=t.closest('[data-inpdn]');if(d){INP.ndn=+d.dataset.inpdn;renderConti();return}
   if(t.closest('[data-inpgo]')){inpGo();return}
   const r=t.closest('[data-inpres]');if(r){INP.pick=+r.dataset.inpres;renderConti();return}

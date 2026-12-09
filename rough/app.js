@@ -3371,12 +3371,10 @@ if(/[?&]import\b/.test(location.search))setTimeout(openRoughImport,800);
 // 러프 본체 9/9 — 콘티 「그림 작업」 탭: 글콘티 + 컷별 ② NovelAI 초안 → ③ NovelAI 완성(§228 ① 레퍼런스 단계 없앰). 식자·대사는 그림에 넣지 않음
 // - 이어서 하는 작업도 그대로: 지금 씬의 컷 글·Claude 컷 프롬프트·러프 불러오기 그림(IMG.rough)·컷 그림(IMG.cut)을 같은 자리에서 읽음
 // - 초안 = IMG.draft(NovelAI가 컷 프롬프트로 바로 그림 · 그림을 직접 넣어도 됨, 러프 불러오기 그림은 「러프 그림 쓰기」), 완성 = IMG.cut(편집 화면이 쓰는 컷 그림)
-// - §230 「정보」 탭에서 캐릭터 정보(캐릭터 블록 고르기 · 사전의 캐릭터 블록 탭 · 캐릭터 전용 태그 줄)를 뺌. 블록은 인물 프롬프트에 넣지 않음(kitOf = 없음)
+// - §231 예전 캐릭터 작업 가이드 데이터(캐릭터 블록 · 표정 · 톤 · 태그 사전)는 모두 지움 — 인물 프롬프트는 설정집 외형 태그만
 // §229 「프롬프트」 탭은 화면에서 숨김(코드는 남김) — 콘티는 그림 작업 · 인페인트 · 정보 탭만, 기본은 그림 작업
 const CT_TABS=[['draw','그림 작업'],['inpaint','인페인트'],['info','정보']];
 var CT_TAB='draw';try{const v=localStorage.getItem('rough-ct-tab');if(CT_TABS.some(t=>t[0]===v))CT_TAB=v}catch(_){}
-var SDBASE={};try{SDBASE=JSON.parse(localStorage.getItem('rough-sd-base')||'{}')}catch(_){SDBASE={}}
-const saveSdBase=()=>{try{localStorage.setItem('rough-sd-base',JSON.stringify(SDBASE))}catch(_){}};
 function ctTabs(){const cur=CT_TAB||'draw';return `<div class="ct-tabs" role="tablist" aria-label="콘티 보기">${CT_TABS.map(([v,t])=>`<button type="button" role="tab" data-cttab="${v}" aria-selected="${cur===v}">${t}</button>`).join('')}</div>`}
 
 const sdName=t=>String(t).trim().replace(/^\(+|\)+$/g,'').replace(/:[\d.]+$/,'').trim().toLowerCase();
@@ -3384,16 +3382,12 @@ const SD_FRAME={설정:'very wide shot, full body',전경:'full body, wide shot'
 const SD_ANG={하이앵글:'from above',로우앵글:'from below',탑뷰:'from above, top-down'};
 function sdTags(s){return String(s||'').split(',').map(x=>x.trim()).filter(Boolean)}
 const uniqTags=a=>{const s=new Set();return a.filter(t=>{const k=sdName(t);if(!k||s.has(k))return false;s.add(k);return true})};
-// ---------- SD 작업 DB(rough/sd-db.js) — 캐릭터 블록·톤·태그 사전(NovelAI로 바꿔 씀) ----------
+// ---------- NovelAI 작업 DB(rough/sd-db.js) — NovelAI 그림체·구도 가이드(nai)만 ----------
 const SDK=()=>window.SD_DB||{};
-const kitOf=()=>null;  // §230 캐릭터 블록(캐릭터 블록) 안 씀 — 예전에 고른 값(SDBASE)이 남아 있어도 넣지 않음
 // 컷별 영역 추가 태그 {영역 이름: '태그, 태그'} — 앞뒤 쉼표는 정리
 function sdAddOf(i){const a=sdEdit(i,'sdadd')||{},o={};for(const k in a){const v=String(a[k]||'').trim().replace(/^,+|,+$/g,'').trim();if(v)o[k]=v}return o}
 const sdEdit=(i,f)=>{const k=cutIdxOf(state.panels[i]);return k<0?null:(SCENES[SCUR].pageEdits||[])[k]?.[f]??null};
 function setSdEdit(i,f,v){const k=cutIdxOf(state.panels[i]);if(k<0)return;const E=SCENES[SCUR].pageEdits||=[],ed=E[k]||=({});if(v==null)delete ed[f];else ed[f]=v;saveScenes()}
-// 표정 블록(블록을 쓰는 인물만): 컷 감정 → 블록, 그 인물 대사가 있으면 입 벌린 웃음(pageEdits[컷].sdexpr로 바꿈)
-function sdExprOf(x,main,key='sdexpr'){const K=kitOf(main);if(!K)return null;const v=sdEdit(x.i,key);let id=v!=null?v:(K.exprByEmo?.[x.p.emo]||'');
-  if(v==null&&id&&(x.p.dialogs||[]).some(d=>d.who===main)&&(id==='playful'||id==='closed'))id='talk';return id&&K.expr[id]?{id,...K.expr[id]}:null}
 // 컷의 자세·표정·구도·바탕 태그(글콘티 해석 + 샷·앵글 + 감정 + 장소 + 보이는 소품)
 function sdCutTags(x){const o=x.o,p=x.p,who=(o.layerCast||[]).map(c=>c.name),main=o.who||who[0]||'';
   const act=uniqTags([...((o.read?.per||{})[main]||[]),...((o.read?.spatial)||[])]).filter(t=>!/^(motion blur)$/.test(t));
@@ -3420,26 +3414,16 @@ const draftDim=x=>[x.o.size.w,x.o.size.h];
 function draftOpts(x){const o=x.o,dd=draftDim(x),sz=window.RoughNaiApi?RoughNaiApi.size(dd[0],dd[1]):dd;
   const opts=cutOpts(o,cutRefNames(o).map(()=>'x'));opts.prompt=sdTags(o.base).filter(t=>!/^(negative space)$/.test(sdName(t))).join(', ');opts.width=sz[0];opts.height=sz[1];
   naiAdjust(x,opts);return opts}
-// ---------- NovelAI 조절(컷마다): 표정 블록(블록 인물) · 톤 · 세기 — SD 블록을 NovelAI 문법으로 바꿔 넣음 ----------
+// ---------- NovelAI 문법 도우미 ----------
 // SD → NovelAI: LoRA·LoRA 트리거·BREAK 빼기, (태그:1.2) → 1.2::태그::, 문장형 태그는 painterly로, NovelAI가 모르는 SD 전용 말은 뺌
 const NAI_SDONLY=/^(symmetrical face|head straight|shoulders level|natural fabric drape|soft hem|male focus)$/;
 const nName=t=>String(t).trim().replace(/^-?[\d.]+::(.+?)::$/,'$1').replace(/^[{\[]+|[}\]]+$/g,'').replace(/^\((.+):[\d.]+\)$/,'$1').replace(/^\(+|\)+$/g,'').trim().toLowerCase();
-function naiFromSd(str){const trig=new Set(Object.values(SDK().kit||{}).flatMap(k=>(k.loras||[]).flatMap(l=>sdTags(l.trigger))).map(t=>t.toLowerCase()));
+function naiFromSd(str){
   return sdTags(String(str||'').replace(/<lora:[^>]+>/g,',').replace(/\bBREAK\b/g,',').replace(/\n/g,',')).map(t=>{const m=t.match(/^\((.+):([\d.]+)\)$/),name=(m?m[1]:t.replace(/^\(+|\)+$/g,'')).trim(),w=m?+m[2]:1,n=name.toLowerCase();
-    if(/^emphasize a blend/.test(n))return'painterly, anime coloring';if(trig.has(n)||NAI_SDONLY.test(n))return null;return w!==1?`${w}::${name}::`:name}).filter(Boolean).flatMap(sdTags)}
+    if(/^emphasize a blend/.test(n))return'painterly, anime coloring';if(NAI_SDONLY.test(n))return null;return w!==1?`${w}::${name}::`:name}).filter(Boolean).flatMap(sdTags)}
 const naiUniq=a=>{const s=new Set();return a.filter(t=>{const n=nName(t);if(!n||s.has(n))return false;s.add(n);return true})};
-function naiAdjust(x,opts){const o=x.o,T=sdCutTags(x),who=(o.layerCast||[]).map(c=>c.name),main=o.who||who[0]||'',K=kitOf(main);
-  const C=null,E=sdExprOf(x,main,sdEdit(x.i,'naiexpr')!=null?'naiexpr':'sdexpr'),tn=sdEdit(x.i,'naitone')??sdEdit(x.i,'sdtone'),TN=tn&&SDK().tone?.[tn];  // §225 표정·톤 칸
-  let P=sdTags(opts.prompt),N=sdTags(String(opts.negative||'').replace(/\n/g,','));
-  if(C){P=naiUniq([...P,...naiFromSd(C.pos)]);N=naiUniq([...naiFromSd(C.neg),...N])}
-  if(K&&opts.chars&&opts.chars.length){const ci=Math.max(0,(o.chars||[]).findIndex(c=>c.name===main)),ch=opts.chars[ci];
-    if(ch){const full=T.frame.includes('full body'),cow=T.frame.includes('cowboy shot'),wear=K.costume?(full?K.costume.full:cow?`${K.costume.upper}, ${K.costume.waist}`:K.costume.upper):'';
-      const look=naiFromSd(`${K.face}, ${wear}`).filter(t=>!/barefoot|visible ankles|pants gathered/.test(nName(t))||full);
-      ch.prompt=naiUniq([...sdTags(ch.prompt).slice(0,1).filter(t=>/^(boy|girl|1boy|1girl)$/.test(nName(t))),...look,...(E?naiFromSd(E.pos):[]),...sdTags(ch.prompt)]).join(', ')}}
-  if(E&&!K)P=naiUniq([...P,...naiFromSd(E.pos)]);if(E)N=naiUniq([...naiFromSd(E.neg),...N]);
-  if(TN){const rmP=new Set(TN.posRemove||[]),rmN=new Set(TN.negRemove||[]),rw=t=>{const n=nName(t);return TN.reweight&&TN.reweight[n]!=null?`${TN.reweight[n]}::${n}::`:t};
-    P=naiUniq([...P.filter(t=>!rmP.has(nName(t))).map(rw),...naiFromSd((TN.posAdd||[]).join(', '))]);N=naiUniq([...N.filter(t=>!rmN.has(nName(t))).map(rw),...naiFromSd((TN.negAdd||[]).join(', '))])}
-  opts.prompt=P.join(', ');opts.negative=N.join(', ');opts.adj={C,E,TN,K:!!K};return opts}
+// §231 컷 프롬프트 다듬기 — 캐릭터 블록·표정 블록·톤 보정은 없앰(제외 태그 줄 정리만)
+function naiAdjust(x,opts){opts.prompt=naiUniq(sdTags(opts.prompt)).join(', ');opts.negative=naiUniq(sdTags(String(opts.negative||'').replace(/\n/g,','))).join(', ');return opts}
 var DW_ADJ=new Set();  // 조절을 바꾼 뒤 아직 다시 안 만든 컷
 // Claude 추론은 GPT 초안 단계에서 한 번만: 기존 컷 프롬프트 생성(규칙 해석 + DB 근거 → Claude)을 모든 컷 NovelAI 방식으로 돌려 태그를 받음
 // 그 뒤 ② 초안 · ③ 완성은 이 결과를 가공만 함(추론 없음)
@@ -3491,26 +3475,31 @@ function dwViewDraw(){const d=document.getElementById('dwview');if(!d||!DWV)retu
     <p class="dwv-help">← → 단계 · ↑ ↓ 컷 · 1 2 3 단계 · Esc 닫기</p>`;
   d.querySelector('.dwv-cut.cur')?.scrollIntoView({block:'nearest',inline:'center'});d.querySelector('.dwv-x').focus({preventScroll:true})}
 const dwDet=(key,sum,body,open)=>`<details class="dw-det" data-dwdet="${esc(key)}"${(open&&!DW_SHUT.has(key))||DW_OPEN.has(key)?' open':''}><summary>${sum}</summary><div class="dw-detb">${body}</div></details>`;
-var DW_DT='tag',DW_DQ='';
-// §227 · §230 사전: 태그 사전 · 톤 · 상황별 제외 태그 · 쓰지 말 태그 · NovelAI 태그 · NovelAI 팁 — 태그는 NovelAI 문법으로 보여 줌
-const SD_DTABS=[['tag','태그 사전'],['tone','톤 보정'],['neg','상황별 제외 태그'],['ban','쓰지 말 태그'],['nai','NovelAI 태그'],['naitip','NovelAI 팁']];
+var DW_DT='dan',DW_DQ='';
+// §231 사전: 단보루 태그 찾기(danbooru-ko.js) · NovelAI 태그 · NovelAI 팁 — 태그는 NovelAI 문법으로 보여 줌
+const SD_DTABS=[['dan','단보루 태그'],['nai','NovelAI 태그'],['naitip','NovelAI 팁']];
 // (태그:1.2) → 1.2::태그:: (가중치 범위 0.6~0.8도) · LoRA·BREAK는 빼기
 const naiTxt=s=>String(s||'').replace(/<lora:[^>]+>/gi,'').replace(/\bBREAK\b/g,',').replace(/\(((?:[^():]|\([^()]*\))+):([\d.]+(?:~[\d.]+)?)\)/g,'$2::$1::').replace(/\s*,\s*(,\s*)+/g,', ').replace(/^\s*,\s*|\s*,\s*$/g,'').trim();
+// 단보루 태그: 한국어 이름 · 영어 태그 · 키워드로 찾기(성인용 분류는 뺌) · 게시물 많은 순 200줄
+const DAN_MAX=200;
+function danRows(q,cp){const D=window.DANBOORU_KO;if(!D)return null;const M=window.DANBOORU_KO_MAJOR||[],n=koNorm(q),hit=r=>!n||koNorm(r[0]).includes(n)||koNorm(r[1]).includes(n)||koNorm(r[2]).includes(n);
+  const out=[];for(const r of D){if(r[3]===9||!hit(r))continue;out.push(r);if(!n&&out.length>=DAN_MAX)break}
+  out.sort((a,b)=>(b[5]||0)-(a[5]||0));return out.slice(0,DAN_MAX).map(r=>[cp(r[0]),r[1],M[r[3]]||'',String(r[2]||'').split(',').slice(0,3).join(', '),(r[5]||0).toLocaleString()])}
 function sdDictRows(){const D=SDK(),cp=t=>{t=naiTxt(t);return t?`<code class="dw-cp" data-sdcp="${esc(t)}" title="눌러서 복사">${esc(t)}</code>`:''};
-  if(!SD_DTABS.some(t=>t[0]===DW_DT))DW_DT='tag';
+  if(!SD_DTABS.some(t=>t[0]===DW_DT))DW_DT='dan';
   switch(DW_DT){
-    case'tag':return{h:['분류','태그','효과','쓰는 이유','주의'],r:(D.dict||[]).filter(d=>!d.some(c=>/캐릭터/.test(String(c)))).map(d=>[d[0],cp(d[1]),d[2],d[3],d[4]])};
+    case'dan':{const r=danRows(DW_DQ.trim(),cp);if(!r){koLoad().then(()=>{if(CT_TAB==='info')renderConti()});return{h:['태그','한국어','분류','키워드','게시물'],r:[],wait:true}}return{h:['태그','한국어','분류','키워드','게시물'],r,dan:true}}
     case'nai':return{h:['분류','태그','효과'],r:(D.nai?.tags||[]).map(t=>[t[0],cp(t[1]),t[2]])};
     case'naitip':{const P=D.nai?.presets||{};return{h:['영역','항목','내용'],r:[...(D.nai?.parts||[]).map((x,i)=>['그림체 4요소',String(i+1),x]),['추천 프리셋','퀄리티(프롬프트 끝)',cp(P.pos)],['추천 프리셋','제외 태그',cp(P.neg)],...(D.nai?.tips||[]).map(x=>x)]}}
   }return{h:[],r:[]}}
-function sdDictView(){const {h,r}=sdDictRows(),q=DW_DQ.trim().toLowerCase(),plain=s=>String(s).replace(/<[^>]+>/g,''),rows=q?r.filter(x=>x.some(c=>plain(c).toLowerCase().includes(q))):r;
+function sdDictView(){const R=sdDictRows(),{h,r}=R,q=DW_DQ.trim().toLowerCase(),plain=s=>String(s).replace(/<[^>]+>/g,''),rows=q&&!R.dan?r.filter(x=>x.some(c=>plain(c).toLowerCase().includes(q))):r;
   return `<div class="dw-dict"><div class="dw-dtabs" role="tablist">${SD_DTABS.map(([k,t])=>`<button type="button" class="dw-chip" data-sddt="${k}" aria-pressed="${DW_DT===k}">${t}</button>`).join('')}</div>
-    <input class="dw-dq" type="search" data-sddq value="${esc(DW_DQ)}" placeholder="찾기 (예: smirk, 손, 미소)" aria-label="사전 찾기"><p class="dw-note">${rows.length}줄 · 태그를 누르면 복사돼요(NovelAI 문법)</p>
+    <input class="dw-dq" type="search" data-sddq value="${esc(DW_DQ)}" placeholder="${DW_DT==='dan'?'찾기 (예: 미소, 벚꽃, smile)':'찾기 (예: cowboy shot, 프리셋)'}" aria-label="사전 찾기"><p class="dw-note">${R.wait?'단보루 태그 DB를 불러오는 중…':R.dan?`${rows.length}줄${rows.length>=DAN_MAX?' (많이 쓰는 순 200줄까지)':''} · 한국어·영어·키워드로 찾아요 · 태그를 누르면 복사돼요`:`${rows.length}줄 · 태그를 누르면 복사돼요(NovelAI 문법)`}</p>
     <div class="dw-tblw"><table class="dw-tbl dw-dtbl"><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(x=>`<tr>${x.map(c=>`<td>${/^<code/.test(String(c))?c:esc(String(c||''))}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${h.length}">찾는 줄이 없어요</td></tr>`}</tbody></table></div></div>`}
-// 「정보」 탭: 사전(§230 캐릭터 블록 · 캐릭터 정보는 뺌)
-function drawInfoView(L){const sc=SCENES[SCUR],D=SDK(),nd=(D.dict||[]).filter(d=>!d.some(c=>/캐릭터/.test(String(c)))).length;
+// 「정보」 탭: 사전(§231 단보루 태그 · NovelAI 태그 · NovelAI 팁)
+function drawInfoView(L){const sc=SCENES[SCUR],D=SDK();
   return `<div class="ct-head"><div class="ct-hrow"><h2 data-work>정보</h2></div><p class="ct-sub">${esc(sc.title||'제목 없는 씬')} · 사전</p></div>
-    <div class="dw-panels dw-info">${D.dict?dwDet('dict',`<b>사전</b><span>태그 ${nd}개 · 톤 · NovelAI 태그 · NovelAI 팁</span>`,sdDictView(),true):''}</div>`}
+    <div class="dw-panels dw-info">${dwDet('dict',`<b>사전</b><span>단보루 태그 · NovelAI 태그 ${(D.nai?.tags||[]).length}개 · NovelAI 팁</span>`,sdDictView(),true)}</div>`}
 function drawView(L){const sc=SCENES[SCUR],n=L.length;
   const nD=L.filter(x=>dImg(x.i,'draft')).length,nF=L.filter(x=>dImg(x.i,'final')).length,pct=Math.round(nF/n*100);
   const todoD=L.filter(x=>!dImg(x.i,'draft')&&!dImg(x.i,'final')).length,todoF=L.filter(x=>dImg(x.i,'draft')&&!dImg(x.i,'final')).length;
@@ -3557,7 +3546,6 @@ function drawView(L){const sc=SCENES[SCUR],n=L.length;
   el.addEventListener('dragleave',e=>e.target.closest('[data-dslot]')?.classList.remove('over'));
   el.addEventListener('drop',e=>{const s=e.target.closest('[data-dslot]');if(!s)return;e.preventDefault();e.stopPropagation();s.classList.remove('over');const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));if(f)drawAttach(f,s.dataset.dslot)});
   el.addEventListener('change',e=>{const t=e.target;if(t.matches('[data-dwbulk]')){drawBulkSketch(t.files);t.value='';return}
-    if(t.matches('[data-sdopt]')){const i=+t.dataset.sdopt,v=t.value,f=t.dataset.f;CT_CUR=i;setSdEdit(i,f,v==='__auto'||(/tone$/.test(f)&&!v)?null:v);if(/^nai/.test(f)&&dImg(i,'draft'))DW_ADJ.add(i);renderConti();return}
     if(t.matches('[data-ctf],[data-ctfit]')&&CT_TAB==='draw'){const i=+t.closest('.ct-edit')?.dataset.i;if(i>=0&&dImg(i,'draft')){DW_ADJ.add(i);renderConti()}}
   });
   el.addEventListener('input',e=>{const t=e.target;
@@ -3639,7 +3627,7 @@ function naiFinHtml(x){const i=x.i,o=x.o,p=x.p,dr=dImg(i,'draft'),fi=dImg(i,'fin
   const [w,h]=naiFinSize(O),cost=naiCost(O),costF=naiCost({...OF,image:'x'}),fix=naiFixOf(i),eqF=v=>Math.abs(OF.strength-v)<0.001;
   const lvb=(v,t,tip,f)=>`<button type="button" role="radio" data-naifinlv="${i}" data-f="naifstr" data-v="${v}" aria-checked="${eqF(v)}" title="${esc(tip)}"${busy?' disabled':''}>${t} <small>${v}</small></button>`;
   const opt=(v,t,cur)=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(t)}</option>`;
-  const main=o.who||(o.layerCast||[])[0]?.name||'',K=kitOf(main),ev=sdEdit(i,'sdexpr'),ea=K?K.exprByEmo?.[p.emo]||'':'',tv=sdEdit(i,'sdtone')||'';
+  const main=o.who||(o.layerCast||[])[0]?.name||'';
   const has=(cat)=>{const L=naiCat(cat).map(r=>nName(r[1]));return sdTags(O.prompt).map(nName).filter(n=>L.includes(n))};
   const picks=NAI_PICK.map(([f,lab,cat,swap])=>{const cur=sdEdit(i,f)||'',now=swap?has(cat):[];return `<label><span>${lab}</span><select data-naipick="${i}" data-f="${f}">${opt('',`자동${now.length?' · '+now.join(', '):''}`,cur)}${naiCat(cat).map(r=>opt(r[1],swap?`${r[1]} · ${r[2]}`:r[2],cur)).join('')}</select></label>`}).join('');
   const end=Object.entries(sdEdit(i,'sdadd')||{}).filter(([,v])=>v).map(([,v])=>v).join(', ');
@@ -3652,7 +3640,6 @@ function naiFinHtml(x){const i=x.i,o=x.o,p=x.p,dr=dImg(i,'draft'),fi=dImg(i,'fin
     <div class="dw-lvs" role="group" aria-label="${i+1}번 컷 세기"><div class="dw-lvh"><b>③ 완성 세기</b><small>이 컷만 · 낮을수록 초안을 그대로</small></div>
       <div class="dw-lv" role="radiogroup" aria-label="③ 완성 세기"><span class="dw-lvl">③ 완성</span>${lvb(flo,'낮음','초안을 거의 그대로 · 선·색만 정리')}${lvb(fhi,'높음','초안 모양은 두고 더 많이 다시 그려요')}<small class="dw-lvn">${dr?(eqF(flo)||eqF(fhi)?'':`지금 ${OF.strength}`):'② 초안이 있을 때만'}${fst!=null?` · 기본 ${NAI_FINAL_STR} <button type="button" class="link" data-naifinlv="${i}" data-f="naifstr" data-v="">되돌리기</button>`:''}</small></div></div>
     ${koBox(` data-kocut="${i}"`,'예: 뒷모습, 벚꽃, 바람에 날리는 머리','<option value="">프롬프트 끝</option>')}${end?`<p class="ko-end">붙인 태그: <code>${esc(end)}</code> <button type="button" class="link" data-naikoclr="${i}">지우기</button></p>`:''}
-    <div class="dw-opts">${K?`<label><span>표정 블록</span><select data-sdopt="${i}" data-f="sdexpr">${opt('__auto','자동 · '+(K.expr[ea]?.label||'웃지 않음(감정 태그)'),ev==null?'__auto':'')}${opt('','감정 태그 그대로',ev==null?'__auto':ev)}${Object.entries(K.expr).map(([k,e])=>opt(k,e.label,ev==null?'__auto':ev)).join('')}</select></label>`:''}<label><span>톤 보정</span><select data-sdopt="${i}" data-f="sdtone">${opt('','기본',tv)}${Object.entries(SDK().tone||{}).map(([k,t])=>opt(k,t.label,tv)).join('')}</select></label></div>
     <div class="dw-opts dw-npick" role="group" aria-label="NovelAI 사전에서 고르기">${picks}</div>
     <p class="dw-why">${R} 그림 — ${esc(rt)}</p>
     ${O.notes.map(t=>`<p class="ct-refs">${esc(t)}</p>`).join('')}
@@ -3740,11 +3727,11 @@ function inpView(L){const C=inpCuts(),A=naiCuts();
     <div class="inp-drop" data-inpdrop><b>인페인트할 그림이 없어요</b><p>「그림 작업」에서 ③ 완성을 만들거나, 고칠 그림을 바로 넣어 주세요 · 끌어 놓기 · Ctrl+V도 돼요</p>
       <label class="inp-to"><span>넣을 컷</span><select data-inpaddto aria-label="그림을 넣을 컷">${A.map(q=>`<option value="${q.i}"${q.i===j?' selected':''}>${q.i+1}번 컷</option>`).join('')}</select></label>${inpAddBtn(j,'그림 넣기')}</div></section>`}
   if(INP.i<0||!inpSrcOf(INP.i)){const j=C.find(x=>x.i===CT_CUR)||C[0];setTimeout(()=>{if(INP.i<0||!inpSrcOf(INP.i))inpPick(j.i)});return '<p class="empty">그림을 여는 중…</p>'}
-  const i=INP.i,x=naiCuts().find(q=>q.i===i),K=x?kitOf(x.o.who||(x.o.layerCast||[])[0]?.name||''):null;
+  const i=INP.i,x=naiCuts().find(q=>q.i===i);
   if(INP.nprompt==null&&x){const d=inpNaiDefault(x);INP.nprompt=d.p;INP.nneg=d.n}
   const has=INP.strokes.some(s=>s.m==='b'),R=INP.res[INP.pick],nbusy=NAI_GEN.get('inp');
   const strip=`<div class="inp-cuts" role="listbox" aria-label="인페인트할 컷">${C.map(q=>{const s=inpSrcOf(q.i);return `<button type="button" role="option" data-inpcut="${q.i}" aria-selected="${q.i===i}"${INP.busy?' disabled':''} title="컷 ${q.i+1}${s.kind==='draft'?' · ② 초안(③ 없음)':s.kind==='file'?' · 직접 넣은 그림':''}"><img src="${s.rec.src}" alt=""><small>${q.i+1}${s.kind==='draft'?' 초안':s.kind==='file'?' 넣음':''}</small></button>`}).join('')}<button type="button" class="inp-addtile" data-inpadd="${i}"${INP.busy?' disabled':''} title="내 컴퓨터의 그림을 넣어요 · 머리 줄에서 넣을 컷을 고를 수 있어요 · 끌어 놓기 · Ctrl+V도 돼요"><b>＋</b><small>그림 넣기</small></button></div>`;
-  const quick=[['cut','컷 프롬프트','x'],...(K?.inpaint?[['eye','눈',K.inpaint.eye],['mouth','입',K.inpaint.mouth],['neck','목 이음새',K.inpaint.neck]]:[])].filter(q=>q[2]);
+  const quick=[['cut','컷 프롬프트','x']];
   const DV=INP.ndn,dnb=INP_NDN.map(([v,t,ti])=>`<button type="button" role="radio" data-inpdn="${v}" aria-checked="${Math.abs(DV-v)<.001}" title="${ti}">${t} <small>${v}</small></button>`).join('');
   const res=INP.res.length?`<div class="inp-res"><b>결과 ${INP.res.length}개</b><div class="inp-resl">${INP.res.map((r,k)=>`<button type="button" data-inpres="${k}" aria-pressed="${k===INP.pick}" title="결과 ${k+1} · 디노이즈 ${r.dn}"><img src="${r.url}" alt="결과 ${k+1}"></button>`).join('')}<button type="button" data-inpres="-1" aria-pressed="${INP.pick<0}" title="원본">원본</button></div></div>`:'';
   const add=`<span class="inp-add"><select data-inpaddto aria-label="그림을 넣을 컷"${INP.busy?' disabled':''}>${A.map(q=>`<option value="${q.i}"${q.i===i?' selected':''}>${q.i+1}번 컷${inpSrcOf(q.i)?'':' (그림 없음)'}</option>`).join('')}</select>${inpAddBtn(i,'그림 넣기')}</span>`;
@@ -3820,7 +3807,7 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest||!t.closest
   if(t.closest('[data-inpredo]')){const s=INP.redo.pop();if(s)INP.strokes.push(s);inpRedrawMask();inpPaint();inpToolsSync();return}
   if(t.closest('[data-inprestore]')){INP.strokes=[...INP.strokes,...(INP.lastMask||[])];INP.redo=[];inpRedrawMask();inpPaint();inpToolsSync();return}
   if(t.closest('[data-inpclear]')){INP.redo=INP.strokes.slice();INP.strokes=[];inpRedrawMask();inpPaint();inpToolsSync();return}
-  const q=t.closest('[data-inpq]');if(q){const x=naiCuts().find(z=>z.i===INP.i),K=x&&kitOf(x.o.who||(x.o.layerCast||[])[0]?.name||''),k=q.dataset.inpq;INP.nprompt=k==='cut'?inpNaiDefault(x).p:naiFromSd(K?.inpaint?.[k]||'').join(', ');renderConti();return}
+  const q=t.closest('[data-inpq]');if(q){const x=naiCuts().find(z=>z.i===INP.i);if(x)INP.nprompt=inpNaiDefault(x).p;renderConti();return}
   const d=t.closest('[data-inpdn]');if(d){INP.ndn=+d.dataset.inpdn;renderConti();return}
   if(t.closest('[data-inpgo]')){inpGo();return}
   const r=t.closest('[data-inpres]');if(r){INP.pick=+r.dataset.inpres;renderConti();return}
@@ -3892,19 +3879,17 @@ $('#wcutupgo')?.addEventListener('click',cutUpGo);$('#wcutupundo')?.addEventList
 {const _spc=selectPageCut;selectPageCut=function(g){_spc(g);try{cutUpSync()}catch(_){}}}
 
 // ---------- §193 한글 → 단보루 태그 번역 — 그림 작업(영역 「+ 추가」 칸 · 「한글로 태그 넣기」)과 인페인트 프롬프트 ----------
-// 사전: ① sd-db.js 캐릭터 태그 사전(작가가 고른 태그 · 먼저) ② rough/danbooru-ko.js(단보루 태그 한국어 DB, tools/fetch_danbooru_tags.py) — 처음 쓸 때만 불러옴
+// 사전: rough/danbooru-ko.js(단보루 태그 한국어 DB, tools/fetch_danbooru_tags.py) — 처음 쓸 때만 불러옴
 // 규칙: 쉼표로 나눈 조각마다 — 한글이 없으면 그대로 · (한글:1.2) 가중치는 유지 · 한국어 이름이 같으면 → 키워드가 같으면 → 띄어 쓴 낱말마다 → 못 찾으면 그대로 두고 알려 줌
 var KO_IDX=null,KO_LOAD=null;
 const koHas=s=>/[가-힣]/.test(s);
 const koNorm=s=>String(s||'').toLowerCase().replace(/[\s·_\-]+/g,'');
 function koLoad(){if(KO_IDX)return Promise.resolve(KO_IDX);if(KO_LOAD)return KO_LOAD;
-  KO_LOAD=new Promise(ok=>{const done=()=>{KO_IDX=koBuild();ok(KO_IDX)};if(window.DANBOORU_KO)return done();const s=document.createElement('script');s.src='danbooru-ko.js';s.onload=done;s.onerror=()=>{toast('단보루 태그 DB(danbooru-ko.js)를 못 불러왔어요 · 캐릭터 태그 사전만 써요');done()};document.head.appendChild(s)});return KO_LOAD}
+  KO_LOAD=new Promise(ok=>{const done=()=>{KO_IDX=koBuild();ok(KO_IDX)};if(window.DANBOORU_KO)return done();const s=document.createElement('script');s.src='danbooru-ko.js';s.onload=done;s.onerror=()=>{toast('단보루 태그 DB(danbooru-ko.js)를 못 불러왔어요');done()};document.head.appendChild(s)});return KO_LOAD}
 function koBuild(){const name=new Map(),kw=new Map(),put=(M,k,v)=>{if(!k||!/[a-z0-9]/i.test(v.t))return;const o=M.get(k);if(!o||v.n>o.n)M.set(k,v)};
   const base=new Map();
   for(const r of window.DANBOORU_KO||[]){const v={t:r[0],ko:r[1],n:r[5]||0};put(name,koNorm(r[1]),v);const b=r[1].replace(/\s*\([^)]*\)\s*$/,'');if(b!==r[1])put(base,koNorm(b),v);if(r[3]!==1){const w0=String(r[2]||'').split(',')[0];put(kw,koNorm(w0),v)}}  // 키워드는 맨 앞 하나만(뒤쪽은 연상어라 엉뚱해짐) · 작품·캐릭터 이름은 키워드로 안 맞춤
   for(const[k,v]of base)if(!name.has(k))name.set(k,v);  // 「브이 (손동작)」 → 「브이」도
-  // 캐릭터 태그 사전은 우선(게시물 수 대신 아주 큰 값) — 「효과」 칸의 쉼표 조각을 이름으로
-  for(const d of SDK().dict||[]){if(/네거티브/.test(d[0]))continue;const tags=sdTags(d[1]),ws=String(d[2]||'').split(/[,·]/);if(!tags.length)continue;ws.forEach((w,j)=>put(name,koNorm(w),{t:tags[ws.length===tags.length?j:0],ko:w,n:1e12,own:true}))}  // 네거티브 묶음은 빼고 · 한글 조각 수 = 태그 수면 짝 맞춤
   for(const[k,t]of Object.entries(KO_FIX))put(name,koNorm(k),{t,ko:k,n:1e13,own:true})
   return{name,kw}}
 const koEsc=t=>t.replace(/([()])/g,'\\$1');  // SD에서 괄호는 가중치 문법이라 태그 안 괄호는 \( \)
@@ -3922,7 +3907,7 @@ function koTranslate(str){const hits=[],miss=[];
   const out=String(str||'').split(/(,|\n)/).map(seg=>{if(seg===','||seg==='\n'||!koHas(seg))return seg;const lead=seg.match(/^\s*/)[0];let s=seg.trim(),w=null;
     const m=s.match(/^\((.+):([\d.]+)\)$/);if(m){s=m[1].trim();w=m[2]}
     let r=koOne(s),res;
-    if(r)res=r.own?r.t:koEsc(r.t),hits.push([s,r.t]);  // 캐릭터 사전·직접 고른 태그는 이미 SD 문법이라 그대로
+    if(r)res=r.own?r.t:koEsc(r.t),hits.push([s,r.t]);  // 직접 고른 태그(KO_FIX)는 그대로
     else res=koWords(s,hits,miss);
     return lead+(w?`(${res}:${w})`:res)}).join('');
   return{text:out,hits,miss}}

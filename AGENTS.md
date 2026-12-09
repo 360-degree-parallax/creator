@@ -16,7 +16,7 @@ python3 tools/plan.py --check-index # index의 §번호가 맞는지, 최신 섹
 | `rough/src/*.js` | `rough/app.js` | `python3 tools/build_app.py` (검사: `--check`) |
 | 연출 DB 시트(Claude Docs) → `rough/db/db.json` | `rough/patterns.json` · `rough/nai-stats.js` · `rough/cuts/index.min.json` | `python3 tools/build_patterns.py && python3 tools/build_nai_stats.py && python3 tools/build_index_min.py` |
 | 시트 xlsx | `rough/db/*.json` 사본 | `python3 tools/sync_db.py 시트1.xlsx 시트2.xlsx` |
-| SD 작업 DB(캐릭터 가이드 ②~⑤) | `rough/sd-db.js` 그대로 씀(빌드 없음) | — |
+| NovelAI 작업 DB(그림체·구도 가이드) | `rough/sd-db.js` 그대로 씀(빌드 없음) | — |
 | 배운 동작 내보내기 파일 | `rough/learned-actions.json` | `python3 tools/merge_learned.py 파일.json` (시험 세트로 되돌림 검사 포함) |
 
 사이트는 GitHub Pages(`.github/workflows/pages.yml`, `tools/build_site.sh`가 `_site/`에 모음)로 공개합니다. 중계 서버(`worker/`, 설정은 맨 위 `wrangler.toml`)는 Cloudflare에 따로 배포하고 Claude·NovelAI 중계만 합니다(§210, `worker/README.md`).
