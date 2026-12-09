@@ -33,6 +33,7 @@ node worker/test.mjs && node worker/e2e.mjs && node worker/e2e-cors.mjs   # 사�
 엔진·규칙을 고쳤으면 `node tools/eval_actions.js --all`, `node tools/eval_props.js --all`로 정확도가 떨어지지 않았는지도 봅니다. 확인용(holdout) 세트는 규칙을 고칠 때 보지 않습니다.
 
 ## 지킬 것
+- 아래 중 파생 파일 수정 · 키 값 쓰기 · 예전 webtoon 저장소로 push · main 강제 push는 훅(`.claude/settings.json`, `tools/hooks/`)이 막음. `rough/src`를 고치면 app.js는 훅이 다시 만듦(§241)
 - 연출 값(샷·앵글·역할·감정·강도·연출명 …)은 [`docs/codebook.md`](docs/codebook.md)가 기준. 새 값은 코드표에 먼저 추가하고 씁니다.
 - `cuts/`는 비공개 서브모듈. 원본 컷 이미지·작품 내용 데이터(`*.png`, `*.xlsx`, `data/`, `work/` …)는 이 저장소에 올리지 않습니다(`.gitignore`).
 - 화면 표기와 코드값이 다른 용어가 있습니다. 예: 화면 '하이라이트' = 코드·DB '정점'(§46). 코드값은 바꾸지 않습니다.

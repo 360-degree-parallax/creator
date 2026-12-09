@@ -2077,3 +2077,11 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - NovelAI 공통 세팅 칸은 작화 화면에서 모양이 없던 것(콘티에만 맞춘 스타일)을 입력 칸 격자로
 - 다크 모드는 기존 색 토큰 그대로 따름. 동작 · 값은 그대로(§239)
 - 화면을 직접 찍어 보지는 못함(e2e는 전체 통과)
+
+## 241. 개발 하네스 — 꼭 지킬 규칙을 훅으로(2026-12-09)
+- 까닭: 글로 적은 규칙(AGENTS.md)은 에이전트가 잊거나 대화가 요약되면서 빠질 수 있음. 어기면 안 되는 것만 훅으로 강제(늘 알 것 = AGENTS.md, 절차 = 스킬, 절대 금지 = 훅)
+- `.claude/settings.json` + `tools/hooks/`(node, 의존성 없음)
+- Edit·Write 전(`guard-edit.js`): 파생 파일(`rough/app.js` · `patterns.json` · `nai-stats.js` · `cuts/index.min.json` · `learned-actions.json`) 직접 수정을 막고 원본·빌드 명령을 알려 줌. API 키로 보이는 값(sk-ant- · 긴 pst- 등) · `.env` · `.dev.vars` 쓰기도 막음(§153)
+- Bash 전(`guard-bash.js`): push 대상 주소가 예전 webtoon 저장소면 막음(새 컨테이너는 origin이 webtoon으로 돌아감, §209). main에 강제 push(`-f` · `--force` · `+main`)도 막음. `--force-with-lease`로 작업 가지에 올리는 건 됨
+- Edit·Write 뒤(`post-edit-build.js`): `rough/src/*.js`를 고치면 `tools/build_app.py`를 바로 돌림. 실패하면 마지막 15줄만 에이전트에 돌려줌(긴 로그로 문맥을 채우지 않게)
+- 확인: 스크립트마다 입력 JSON을 넣어 막음 · 통과를 시험함. 이 세션은 설정 파일이 생기기 전에 시작해서 실제 도구 호출로 훅이 도는 건 다음 세션부터 확인 가능
