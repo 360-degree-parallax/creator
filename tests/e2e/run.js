@@ -323,7 +323,7 @@ test('사전: 단보루 태그 · NovelAI 태그 · NovelAI 팁만 · 예전 작
   assert(await ev(() => document.querySelectorAll('#conti .dw-dtbl tbody tr').length === 2 && NAI_DB.nai.tags.length > 300), 'NovelAI 팁 탭 · 추천 프리셋');
   await ev(() => { DW_DQ = ''; DW_DT = 'dan'; CT_TAB = 'prompt'; renderConti(); });
 });
-test('콘티 그림 작업: 그리기 → 후보 고르기 → 다듬기(하나로 합침) · 그림으로 고르기 · 그리기 전에 확인 4줄(§227 · §244)', async ({p, ev}) => {
+test('콘티 그림 작업: 그리기 → 후보 고르기 → 다듬기(하나로 합침) · 키워드 버튼으로 고르기 · 그리기 전에 확인 4줄(§227 · §244)', async ({p, ev}) => {
   const sent = []; await naiMock(p, sent);
   await p.route('**/claude.js', route => route.fulfill({contentType: 'text/javascript', body:
     "export async function refineNai(k,pl,o){return {cuts:pl.cuts.map(c=>({n:c.n,base:'1girl, solo, sitting, upper body, window, '+c.n,chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}" +
@@ -332,9 +332,9 @@ test('콘티 그림 작업: 그리기 → 후보 고르기 → 다듬기(하나�
   await p.waitForSelector('#conti .dcard');
   assert(await ev(() => !document.querySelector('#conti [data-dslot="0|sketch"],#conti [data-dslot="0|draft"],#conti [data-dslot="0|final"],#conti [data-naipick]') && !!document.querySelector('#conti [data-dslot="0|cand"]') && !/레퍼런스|② 초안|③ 완성/.test(document.querySelector('#conti .dcard').textContent) && !!document.querySelector('#conti .dw-nfin') && !!document.querySelector('#conti .dw-artline') && !document.querySelector('#conti [data-naicom]')
     && !document.querySelector('#conti [data-dwfin],#conti [data-dwfindef],#conti [data-sdgen],#conti [data-sdcheck],#conti [data-sdcom],#conti [data-dwsdp],#conti [data-sdmetadrop]') && !/\bSD\b|WebUI/.test(document.querySelector('#conti').textContent.replace(/SD 작업/g, ''))), '그림 칸 하나(후보) · 예전 ②③ · ① 레퍼런스 · SD 칸 없음');
-  // 그리기 전에 확인 4줄 · 줄마다 출처 · 그림 고르기(샷 7 · 앵글 6 · 몸 방향 3 · 시선 4 · 조명 8 · 색감 3 · 배경 양 4 + 자동)
+  // 그리기 전에 확인 4줄 · 줄마다 출처 · 키워드 버튼(샷 7 · 앵글 6 · 몸 방향 3 · 시선 4 · 조명 8 · 색감 3 · 배경 양 4 + 자동)
   assert(await ev(() => { const rows = [...document.querySelectorAll('#conti .dcard[data-ct="0"] .dw-plan .dw-det')]; return rows.length === 4 && rows.map(r => r.querySelector('.pl-k').textContent).join() === '인물,화면,빛·색,배경' && rows.every(r => r.querySelector('.pl-src').textContent.trim()); }), '4줄(인물 · 화면 · 빛·색 · 배경) · 출처 표시');
-  assert(await ev(() => { const n = f => document.querySelectorAll(`#conti [data-naivis="0"][data-f="${f}"]`).length; return n('naishot') === 8 && n('naiang') === 7 && n('naidir') === 4 && n('naigaze') === 5 && n('nailight') === 9 && n('naicolor') === 4 && n('naibg') === 5 && document.querySelectorAll('#conti [data-naivis="0"] svg.vis').length === 35 && document.querySelectorAll('#conti [data-naifx="0"]').length >= 15 && !!document.querySelector('#conti .dw-nfin [data-kocut="0"]'); }), '그림 고르기 칸 수 · SVG · 효과 칩 · 한글 태그');
+  assert(await ev(() => { const n = f => document.querySelectorAll(`#conti [data-naivis="0"][data-f="${f}"]`).length; return n('naishot') === 8 && n('naiang') === 7 && n('naidir') === 4 && n('naigaze') === 5 && n('nailight') === 9 && n('naicolor') === 4 && n('naibg') === 5 && document.querySelectorAll('#conti svg.vis').length === 0 && document.querySelector('#conti [data-naivis="0"][data-v="low angle"]').textContent.trim() === 'low angle' && document.querySelectorAll('#conti [data-naifx="0"]').length >= 15 && !!document.querySelector('#conti .dw-nfin [data-kocut="0"]'); }), '그림 고르기 칸 수 · SVG · 효과 칩 · 한글 태그');
   assert(await ev(() => !!document.querySelector('#conti [data-naivis="0"][data-f="naishot"].auto') && /DB · 규칙|작가 지시/.test(document.querySelector('#conti .dcard[data-ct="0"] .dw-plan .dw-det:nth-of-type(2) .pl-src').textContent)), '자동으로 고른 샷이 점선으로 · 화면 줄 출처');
   assert(await ev(() => { const d = document.querySelector('#conti [data-naifin="0"][data-stage="draw"]'), f = document.querySelector('#conti [data-naifin="0"][data-stage="refine"]'); return /그리기/.test(d.textContent) && /Opus/.test(d.textContent) && !d.disabled && f.disabled && d.classList.contains('done'); }), '그리기는 바로 켜짐(파랑) · 다듬기는 그림 전엔 꺼짐 · Opus 무료');
   await ev(() => { ['screen', 'light', 'bg'].forEach(r => DW_OPEN.add('0|pl|' + r)); renderConti(); });
