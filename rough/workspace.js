@@ -936,14 +936,14 @@ tbox.addEventListener('pointermove',e=>{if(!tdrag)return;
     withKey(t.key,()=>{const st=pageSettings(true);(st.letters||={})[t.id]={...st.letters?.[t.id],bw,bh,x:Math.round(px),y:Math.round(py)}});
     tbox.querySelector('.tb-v').textContent=t.dir==='e'||t.dir==='w'?`가로 ${bw>=0?'+':''}${bw}`:`세로 ${bh>=0?'+':''}${bh}`;
     if(!t.raf)t.raf=requestAnimationFrame(()=>{t.raf=0;renderWebtoon();const g=groupBy(t.key),L=g?.querySelector(`[data-letter="${CSS.escape(t.id)}"]`);if(L){selectLetter(L);setTbox((L.querySelector('[data-balloon]')||L).getBoundingClientRect(),4)}});return}const d=Math.hypot(e.clientX-tdrag.cx,e.clientY-tdrag.cy),q=e.shiftKey?20:100;let s=Math.round(tdrag.s0*d/tdrag.d0*q)/q;
-  if(tdrag.mode==='letter'){s=Math.max(.5,Math.min(tdrag.art?2:3,s));tdrag.s=s;if(tdrag.art)tdrag.art.setAttribute('transform',balloonTransform(tdrag.meta,s));else tdrag.wrap.style.transform=`scale(${s})`;
+  if(tdrag.mode==='letter'){s=Math.max(.5,Math.min(tdrag.art?2:3,s));tdrag.s=s;if(tdrag.art)tdrag.art.setAttribute('transform',balloonTransform(tdrag.meta,s));else tdrag.wrap.style.transform=`scale(${+(s*(typeof letterBase==='function'?letterBase(tdrag.L.dataset.letter):1)).toFixed(4)})`;
     const el=tdrag.art||tdrag.L;setTbox(el.getBoundingClientRect(),4)}
   else{s=Math.max(1,Math.min(5,s));tdrag.s=s;setZoom(tdrag.g,{...tdrag.z,s})}
   tbox.querySelector('.tb-v').textContent=Math.round(s*100)+'%'});
 tbox.addEventListener('pointerup',()=>{if(!tdrag)return;const t=tdrag;tdrag=null;tbox.querySelector('.tb-v').textContent='';
   if(t.mode==='rot'){withKey(t.key,()=>{const st=pageSettings(true);const o={...st.letters?.[t.id]};if(t.rot)o.rot=t.rot;else delete o.rot;(st.letters||={})[t.id]=o});saveScenes();renderWebtoon();const L=groupBy(t.key)?.querySelector(`[data-letter="${CSS.escape(t.id)}"]`);if(L)selectLetter(L);flash(t.rot?`${t.rot}° 돌렸어요`:'회전을 없앴어요');return}
   if(t.mode==='side'){cancelAnimationFrame(t.raf);saveScenes();renderWebtoon();const g=groupBy(t.key),L=g?.querySelector(`[data-letter="${CSS.escape(t.id)}"]`);if(L)selectLetter(L);flash('상자 크기를 바꿨어요 · 모서리는 전체 크기');return}
-  if(t.mode==='letter'){if(t.art){const b=$('#wballoonsize');b.value=Math.round(t.s*100);b.dispatchEvent(new Event('input'))}else{saveLetter(t.L,{scale:t.s});renderWebtoon()}flash(`크기 ${Math.round(t.s*100)}%`)}
+  if(t.mode==='letter'){if(t.art){const b=$('#wballoonsize');b.value=Math.round(t.s*100);b.dispatchEvent(new Event('input'))}else{const key=pageKey(t.L.closest('[data-slot-index]')),id=t.L.dataset.letter;saveLetter(t.L,{scale:t.s});renderWebtoon();const L2=groupBy(key)?.querySelector(`[data-letter="${CSS.escape(id)}"]`);if(L2)selectLetter(L2)}window.RoughLetterCard?.paint();flash(`크기 ${Math.round(t.s*100)}%`)}
   else{saveZoom(t.g);flash(`그림 확대 ${Math.round(t.s*100)}% · 그림을 끌어 위치를 옮겨요`)}});
 
 // ---------- 말풍선·나레이션 더블클릭: 그 자리에서 바로 글자 고치기 ----------

@@ -54,8 +54,11 @@ function render(full=true){const L=selectedLetter,k=kindOf(L);if(!L&&partNow()&&
 function paintParts(L,k,o){card.querySelectorAll('[data-c=style]').forEach(b=>b.setAttribute('aria-pressed',(o.style||'auto')===b.dataset.v));
   card.querySelectorAll('[data-c=font]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===(o.font||PAGE_PRESET)));
   card.querySelectorAll('[data-c=deco]').forEach(b=>b.setAttribute('aria-pressed',!!o[b.dataset.v]));
-  const sv=card.querySelector('[data-c=scalev]');if(sv)sv.textContent=Math.round((o.scale||1)*100)+'%';const rv=card.querySelector('[data-c=rotv]');if(rv)rv.textContent=Math.round(o.rot||0)+'°'}
+  const sv=card.querySelector('[data-c=scalev]'),sr=card.querySelector('[data-c=scale]'),pc=Math.round((o.scale||1)*100);if(sv)sv.textContent=pc+'%';if(sr&&document.activeElement!==sr)sr.value=pc;const rv=card.querySelector('[data-c=rotv]');if(rv)rv.textContent=Math.round(o.rot||0)+'°'}
 function paint(full){render(full)}
+// 캔버스에서 모서리로 키운 뒤 등 카드 밖에서 크기가 바뀌면 카드 % 다시(§248)
+window.RoughLetterCard={paint:()=>render(false)};
+document.querySelector('#wballoonsize')?.addEventListener('input',()=>setTimeout(()=>render(false),0));
 function fit(){const t=card.querySelector('[data-c=text]');if(!t)return;t.style.height='auto';t.style.height=Math.min(220,t.scrollHeight+2)+'px'}
 function suggestSplit(text,k){const el=card.querySelector('[data-c=split]');if(!el)return;const n=[...text.replace(/\s/g,'')].length;
   el.innerHTML=k==='dialog'&&n>32?`<button class="lc-warn" data-c="split" title="말풍선 하나에 글이 많아요">${n}자 · 두 말풍선으로 나누기</button>`:''}

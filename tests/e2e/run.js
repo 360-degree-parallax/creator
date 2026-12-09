@@ -146,6 +146,16 @@ test('설정집에 없는 인물 → 추가', async ({p, ev}) => {
   await p.click('#cutlist li[data-i="1"] .newchar [data-sug]'); await p.waitForTimeout(400);
   assert(await ev(() => CHARS.some(c => c.name === '테스트인물')), '설정집에 추가됨');
 });
+test('편집: 말풍선 · 나레이션 기본 크기 = 예전 130% · 키우면 카드 %도 바뀜(§248)', async ({p, ev}) => {
+  await ev(() => { CUTS.splice(0, CUTS.length, '[어느 봄날 오후]\n@준이 "(기쁨)오늘 날씨 좋다."'); compute(false); showView('webtoon'); }); await p.waitForTimeout(1500);
+  assert(await ev(() => { const a = document.querySelector('#reader [data-letter^="dialog"] [data-balloon]'); return !!a && /scale\(1\.3\)/.test(a.getAttribute('transform')); }), '말풍선 100% = scale(1.3)');
+  assert(await ev(() => { const c = document.querySelector('#reader [data-letter^="caption"] .lsc'); return !!c && /scale\(1\.3\)/.test(c.getAttribute('style')); }), '나레이션 100% = scale(1.3)');
+  await ev(() => { const L = document.querySelector('#reader [data-letter^="dialog"]'); selectLetter(L); }); await p.waitForTimeout(300);
+  assert(await ev(() => document.querySelector('.lcard2 [data-c=scalev]')?.textContent === '100%'), '카드는 100%');
+  await ev(() => { const b = document.querySelector('#wballoonsize'); b.value = 150; b.dispatchEvent(new Event('input')); }); await p.waitForTimeout(200);
+  assert(await ev(() => document.querySelector('.lcard2 [data-c=scalev]').textContent === '150%' && document.querySelector('.lcard2 [data-c=scale]').value === '150' && /scale\(1\.95\)/.test(document.querySelector('#reader [data-letter^="dialog"] [data-balloon]').getAttribute('transform'))), '캔버스에서 키우면 카드 % · 슬라이더도 150');
+  await ev(() => { const b = document.querySelector('#wballoonsize'); b.value = 100; b.dispatchEvent(new Event('input')); selectLetter(null); });
+});
 test('편집: 효과선·배경 줄 → 수정 카드 · Esc로 풀기', async ({p, ev}) => {
   await ev(() => showView('webtoon')); await p.waitForTimeout(1500);
   await ev(() => { const st = pageSettings(true, '0:1'); st.transition = 2; st.materialLines = {focus: {kind: 'focus', x: .5, y: .5, angle: 0, color: '#27211e', density: 50}}; saveScenes(); renderWebtoon(); editTree(); });

@@ -293,8 +293,11 @@ function balloonTail(meta,tip){
   const fill=meta.preset?'#fff':LT.paper;
   return {end,svg:`<path d="${path}" fill="${fill}" stroke="${meta.preset?'#161616':LT.ink}" stroke-width="${(meta.sw||2*k).toFixed(2)}" stroke-linejoin="round"${meta.preset==='whisper'?' stroke-dasharray="4 3.5"':''}/><path d="${path}" fill="${fill}" stroke="none"/>`};
 }
+// §248 말풍선 · 나레이션 기본 크기: 화면의 100% = 예전 130%. 저장 값(scale)은 그대로 「사용자가 고른 배율」
+const LETTER_BASE=1.3;
+const letterBase=key=>/^(dialog|caption)/.test(String(key||''))?LETTER_BASE:1;
 function balloonTransform(meta,scale){
-  return `translate(${meta.cx} ${meta.cy}) scale(${scale}) translate(${-meta.cx} ${-meta.cy})`;
+  return `translate(${meta.cx} ${meta.cy}) scale(${+(scale*LETTER_BASE).toFixed(4)}) translate(${-meta.cx} ${-meta.cy})`;
 }
 function balloonTip(meta,offset){
   if(!Number.isFinite(offset?.x)||!Number.isFinite(offset?.y))return;
@@ -345,7 +348,7 @@ function balloonSVG(d,p,box,slot,R,edit,interactive){const preset=balloonPreset(
     return group.map((l,n)=>`<text x="${x.toFixed(1)}" y="${(y-group.length*lh/2+lh*(n+.72)).toFixed(1)}" font-size="${fs.toFixed(1)}"${textDeco(edit,FP,weight,k)} text-anchor="middle" fill="${/^#[0-9a-f]{6}$/i.test(edit?.color||'')?edit.color:LT.text}"${serif} letter-spacing="${FP?FP.ls*k:-0.3}">${esc(l)}</text>`).join('');
   }).join('');
   const scale=edit?.scale||1;
-  if(!interactive&&scale===1)return body+tail.svg+cover+text;
+  if(!interactive&&scale*LETTER_BASE===1)return body+tail.svg+cover+text;
   const data=interactive?` class="balloon-art" data-balloon="${esc(JSON.stringify(meta))}"`:'';
   const suffix=interactive&&showTail?`<g class="tail-handle" data-tail-handle="" tabindex="0" role="button" aria-label="꼬리 끝점 · 방향키로 이동" transform="${tailTransform(tail.end)}"><circle r="8" fill="transparent" stroke="transparent" stroke-width="28" vector-effect="non-scaling-stroke"/><circle r="8" fill="#fff" stroke="#2d71f7" stroke-width="2" vector-effect="non-scaling-stroke"/><circle r="2.5" fill="#2d71f7"/></g>`:'';
   const tailArt=interactive?`<g data-tail-art="">${tail.svg}</g>`:tail.svg;
@@ -408,7 +411,7 @@ function letterSVG(p,box,idx,positions,interactive,extras=[]){const R=rngL(p.key
     const access=interactive?` data-letter="${key}" data-letter-text="${attrText}"${who?` data-who="${esc(who)}"`:''} tabindex="0" aria-label="${label} ${attrText}"`:'';
     let svg=draw(text,pos);
     // 나레이션·효과음 크기(scale): 제 자리 가운데를 기준으로 키움. 말풍선은 balloonTransform이 따로 처리
-    const lsc=+pos?.scale||1;if(!/^dialog/.test(key)&&lsc!==1)svg=`<g class="lsc" style="transform-box:fill-box;transform-origin:center;transform:scale(${lsc})">${svg}</g>`;
+    const lsc=+((+pos?.scale||1)*letterBase(key)).toFixed(4);if(!/^dialog/.test(key)&&lsc!==1)svg=`<g class="lsc" style="transform-box:fill-box;transform-origin:center;transform:scale(${lsc})">${svg}</g>`;
     // 회전(rot, 도): 제 자리 가운데 기준
     const rot=+pos?.rot||0;if(rot)svg=`<g class="lrot" style="transform-box:fill-box;transform-origin:center;transform:rotate(${rot}deg)">${svg}</g>`;
     // 겹침 순서(z): 값이 있으면 그 순서, 없으면 그린 순서
