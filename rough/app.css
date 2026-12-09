@@ -2041,10 +2041,28 @@ body.rimp-on .toast{z-index:2147483600}
 #conti .vis-h{display:block;margin:0 0 6px;font-size:12px;font-weight:600;color:var(--t3)}
 #conti .vis-h small{font-weight:400}
 #conti .vis-o small{font-size:10px;color:var(--t3)}
-#conti .vis-o.auto{outline:1px dashed var(--t3);outline-offset:-3px}
-#conti .vis-o[aria-checked=true]{background:var(--blue-soft);box-shadow:inset 0 0 0 1.5px var(--blue);color:var(--accent-ink);font-weight:600}
+#v-layout #conti .vis-o.auto,#conti .vis-o.auto{outline:1px dashed var(--t3);outline-offset:-3px}
+#v-layout #conti .vis-o[aria-checked=true],#conti .vis-o[aria-checked=true]{background:var(--blue-soft);box-shadow:inset 0 0 0 1px var(--blue);color:var(--accent-ink)}
+#v-layout #conti .vis-o[aria-checked=true] small{color:var(--accent-ink)}
 #conti .vis-fx .dw-chip.auto{outline:1px dashed var(--t3);outline-offset:-3px}
 .dwv-pick{margin-left:auto}
 .dwv-tabs button kbd,.dwv-pick kbd{font:inherit;font-size:11px;opacity:.7}
 .dwv-strip button.pk img{outline:2px solid var(--blue);outline-offset:1px}
 @media(max-width:720px){#conti .dw-pick{grid-template-columns:1fr}#conti .dw-plan .pl-k{flex-basis:38px}}
+/* §245 작화 블록 강도: 슬라이더 + 숫자 칸 */
+.art-bt[aria-expanded=true]{box-shadow:inset 0 0 0 1.5px var(--blue)}
+.art-wed{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--surface);border-radius:10px;padding:10px 12px;margin-top:2px}
+.art-wed .art-wt{font-size:13px;font-weight:600;color:var(--t1);min-width:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.art-wed input[type=range]{flex:1 1 200px;min-width:140px;accent-color:var(--blue)}
+.art-wed input[type=number]{width:72px;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--t1);font:inherit;font-size:13px;font-variant-numeric:tabular-nums}
+.art-wed small{flex-basis:100%;font-size:11px;color:var(--t3)}
+/* §246 그리기 · 다듬기 진행 막대 */
+#conti .dw-run{width:100%;margin:4px 0 6px}
+#conti .dw-steps{display:flex;gap:4px;margin:0 0 6px;padding:0;list-style:none;font-size:11.5px;color:var(--t3)}
+#conti .dw-steps li{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#conti .dw-steps li.ok{color:var(--t2)}
+#conti .dw-steps li.now{color:var(--accent-ink);font-weight:600}
+#v-layout #conti .dw-run .ct-prog{height:6px;border-radius:3px;background:var(--line)}
+#v-layout #conti .dw-run .ct-prog i{background:var(--blue);transition:width .4s linear}
+#conti .dw-rtxt{display:flex;justify-content:space-between;gap:8px;margin:5px 0 0;font-size:12px;color:var(--t2)}
+#conti .dw-rtxt [data-re]{color:var(--t3);font-variant-numeric:tabular-nums}

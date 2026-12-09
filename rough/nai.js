@@ -510,6 +510,7 @@
     const dialogs = p.dialogs || [];
     const speaking = dialogs.filter(d => !OFFSCREEN.test(d.note || '') && !(d.fx || []).includes('전화')).map(d => d.who);
     const speakers = new Set(dialogs.map(d => d.who));
+    const talk = uniq(dialogs.filter(d => d.who && !OFFSCREEN.test(d.note || '')).map(d => d.who));  // 이 컷에서 말하는 인물(입 벌림)
     const visible = chars.filter(c => c.name && (
       namesCharacter(onScreen, c) || speaking.includes(c.name)
       || (c.name === p.who && !speakers.has(c.name) && !OFFSCREEN.test(action))
@@ -577,11 +578,12 @@
       const actionTags = actOf(c).filter(tag => !far || /walk|stand|sitting/.test(tag));
       const x = cast.length === 1 ? 0.5 : [0.3, 0.7, 0.5, 0.3, 0.7, 0.5][n];
       const y = n < 3 ? (far ? 0.7 : 0.5) : (far ? 0.9 : 0.7);
-      const prompt = joinTags([
+      const prompt = splitTags(joinTags([
         c.body === 'male' ? 'boy' : c.body === 'female' ? 'girl' : 'other', far && 'far away', ...appearance,
         ...(!far && n === 0 ? weigh(EXPR[p.emo] || [], p.i ?? 1) : []), ...actionTags,
-      ]);
-      return { name: c.name, prompt, pos: pos(x, y), ref: !far && !!refs.char?.(c.name) };
+      ]));
+      const promptT = !far && talk.includes(c.name) ? joinTags(mouthFix(prompt)) : joinTags(prompt);
+      return { name: c.name, prompt: promptT, pos: pos(x, y), ref: !far && !!refs.char?.(c.name) };
     });
     // 레이어용 인물: 화면 구도(소품·손 중심 컷이라 인물 칸이 비는 경우 포함)와 상관없이 컷에 보이는 인물마다 하나
     const layerCast = mode === 'effect' ? [] : visible.slice(0, 6).map((c, n) => {
@@ -590,14 +592,14 @@
       const isMain = c === main, drawn = charP.find(x => x.name === c.name);
       const k = Math.min(visible.length, 6), x = k === 1 ? 0.5 : [0.3, 0.7, 0.5, 0.3, 0.7, 0.5][n];
       return { name: c.name, pos: drawn && !far ? drawn.pos : pos(x, n < 3 ? 0.5 : 0.7),
-        prompt: joinTags([...countTags([c]), ...appearance, ...(isMain ? weigh(EXPR[p.emo] || [], p.i ?? 1) : []), ...actOf(c), ...(mode === 'detail' ? body : [])]) };
+        prompt: (t => talk.includes(c.name) ? joinTags(mouthFix(t)) : joinTags(t))(splitTags(joinTags([...countTags([c]), ...appearance, ...(isMain ? weigh(EXPR[p.emo] || [], p.i ?? 1) : []), ...actOf(c), ...(mode === 'detail' ? body : [])]))) };
     });
     // 인물이 나오는데 동작 태그를 하나도 못 찾으면 알림(사전에 없는 동작 — 컷 프롬프트 생성(Claude)으로 채우거나 컷 글을 고쳐 달라고)
     const missAct = !!main && !far && ['character', 'detail'].includes(mode) && !actOf(main).length && !tagsOf(onScreen, POSE).length && VERBISH.test(onScreen.trim()) ? onScreen.trim().slice(0, 40) : '';
     const charRef = mode === 'character' && main && refs.char?.(main.name) ? main.name : null;
     const strength = ['detail', 'object'].includes(mode) ? 0.72 : NO_HUMANS.has(mode) || far ? 0.62 : peak ? 0.7 : 0.66;
     return {
-      mode, focus: LABELS[mode], frameTags, base, chars: charP, size: size(p.h), uc: ['character', 'distant'].includes(mode) ? (UC_SHOT[far ? '설정' : p.shot] || '') : '',
+      mode, focus: LABELS[mode], frameTags, base, chars: charP, talk, size: size(p.h), uc: ['character', 'distant'].includes(mode) ? (UC_SHOT[far ? '설정' : p.shot] || '') : '',
       settings: { steps: 28, guidance: 5, rescale: 0, sampler: 'Euler Ancestral', noise: 'karras', strength, noiseImg: 0.1 },
       charRef, vibe: !charRef && !!refs.scene, peak, aiChoice: !far && cast.length < 2, dbNote: tone.note,
       props: propsOn.map(x => ({ name: x.name, tags: x.tags || '', look: x.look || '', forced: !!x.forced })), propsOff: propsOff.map(x => ({ name: x.name, why: x.why, emit: x.emit || [], tags: x.tags || '' })), place, layerCast, missAct, who: main?.name || p.who || '', shot: p.shot, spatial: RA.spatial, crowd: cast.length ? [] : RA.crowd,
@@ -641,6 +643,13 @@
     return { result: { ...result, base: joinTags(base), chars }, fixes };
   }
 
+  // 대사가 있는 인물은 입을 벌림(§246): closed mouth는 빼고, 입 태그가 없으면 open mouth
+  const MOUTH_OPEN = /^(open mouth|talking|shouting|screaming|yelling|clenched teeth|parted lips|:o|:d|wide open mouth)$/i;
+  function mouthFix(tags) {
+    const out = tags.filter(t => !/^closed mouth$/i.test(tagName(t)));
+    return out.some(t => MOUTH_OPEN.test(tagName(t))) ? out : [...out, 'open mouth'];
+  }
+  const talkFix = (draft, c) => (draft.talk || []).includes(c.name) && draft.mode !== 'distant' ? { ...c, prompt: joinTags(mouthFix(splitTags(c.prompt))) } : c;
   function refine(draft, result) {
     if (typeof result?.base !== 'string') return draft;
     const additions = sceneTags(splitTags(result.base), draft.mode);
@@ -662,7 +671,7 @@
       const identity = splitTags(c.prompt).filter(tag => COUNT_TAG.test(tag));
       return { ...c, prompt: joinTags([...identity, ...splitTags(next.prompt).filter(tag => !COUNT_TAG.test(tagName(tag)) && !/^no humans$/i.test(tagName(tag)))]) };
     });
-    return { ...draft, base, chars, layerCast, ai: true, missAct: '', aiScene: typeof result.scene === 'string' ? result.scene.trim() : '' };
+    return { ...draft, base, chars: chars.map(c => talkFix(draft, c)), layerCast: layerCast.map(c => talkFix(draft, c)), ai: true, missAct: '', aiScene: typeof result.scene === 'string' ? result.scene.trim() : '' };
   }
   function text(o, i, total, head) {
     const L = [`[컷 ${i + 1} / ${total}] ${head || ''}`.trim(),

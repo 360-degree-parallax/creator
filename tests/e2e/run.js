@@ -24,7 +24,7 @@ test('처음 열기: 오류 없음 · 단계 6개 · 씬 화면', async ({p, ev}
   assert(await ev(() => VIEW === 'write'), '첫 화면은 씬');
   assert((await ev(() => CUTS.length)) > 0, '컷이 있음');
 });
-test('작화 단계: 씬과 콘티 사이 · 레시피 · 블록 강도 · 줄 끄기 · 공통 세팅 · 프롬프트에 붙음(§233)', async ({p, ev}) => {
+test('작화 단계: 씬과 콘티 사이 · 레시피 · 블록 강도(슬라이더 · 숫자) · 줄 끄기 · 공통 세팅 · 프롬프트에 붙음(§233)', async ({p, ev}) => {
   await ev(() => { localStorage.removeItem('rough-art'); ART = JSON.parse(JSON.stringify(ART_DEF)); showView('write'); }); await p.waitForTimeout(200);
   await p.click('.stepnav .sn-next'); await p.waitForTimeout(400);
   assert(await ev(() => VIEW === 'art'), '씬 다음은 작화');
@@ -35,8 +35,25 @@ test('작화 단계: 씬과 콘티 사이 · 레시피 · 블록 강도 · 줄 �
   await p.click('#artboard [data-artrec="water"]'); await p.waitForTimeout(200);
   assert(await ev(() => ART.b.quality.length === 12 && !(ART.b.style || []).some(b => b.t === 'oekaki')), '레시피는 퀄리티 줄만 남기고 바꿈');
   assert(await ev(() => /watercolor \(medium\)/.test(artTags()) && artTags().indexOf('watercolor (medium)') < artTags().indexOf('pastel colors')), '레시피 → 블록 · 레인 순서(매체가 색감보다 앞)');
+  // §245 강도: 블록을 누르면 슬라이더 + 숫자 칸
   await p.click('#artboard [data-artw="medium"][data-k="0"]'); await p.waitForTimeout(150);
-  assert(await ev(() => artTags().startsWith('1.3::watercolor (medium)::')), '블록 누르면 강도 1.3');
+  assert(await ev(() => !!document.querySelector('#artboard .art-wed input[type=range][data-artwr="medium"]') && document.querySelector('#artboard [data-artwn="medium"]').value === '1'), '블록 누르면 강도 창(슬라이더 · 숫자)');
+  await ev(() => { const r = document.querySelector('#artboard [data-artwr="medium"]'); r.value = '1.35'; r.dispatchEvent(new Event('input', {bubbles: true})); });
+  assert(await ev(() => artTags().startsWith('1.35::watercolor (medium)::') && document.querySelector('#artboard [data-artwn="medium"]').value === '1.35' && /×1\.35/.test(document.querySelector('#artboard .art-bt[data-artw="medium"][data-k="0"]').textContent)), '슬라이더 → 숫자 칸 · 블록 표시 · 프롬프트');
+  await p.fill('#artboard [data-artwn="medium"]', '-0.5'); await p.waitForTimeout(100);
+  assert(await ev(() => artTags().startsWith('-0.5::watercolor (medium)::') && document.querySelector('#artboard [data-artwr="medium"]').value === '-0.5' && ART.b.medium[0].w === -0.5), '숫자 직접 입력 → 슬라이더');
+  await p.click('#artboard [data-artw1="medium"]'); await p.waitForTimeout(100);
+  assert(await ev(() => artTags().startsWith('watercolor (medium)')), '「1로」 되돌리기');
+  await p.press('#artboard [data-artwn="medium"]', 'Escape'); await p.waitForTimeout(100);
+  assert(await ev(() => !document.querySelector('#artboard .art-wed')), 'Esc로 닫기');
+  // 처음 블록(작가 태그 줄)도 슬라이더
+  await p.click('#artboard [data-artw="b-artist"][data-k="0"]'); await p.waitForTimeout(150);
+  assert(await ev(() => document.querySelector('#artboard [data-artwn="b-artist"]').value === '2'), '작가 태그 블록도 강도 창(2::artist:… → 2)');
+  await p.fill('#artboard [data-artwn="b-artist"]', '1.4'); await p.waitForTimeout(100);
+  assert(await ev(() => NAIARTIST.startsWith('1.4::artist:bloodybeni::')), '작가 태그 강도 바꿈');
+  await p.click('#artboard [data-artwclose]'); await p.waitForTimeout(100);
+  await ev(() => artBaseSet('artist', NAI_ARTIST_DEF));
+  await ev(() => { ART.b.medium[0].w = 1.3; saveArt(); renderArt(); });
   await p.click('#artboard [data-arttog="color"]'); await p.waitForTimeout(150);
   assert(await ev(() => !/pastel colors/.test(artTags())), '색감 줄 끄기');
   await p.click('#artboard [data-artopen="line"]'); await p.waitForTimeout(150);
@@ -300,6 +317,26 @@ async function naiMock(p, sent) {
   const fn = (route) => { const r = route.request(); if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: h }); const b = JSON.parse(r.postData()); b._url = r.url(); sent.push(b); return route.fulfill({ status: 200, headers: { ...h, 'content-type': 'application/zip' }, body: zip }); };
   await p.route('https://image.novelai.net/**', fn); await p.route('https://api.novelai.net/ai/upscale', fn);
 }
+test('콘티 그림 작업: 진행 막대 · 그리기 옆 인페인트 버튼 · 고른 키워드 연파랑 · 대사 인물 입 벌림(§246)', async ({p, ev}) => {
+  const sent = []; await naiMock(p, sent);
+  await p.route('https://image.novelai.net/**', async route => { await new Promise(r => setTimeout(r, 1500)); return route.fallback(); });
+  await p.route('**/claude.js', route => route.fulfill({contentType: 'text/javascript', body:
+    "export async function refineNai(k,pl,o){await new Promise(r=>setTimeout(r,600));return {cuts:[],props:[],actions:[],places:[],model:'test'}}export async function refineNaiCuts(k,pl,ns,o){await new Promise(r=>setTimeout(r,600));return {cuts:[],props:[],actions:[],places:[],model:'test'}}export function explain(e){return String(e)}"}));
+  await ev(() => { setKey('sk-test', 'session'); NAIKEY = 'pst-test'; CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}', '@준이 "(기쁨)오늘 날씨 좋다."'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; delete AIN[SCENES[SCUR].id]; for (const M of [IMG.cut, IMG.draft]) for (const k in M) if (k.includes(':' + SCENES[SCUR].id + ':')) delete M[k]; compute(false); CT_TAB = 'draw'; DW_OPEN.add('0|pl|screen'); showView('layout'); });
+  await p.waitForSelector('#conti .dcard');
+  assert(await ev(() => { const a = document.querySelector('#conti .dcard[data-ct="0"] .dw-acts'); return !a.querySelector('.ct-cost') && !/Opus|Anlas/.test(a.textContent) && !!a.querySelector('[data-dwinp="0"]') && /인페인트/.test(a.querySelector('[data-dwinp="0"]').textContent) && !document.querySelector('#conti .dw-orig [data-dwinp]'); }), '그리기 · 다듬기에 Opus 무료 표시 없음 · 인페인트 버튼이 옆에');
+  await p.click('#conti [data-naivis="0"][data-f="naiang"][data-v="low angle"]'); await p.waitForTimeout(200);
+  assert(await ev(() => { const b = document.querySelector('#conti [data-naivis="0"][data-f="naiang"][data-v="low angle"]'), bg = getComputedStyle(b).backgroundColor, soft = (() => { const d = document.createElement('i'); d.style.color = 'var(--blue-soft)'; document.querySelector('#conti').appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; })(); return b.getAttribute('aria-checked') === 'true' && bg === soft; }), '고른 키워드는 연파랑 바탕');
+  await ev(() => { cutEdit(0, 'naiang') && setCutEdit(0, 'naiang', null); renderConti(); });
+  await p.click('#conti [data-naifin="0"][data-stage="draw"]'); await p.waitForTimeout(300);
+  assert(await ev(() => { const r = document.querySelector('#conti [data-dwrun="0"]'); return !!r && r.querySelectorAll('.dw-steps li').length === 3 && !!r.querySelector('.ct-prog i') && /초$/.test(r.querySelector('[data-re]').textContent) && !!r.querySelector('.dw-steps li.now'); }), '그리기 누르면 진행 막대(단계 3개 · 걸린 시간)');
+  await p.waitForTimeout(900);
+  await p.waitForFunction(() => /NovelAI 그리기/.test(document.querySelector('#conti [data-dwrun="0"] .dw-steps li.now')?.textContent || ''), null, {timeout: 6000}); await p.waitForTimeout(300);
+  assert(await ev(() => /NovelAI 그리기/.test(document.querySelector('#conti [data-dwrun="0"] .dw-steps li.now')?.textContent || '') && parseFloat(document.querySelector('#conti [data-dwrun="0"] .ct-prog i').style.width) > 30), '그리는 중 단계 · 막대가 찬다');
+  await p.waitForFunction(() => !document.querySelector('#conti [data-dwrun="0"]') && !!pickedOf(0), null, {timeout: 8000});
+  assert(await ev(() => { const o = naiCuts()[1].o; const c = (o.chars || [])[0]; return !!c && (o.talk || []).includes(c.name) && /open mouth/.test(c.prompt) && !/closed mouth/.test(c.prompt); }), '대사가 있는 인물은 open mouth');
+  assert(await ev(() => { const o = naiCuts()[0].o; return !(o.chars || []).some(c => /open mouth/.test(c.prompt)); }), '대사가 없는 컷은 입 태그 안 붙임');
+});
 test('콘티 탭: 「프롬프트」는 숨김 · 기본은 그림 작업(§229)', async ({p, ev}) => {
   assert(await ev(() => CT_TAB === 'draw'), '처음 기본 탭은 그림 작업');
   await ev(() => { showView('layout'); }); await p.waitForSelector('#conti .ct-tabs');
@@ -336,7 +373,7 @@ test('콘티 그림 작업: 그리기 → 후보 고르기 → 다듬기(하나�
   assert(await ev(() => { const rows = [...document.querySelectorAll('#conti .dcard[data-ct="0"] .dw-plan .dw-det')]; return rows.length === 4 && rows.map(r => r.querySelector('.pl-k').textContent).join() === '인물,화면,빛·색,배경' && rows.every(r => r.querySelector('.pl-src').textContent.trim()); }), '4줄(인물 · 화면 · 빛·색 · 배경) · 출처 표시');
   assert(await ev(() => { const n = f => document.querySelectorAll(`#conti [data-naivis="0"][data-f="${f}"]`).length; return n('naishot') === 8 && n('naiang') === 7 && n('naidir') === 4 && n('naigaze') === 5 && n('nailight') === 9 && n('naicolor') === 4 && n('naibg') === 5 && document.querySelectorAll('#conti svg.vis').length === 0 && document.querySelector('#conti [data-naivis="0"][data-v="low angle"]').textContent.trim() === 'low angle' && document.querySelectorAll('#conti [data-naifx="0"]').length >= 15 && !!document.querySelector('#conti .dw-nfin [data-kocut="0"]'); }), '그림 고르기 칸 수 · SVG · 효과 칩 · 한글 태그');
   assert(await ev(() => !!document.querySelector('#conti [data-naivis="0"][data-f="naishot"].auto') && /DB · 규칙|작가 지시/.test(document.querySelector('#conti .dcard[data-ct="0"] .dw-plan .dw-det:nth-of-type(2) .pl-src').textContent)), '자동으로 고른 샷이 점선으로 · 화면 줄 출처');
-  assert(await ev(() => { const d = document.querySelector('#conti [data-naifin="0"][data-stage="draw"]'), f = document.querySelector('#conti [data-naifin="0"][data-stage="refine"]'); return /그리기/.test(d.textContent) && /Opus/.test(d.textContent) && !d.disabled && f.disabled && d.classList.contains('done'); }), '그리기는 바로 켜짐(파랑) · 다듬기는 그림 전엔 꺼짐 · Opus 무료');
+  assert(await ev(() => { const d = document.querySelector('#conti [data-naifin="0"][data-stage="draw"]'), f = document.querySelector('#conti [data-naifin="0"][data-stage="refine"]'); return /그리기/.test(d.textContent) && !/Opus|Anlas/.test(d.textContent) && !d.disabled && f.disabled && d.classList.contains('done'); }), '그리기는 바로 켜짐(파랑) · 다듬기는 그림 전엔 꺼짐 · 비용 표시 없음(§246)');
   await ev(() => { ['screen', 'light', 'bg'].forEach(r => DW_OPEN.add('0|pl|' + r)); renderConti(); });
   await p.click('#conti [data-naivis="0"][data-f="naiang"][data-v="low angle"]'); await p.click('#conti [data-naivis="0"][data-f="nailight"][data-v="rim lighting"]'); await p.click('#conti [data-naifx="0"][data-v="bokeh"]'); await p.click('#conti [data-naivis="0"][data-f="naidir"][data-v="from side"]');
   assert(await ev(() => cutEdit(0, 'naiang') === 'low angle' && cutEdit(0, 'nailight') === 'rim lighting' && cutEdit(0, 'naifx').join() === 'bokeh' && document.querySelector('#conti [data-naivis="0"][data-f="naiang"][data-v="low angle"]').getAttribute('aria-checked') === 'true' && /직접 고름/.test(document.querySelector('#conti .dcard[data-ct="0"] .dw-plan .dw-det:nth-of-type(2) .pl-src').textContent)), '그림 눌러 고르기 → 저장 · 파랑 · 출처 「직접 고름」');

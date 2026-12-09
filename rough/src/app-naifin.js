@@ -54,8 +54,22 @@ function naiFinOpts(x,stage){const i=x.i,fromD=stage==='refine'&&!!pickedOf(x.i)
 function naiFinSize(O){return window.RoughNaiApi?(()=>{const p=RoughNaiApi.payload({...O,image:undefined}).parameters;return[p.width,p.height]})():[O.width,O.height]}
 // stage: 'draw'(그리기 · 컷 프롬프트로 바로) · 'refine'(다듬기 · 고른 그림을 바탕으로). 예전 이름 'draft'·'final'도 받음
 const naiStage=s=>s==='final'?'refine':s==='draft'?'draw':s||'draw';
-async function naiFin(i,noInfer,stage='draw',o2={}){stage=naiStage(stage);const pk=pickedOf(i);if(stage==='refine'&&!pk){toast('먼저 이 컷을 「그리기」 해 주세요 · 그림을 넣어도 돼요');return false}
-  if(!noInfer){const ok=await drawInfer(()=>naiFin(i,false,stage,o2));if(!ok&&DW_INFER_FAIL!==drawSig())return false}
+// §246 진행 막대: 그리기 · 다듬기를 누르면 ① 컷 글 읽기 → ② NovelAI 그리기 → ③ 후보에 넣기, 걸린 시간 · 지금 상태
+const DW_RUN=new Map();let DW_RUN_T=0;
+const DW_STEPS=[['read','컷 글 읽기'],['gen','NovelAI 그리기'],['put','후보에 넣기']];
+function dwRunPct(r,now){const el=(now-r.t0)/1000;if(r.ph==='read')return 4+26*(1-Math.exp(-el/10));if(r.ph==='gen')return 30+65*(1-Math.exp(-(now-r.tg)/14000));return 98}
+function dwRunText(i,r){if(r.ph==='read')return DW_INFER?'Claude가 컷 글 읽는 중':'준비 중';if(r.ph==='put')return '후보에 넣는 중';return NAI_GEN.get(`${r.stage==='draw'?'draw':'ref'}:${i}`)||'NovelAI에 보내는 중'}
+function dwRunHtml(i){const r=DW_RUN.get(i),now=Date.now(),k=DW_STEPS.findIndex(s=>s[0]===r.ph);
+  return `<div class="dw-run" data-dwrun="${i}" role="group" aria-label="${i+1}번 컷 ${r.stage==='draw'?'그리기':'다듬기'} 진행"><ol class="dw-steps">${DW_STEPS.map(([id,t],n)=>`<li class="${n<k?'ok':n===k?'now':''}">${n<k?'✓ ':''}${t}</li>`).join('')}</ol><div class="ct-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(dwRunPct(r,now))}"><i style="width:${dwRunPct(r,now).toFixed(1)}%"></i></div><p class="dw-rtxt"><span data-rt>${esc(dwRunText(i,r))}</span><span data-re>${Math.floor((now-r.t0)/1000)}초</span></p></div>`}
+function dwRunTick(){const now=Date.now();for(const [i,r] of DW_RUN){const el=document.querySelector(`#conti [data-dwrun="${i}"]`);if(!el)continue;const p=dwRunPct(r,now);
+    const b=el.querySelector('.ct-prog');b.setAttribute('aria-valuenow',Math.round(p));b.firstElementChild.style.width=p.toFixed(1)+'%';el.querySelector('[data-rt]').textContent=dwRunText(i,r);el.querySelector('[data-re]').textContent=Math.floor((now-r.t0)/1000)+'초'}
+  if(!DW_RUN.size){clearInterval(DW_RUN_T);DW_RUN_T=0}}
+function dwRunSet(i,patch){if(patch===null)DW_RUN.delete(i);else DW_RUN.set(i,{...(DW_RUN.get(i)||{}),...patch});if(DW_RUN.size&&!DW_RUN_T)DW_RUN_T=setInterval(dwRunTick,400);if(VIEW==='layout')renderConti()}
+async function naiFin(i,noInfer,stage='draw',o2={}){stage=naiStage(stage);if(DW_RUN.has(i))return false;const pk=pickedOf(i);if(stage==='refine'&&!pk){toast('먼저 이 컷을 「그리기」 해 주세요 · 그림을 넣어도 돼요');return false}
+  dwRunSet(i,{t0:Date.now(),stage,ph:noInfer?'gen':'read',tg:Date.now()});
+  try{return await naiFinGo(i,noInfer,stage,o2)}finally{dwRunSet(i,null)}}
+async function naiFinGo(i,noInfer,stage,o2){
+  if(!noInfer){const ok=await drawInfer(()=>naiFin(i,false,stage,o2));if(!ok&&DW_INFER_FAIL!==drawSig())return false;dwRunSet(i,{ph:'gen',tg:Date.now()})}
   const x=naiCuts()[i];if(!x)return false;if(stage==='draw')DW_ADJ.delete(i);const O=naiFinOpts(x,stage),[w,h]=naiFinSize(O);delete O.notes;delete O.fromD;
   // 다듬기 바탕 = 지금 고른 그림(결과 보고 조절하기로 다시 하면, 다듬은 그림의 바탕 그림에서)
   let base=pickedOf(i);if(stage==='refine'&&o2.fromBase&&base.from==='refine'&&base.base){const b=candsOf(i).find(c=>c.cid===base.base);if(b)base=b}
@@ -65,7 +79,7 @@ async function naiFin(i,noInfer,stage='draw',o2={}){stage=naiStage(stage);const 
   const ds=cutEdit(i,'naiseed'),cs=stage==='draw'&&O.seed==null?naiCharSeed(i,x):null;let seed=O.seed;
   if(seed==null&&stage==='refine')seed=base.seed!=null?+base.seed:ds!=null?+ds:null;if(seed==null&&cs)seed=cs.seed;if(seed==null)seed=Math.floor(Math.random()*4294967288);O.seed=seed;let ok=false;
   const meta={from:stage,seed};if(stage==='refine'){meta.str=O.strength;if(base.cid&&base.cid!=='__cur')meta.base=base.cid}else if(rg)meta.rough=true;
-  const run=naiRun(`${stage==='draw'?'draw':'ref'}:${i}`,O,async f=>{setCutEdit(i,'naiseed',seed);f.naiFrom=stage;await addCand(i,f,meta);ok=true});if(VIEW==='layout')renderConti();await run;if(VIEW==='layout')renderConti();return ok}
+  const run=naiRun(`${stage==='draw'?'draw':'ref'}:${i}`,O,async f=>{DW_RUN.has(i)&&dwRunSet(i,{ph:'put'});setCutEdit(i,'naiseed',seed);f.naiFrom=stage;await addCand(i,f,meta);ok=true});if(VIEW==='layout')renderConti();await run;if(VIEW==='layout')renderConti();return ok}
 // 모든 컷: 그리기 = 그림이 없는 컷 · 다듬기 = 고른 그림이 아직 다듬은 그림이 아닌 컷
 const naiTodo=stage=>naiCuts().filter(x=>{const pk=pickedOf(x.i);return stage==='draw'?!pk:!!pk&&pk.from!=='refine'}).map(x=>x.i);
 async function naiFinAll(stage='draw'){stage=naiStage(stage);const todo=naiTodo(stage);
@@ -91,7 +105,7 @@ const ZOOM_SVG='<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="tru
 const candFrom=c=>({draw:'그림',refine:`다듬기${c.str!=null?' '+c.str:''}`,file:'넣은 그림',rough:'러프',inpaint:'인페인트'})[c.from]||'그림';
 function naiFinHtml(x){const i=x.i,o=x.o,pk=pickedOf(i),O=naiFinOpts(x,'draw'),OF=naiFinOpts(x,'refine'),kd='draw:'+i,kr='ref:'+i,busy=NAI_GEN.has(kd)||NAI_GEN.has(kr),auto=draftOpts(x).prompt;
   const [w,h]=naiFinSize(O),cost=naiCost(O),costF=naiCost({...OF,image:'x'}),fix=naiFixOf(i),fst=cutEdit(i,'naifstr'),str=fst!=null?+fst:NAI_FINAL_STR,C=candItems(i),sid=SCENES[SCUR].id,rough=naiRoughOf(i);
-  const drawBtn=naiBusyBtn(kd,(pk?'다시 그리기':'그리기')+costLabel(cost),`data-naifin="${i}" data-stage="draw" data-naigenkey="${kd}"`),refBtn=naiBusyBtn(kr,'다듬기'+costLabel(costF),`data-naifin="${i}" data-stage="refine" data-naigenkey="${kr}"${pk?'':' disabled'}`),hi=s=>s.replace('class="tpill','class="tpill done');
+  const drawBtn=naiBusyBtn(kd,pk?'다시 그리기':'그리기',`data-naifin="${i}" data-stage="draw" data-naigenkey="${kd}"`),refBtn=naiBusyBtn(kr,'다듬기',`data-naifin="${i}" data-stage="refine" data-naigenkey="${kr}"${pk?'':' disabled'}`),hi=s=>s.replace('class="tpill','class="tpill done');
   const seg=`<div class="dw-seg" role="radiogroup" aria-label="${i+1}번 컷 다듬기 세기">${NAI_REF_LV.map(([v,t])=>`<button type="button" role="radio" data-naifinlv="${i}" data-v="${v}" aria-checked="${Math.abs(str-v)<0.001}" title="${v<0.35?'고른 그림을 거의 그대로 · 선·색만 정리':v>0.45?'모양은 두고 더 많이 다시 그려요':'기본 세기'}"${busy?' disabled':''}>${t} <small>${v}</small></button>`).join('')}</div>`;
   const fixes=NAI_FIX.filter(f=>f[0]!=='extra'||(o.layerCast||[]).length<=1).filter(f=>pk||(f[0]!=='near'&&f[0]!=='far')).map(([k,lab,does])=>`<button type="button" class="tpill" data-naifix="${i}" data-k="${k}" aria-pressed="${fix.includes(k)}"${busy?' disabled':''} title="${esc(does)} · 이 컷만 바꾸고 바로 다시"><span>${esc(lab)}</span> <b>${esc(does)}</b></button>`).join('');
   const R=naiRatio(x),rt=naiTip('그림 비율',R),cs=cutEdit(i,'naiseedlock')?null:naiCharSeed(i,x);
@@ -99,12 +113,12 @@ function naiFinHtml(x){const i=x.i,o=x.o,pk=pickedOf(i),O=naiFinOpts(x,'draw'),O
     <div class="dw-pick">
       <div class="dw-main"><div class="drop dw-drop${pk?' has':' dw-next'}" style="aspect-ratio:${o.size.w}/${o.size.h}" tabindex="0" role="button" data-dslot="${i}|cand" aria-label="${i+1}번 컷 그림 ${pk?'바꾸기':'넣기'}">${pk?`<img src="${pk.src}" alt="${i+1}번 컷 고른 그림">`:`<span class="ct-plus dw-ask">그림 없음<small>「그리기」를 누르거나 그림을 넣어요 · Ctrl+V</small></span>`}</div>${pk?`<button type="button" class="dw-zbtn" data-dwview="${i}" title="크게 보기 · ←→ 후보 · ↑↓ 컷" aria-label="${i+1}번 컷 크게 보기">${ZOOM_SVG}</button>`:''}</div>
       <div class="dw-side">
-        <div class="dw-acts">${pk?drawBtn+hi(refBtn):hi(drawBtn)+refBtn}</div>
+        <div class="dw-acts">${pk?drawBtn+hi(refBtn):hi(drawBtn)+refBtn}<button type="button" class="tpill" data-dwinp="${i}" title="이 컷을 인페인트 탭에서 열어요 · 칠한 곳만 다시 그려요"${busy?' disabled':''}>인페인트</button></div>
         ${pk?`<div class="dw-refl"><span>다듬기 세기</span>${seg}</div>`:''}
-        ${NAI_GEN.has(kd)?naiProgHtml(i,'그리는 중'):NAI_GEN.has(kr)?naiProgHtml(i,'다듬는 중'):''}
+        ${DW_RUN.has(i)?dwRunHtml(i):''}
         <p class="dw-note">${w}×${h} · ${pk?`고른 그림: ${esc(candFrom(pk))}${pk.seed!=null?' · 시드 '+pk.seed:''} · 편집 화면이 이 그림을 써요`:'그릴 때마다 후보로 쌓이고, 새 그림이 골라져요'}</p>
         ${C.length?`<div class="dw-cands" role="listbox" aria-label="${i+1}번 컷 후보 ${C.length}장">${C.map((c,k)=>{const on=isPicked(i,c);return `<div class="dw-cand${on?' on':''}"><button type="button" role="option" aria-selected="${on}" data-cand="${i}" data-cid="${esc(c.cid)}" title="${on?'고른 그림':'이 그림 고르기'} · ${esc(candFrom(c))}"><img src="${c.src}" alt="후보 ${k+1}"><small>${on?'✓ ':''}${esc(candFrom(c))}</small></button>${c.cid!=='__cur'&&!on?`<button type="button" class="dw-cdel" data-canddel="${i}" data-cid="${esc(c.cid)}" aria-label="후보 ${k+1} 지우기" title="후보 지우기">×</button>`:''}</div>`}).join('')}</div>`:''}
-        <div class="dw-orig">${pk?origBtn('cut',cutId(sid,i),pk):''}${rough?`<button type="button" class="link" data-dwrough="${i}" title="러프 원고에서 잘라 온 이 컷 그림을 후보로 넣어요 · 「다듬기」로 NovelAI가 다듬어요">러프 그림 쓰기</button>`:''}<button type="button" class="link" data-dwinp="${i}">인페인트로</button></div>
+        <div class="dw-orig">${pk?origBtn('cut',cutId(sid,i),pk):''}${rough?`<button type="button" class="link" data-dwrough="${i}" title="러프 원고에서 잘라 온 이 컷 그림을 후보로 넣어요 · 「다듬기」로 NovelAI가 다듬어요">러프 그림 쓰기</button>`:''}</div>
       </div></div>
     ${planHtml(x,O,auto,busy)}
     <p class="dw-why">${R} 그림 — ${esc(rt)}</p>
