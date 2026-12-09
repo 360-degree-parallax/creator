@@ -805,6 +805,28 @@ test('레이어: 소품은 나온 컷에만 · 소품 중심 컷에도 인물 �
   assert(await ev(() => { const ov = SCENES[SCUR].pageEdits[layerPlan(SCUR)[2].slot].overlays; return ov.length === 1 && !ov[0].layer; }), '컷에 없는 소품 레이어는 빼고 직접 넣은 소재는 둠');
   await ev(() => setLayerMode(false));
 });
+test('Claude 컷 · 작화 프롬프트를 단보루 · NovelAI 태그 사전에 맞춤 (§249)', async ({p, ev}) => {
+  await p.route('**/claude.js', route => route.fulfill({contentType: 'text/javascript', body:
+    "export async function refineNai(k,pl,o){globalThis.__vocab=o&&o.vocab;return {cuts:pl.cuts.map(c=>({n:c.n,base:'1boy, Medium_Shot, eye level, indoors, sun rays, no text',chars:[{name:'준',cell:'C3',prompt:'boy, Angry Expression, eyes closed, 1.15::smiling::, holding smartphone, weird glow swirl'}]})),props:[],model:'test'}}"
+    + "export async function genArt(k,pl,o){globalThis.__vocabArt=o&&o.vocab;return {style:'korean webtoon, Cel_Shading, thin lineart',chars:[{name:'준',tags:'black haired, short hair, school uniforms'}],model:'test'}}export function explain(e){return String(e)}"}));
+  await ev(() => { setKey('sk-test', 'session'); showView('write'); CUTS.splice(0, CUTS.length, '@준이 교실에서 화를 낸다.'); saveScenes(); renderCuts(); cutChanged(); }); await p.waitForTimeout(700);
+  await ev(() => showView('layout')); await p.waitForTimeout(500);
+  await p.click('#conti [data-act=nairefine]'); await p.click('#refinedlg [data-r=go]'); await p.waitForTimeout(1500);
+  const v = await ev(() => globalThis.__vocab || '');
+  assert(/# 태그 목록/.test(v) && /cowboy shot/.test(v) && /looking at viewer/.test(v) && /eye-level shot/.test(v), 'Claude에 사전 태그 목록을 보냄(단보루 · NovelAI)');
+  assert(!/\bnude\b|\bnipples\b/.test(v), '성인용 태그는 목록에서 뺌');
+  const c = await ev(() => ainFor().cuts[0]);
+  assert(/\bcowboy shot\b/.test(c.base) && /eye-level shot/.test(c.base) && /light rays/.test(c.base) && /no text/.test(c.base), 'base 표기를 사전에 맞춤');
+  const cp = c.chars[0].prompt;
+  assert(/\bangry\b/.test(cp) && !/expression/i.test(cp) && /closed eyes/.test(cp) && /1\.15::smile::/.test(cp) && /holding phone/.test(cp), '인물 칸도 맞춤(가중치 묶음 안 포함)');
+  assert(c.tagfix.unknown.includes('weird glow swirl') && /weird glow swirl/.test(cp), '사전에 없는 태그는 그대로 두고 기록');
+  await ev(() => showView('art')); await p.waitForTimeout(400);
+  await ev(() => artGen()); await p.waitForTimeout(1200);
+  assert(/# 태그 목록/.test(await ev(() => globalThis.__vocabArt || '')), '작화 생성에도 목록');
+  const now = await ev(() => [...document.querySelectorAll('#artdlg .now')].map(x => x.textContent));
+  assert(now.some(t => /cell shading/.test(t) && !/Cel_Shading/.test(t)) && now.some(t => /black hair/.test(t) && /school uniform\b/.test(t) && !/uniforms/.test(t)), '작화 제안도 사전 표기로');
+  await ev(() => document.querySelector('#artdlg')?.close());
+});
 test('프롬프트에 앵글×감정 · 감정 강도 가중치 · 씬 무드', async ({p, ev}) => {
   await ev(() => { showView('write'); CUTS.splice(0, CUTS.length, '밤, 복도. {설정}', '@에드가가 @준을 내려다본다. {로우앵글, 감정 결의}', '@준이 혼자 남아 고개를 떨군다. {하이앵글, 감정 쓸쓸}'); saveScenes(); renderCuts(); cutChanged(); }); await p.waitForTimeout(700);
   await ev(() => showView('layout')); await p.waitForTimeout(500);

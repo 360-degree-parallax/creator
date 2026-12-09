@@ -158,6 +158,11 @@ const SYSTEM_NAI = `너는 NovelAI Diffusion V4.5 Full로 한국 웹툰을 한 �
 - 한국어·따옴표·대사·효과음 글자는 태그에 쓰지 않는다. 같은 태그를 두 번 쓰지 않는다. 물체 배치나 빛 방향에 꼭 필요할 때만 짧은 영문 구절.
 - world/lore는 화면에 드러나는 요소만. 사용자가 정한 화풍은 base 뒤쪽에 둔다.
 
+# 태그 사전(시스템 블록 「태그 목록」)
+- 이 툴의 단보루 태그 DB와 NovelAI 태그 사전에서 분류마다 많이 쓰는 태그를 따로 준다. 같은 뜻이면 그 표기를 글자 그대로 쓴다(looking at viewer, closed eyes, from below, cowboy shot …).
+- 목록에 없는 것도 실제 단보루 태그면 쓴다. 단보루에 없는 꼴을 지어내지 않는다: 'angry expression' → angry, 'smiling' → smile, 'medium shot' → cowboy shot, 'eyes closed' → closed eyes, 'back view' → from behind.
+- 밑줄 대신 공백, 소문자. 태그로 옮길 수 없는 것만 짧은 영문 구절. 프로그램이 사전에 맞춰 표기를 고치고 사전에 없는 태그는 작가에게 보여 준다.
+
 # 컷마다 생성 방식(gen)
 - gen이 "nai"인 컷: NovelAI로 그린다. base·chars를 위 규칙대로 쓰고 scene은 빈 문자열.
 - gen이 "gpt"인 컷: GPT 이미지로 그린다. scene만 쓰고 base는 빈 문자열, chars는 빈 배열(태그는 쓰지 않는다).
@@ -208,8 +213,8 @@ const SCHEMA_NAI = {
   additionalProperties: false,
 };
 // payload: { title, sceneMood:{emotion, tags}, world:{name, genre, era, tone, summary, detail, tags}, lore:[{name, category, keywords, description, tags}], props:[{name, look, tags}], style, chars:[{name, gender, tags, look}], cuts:[{n, size, focus, shot, angle, emotion, intensity, peak, role, trans, gapAfter, gen, who, action, ruleActions, ruleRead:{byChar, crowd, together, whoGuess}, ruleDropped, rulePlace, missingAction, dbRef:{id, text, shot, angle}, dbNote, props:[name], offscreen:[{name, show}], dialogs, caption, sfx, story, draft:{base, chars:[{name, cell, prompt}]}}] }
-export async function refineNai(apiKey, payload, { onStatus } = {}) {
-  const r = await run(apiKey, NAI_SYS, SCHEMA_NAI, sceneBlocks(payload, '위 씬의 모든 컷 NovelAI V4.5 태그를 다시 짜줘.'), onStatus);
+export async function refineNai(apiKey, payload, { onStatus, vocab } = {}) {
+  const r = await run(apiKey, naiSys(vocab), SCHEMA_NAI, sceneBlocks(payload, '위 씬의 모든 컷 NovelAI V4.5 태그를 다시 짜줘.'), onStatus);
   return { cuts: r.out.cuts, props: r.out.props || [], actions: r.out.actions || [], places: r.out.places || [], model: r.model, usage: r.usage };
 }
 
@@ -229,6 +234,11 @@ const SYSTEM_ART = `너는 NovelAI Diffusion V4.5용 태그를 짓는 웹툰 작
 - 글과 태그에 없는 것은 세계관(시대·장르)에 어울리게 정하되, 그 내용과 모순되게 지어내지 않는다.
 - 지금 태그가 있으면 그 내용을 살리면서 빠진 고정 특징을 채우고 다듬는다.
 
+# 태그 사전(시스템 블록 「태그 목록」)
+- 이 툴의 단보루 태그 DB와 NovelAI 태그 사전에서 분류마다 많이 쓰는 태그를 따로 준다. 같은 뜻이면 그 표기를 글자 그대로 쓴다(long hair, ponytail, school uniform, flat color, thick outlines …).
+- 목록에 없는 것도 실제 단보루 태그면 쓴다. 단보루에 없는 꼴을 지어내지 않는다: 'black haired' → black hair, 'cel shading style' → cel shading, 'school uniforms' → school uniform.
+- 밑줄 대신 공백, 소문자. 태그로 옮길 수 없는 것만 짧은 영문 구절. 프로그램이 사전에 맞춰 표기를 고치고 사전에 없는 태그는 작가에게 보여 준다.
+
 입력에 있는 인물만, 같은 이름으로 돌려준다. 설명 문장 없이 태그만.`;
 const SCHEMA_ART = {
   type: 'object',
@@ -240,8 +250,8 @@ const SCHEMA_ART = {
   additionalProperties: false,
 };
 // payload: { world:{...}, style, chars:[{name, gender, look, tags}] }
-export async function genArt(apiKey, payload, { onStatus } = {}) {
-  const r = await run(apiKey, SYSTEM_ART, SCHEMA_ART, `다음 작품의 화풍 태그와 인물 외형 태그를 만들어줘.\n\n${JSON.stringify(payload, null, 1)}`, s => onStatus?.(s.replace('씬을 읽는', '설정을 읽는')));
+export async function genArt(apiKey, payload, { onStatus, vocab } = {}) {
+  const r = await run(apiKey, withVocab(SYSTEM_ART, vocab), SCHEMA_ART, `다음 작품의 화풍 태그와 인물 외형 태그를 만들어줘.\n\n${JSON.stringify(payload, null, 1)}`, s => onStatus?.(s.replace('씬을 읽는', '설정을 읽는')));
   return { style: r.out.style, chars: r.out.chars, model: r.model };
 }
 
@@ -328,17 +338,19 @@ export async function fillSetbook(apiKey, payload, { onStatus } = {}) {
 // 컷 하나만 다시 생성: 씬 전체는 연속성 확인용으로 주고, only의 컷만 반환하게 함. request는 작가가 적은 방향
 // 시스템 지시와 씬 자료는 앞에(캐시), 바뀌는 요청은 뒤에 — 같은 씬에서 컷을 여러 번 다시 만들 때 앞부분은 캐시에서 읽음
 const sceneBlocks = (payload, ask) => [{ type: 'text', text: `씬 자료:\n${JSON.stringify(payload, null, 1)}`, cache_control: { type: 'ephemeral' } }, { type: 'text', text: ask }];
-const NAI_SYS = [{ type: 'text', text: SYSTEM_NAI, cache_control: { type: 'ephemeral' } }];
+// vocab(§249): 앱이 사전에서 뽑은 「태그 목록」 — 시스템 지시 뒤에 붙여 함께 캐시
+const withVocab = (text, vocab) => [{ type: 'text', text: vocab ? `${text}\n\n${vocab}` : text, cache_control: { type: 'ephemeral' } }];
+const naiSys = vocab => withVocab(SYSTEM_NAI, vocab);
 const onlyAsk = ns => `\n이번에는 cuts 중 n=${ns.join(', ')}인 컷만 쓴다. 반환 cuts에는 그 컷만 넣는다. 다른 컷은 앞뒤 연속성(의상·위치·조명)을 맞추는 데만 쓴다. 작가 요청이 있으면 그 컷의 샷·인원 같은 draft 값은 지키면서 요청을 가장 먼저 반영한다.`;
-export async function refineNaiCut(apiKey, payload, n, request, { onStatus } = {}) {
-  const r = await run(apiKey, NAI_SYS, SCHEMA_NAI, sceneBlocks(payload, `위 씬에서 ${n}번 컷의 NovelAI V4.5 태그만 다시 짜줘.${onlyAsk([n])}${request ? `\n작가 요청: ${request}` : ''}`), onStatus);
+export async function refineNaiCut(apiKey, payload, n, request, { onStatus, vocab } = {}) {
+  const r = await run(apiKey, naiSys(vocab), SCHEMA_NAI, sceneBlocks(payload, `위 씬에서 ${n}번 컷의 NovelAI V4.5 태그만 다시 짜줘.${onlyAsk([n])}${request ? `\n작가 요청: ${request}` : ''}`), onStatus);
   const cut = (r.out.cuts || []).find(c => c.n === n) || (r.out.cuts || [])[0];
   if (!cut) throw new Error('그 컷의 프롬프트가 오지 않았어요');
   return { cut: { ...cut, n }, props: r.out.props || [], actions: r.out.actions || [], places: r.out.places || [], model: r.model };
 }
 // 씬 생성 응답에서 빠진 컷만 한 번 더(씬 자료는 같아서 캐시를 탐)
-export async function refineNaiCuts(apiKey, payload, ns, { onStatus, why } = {}) {
-  const r = await run(apiKey, NAI_SYS, SCHEMA_NAI, sceneBlocks(payload, `위 씬에서 ${ns.join(', ')}번 컷의 NovelAI V4.5 태그만 짜줘. ${why || '앞서 받은 응답에 이 컷들이 빠져 있었다.'}${onlyAsk(ns)}`), onStatus);
+export async function refineNaiCuts(apiKey, payload, ns, { onStatus, why, vocab } = {}) {
+  const r = await run(apiKey, naiSys(vocab), SCHEMA_NAI, sceneBlocks(payload, `위 씬에서 ${ns.join(', ')}번 컷의 NovelAI V4.5 태그만 짜줘. ${why || '앞서 받은 응답에 이 컷들이 빠져 있었다.'}${onlyAsk(ns)}`), onStatus);
   return { cuts: (r.out.cuts || []).filter(c => ns.includes(c.n)), props: r.out.props || [], actions: r.out.actions || [], places: r.out.places || [], model: r.model };
 }
 

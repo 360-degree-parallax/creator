@@ -2066,3 +2066,7 @@ body.rimp-on .toast{z-index:2147483600}
 #v-layout #conti .dw-run .ct-prog i{background:var(--blue);transition:width .4s linear}
 #conti .dw-rtxt{display:flex;justify-content:space-between;gap:8px;margin:5px 0 0;font-size:12px;color:var(--t2)}
 #conti .dw-rtxt [data-re]{color:var(--t3);font-variant-numeric:tabular-nums}
+/* §249 태그 사전에 맞춤 기록 */
+.ct-tagfix p{margin:4px 0;font-size:12px;color:var(--ink-2,#555);line-height:1.6}
+.ct-tagfix s{color:var(--ink-3,#999)}
+.ct-tagfix code{background:var(--chip,#f2f3f5);border-radius:4px;padding:0 4px;font-size:11.5px}
