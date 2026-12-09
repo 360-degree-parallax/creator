@@ -28,7 +28,7 @@ test('작화 단계: 씬과 콘티 사이 · 레시피 · 블록 강도 · 줄 �
   await ev(() => { localStorage.removeItem('rough-art'); ART = {b: {}, off: {}, recipe: '', seed: null}; showView('write'); }); await p.waitForTimeout(200);
   await p.click('.stepnav .sn-next'); await p.waitForTimeout(400);
   assert(await ev(() => VIEW === 'art'), '씬 다음은 작화');
-  assert(await ev(() => document.querySelectorAll('#artboard .art-lane').length === 8 && document.querySelectorAll('#artboard .art-rec').length >= 6), '레인 8줄 · 레시피');
+  assert(await ev(() => document.querySelectorAll('#artboard [data-arttog]').length === 8 && document.querySelectorAll('#artboard .art-rec').length >= 6), '레인 8줄 · 레시피');
   assert(await ev(() => !!document.querySelector('#artcom [data-naicom="steps"]') && !!document.querySelector('#artmore #artcard #naiartist')), '공통 세팅 · 그림체 칸이 작화에');
   await p.click('#artboard [data-artrec="water"]'); await p.waitForTimeout(200);
   assert(await ev(() => /watercolor \(medium\)/.test(artTags()) && artTags().indexOf('watercolor (medium)') < artTags().indexOf('pastel colors')), '레시피 → 블록 · 레인 순서(매체가 색감보다 앞)');
@@ -41,7 +41,13 @@ test('작화 단계: 씬과 콘티 사이 · 레시피 · 블록 강도 · 줄 �
   await p.click('#artboard [data-artadd="line"][data-t="thick lines"]'); await p.waitForTimeout(150);
   assert(await ev(() => /thick lines/.test(artTags()) && ART.recipe === ''), '서랍에서 찾아 붙임 · 레시피 표시 풀림');
   assert(await ev(() => { const t = withArtist('1girl'); return t.startsWith('2::artist:bloodybeni::') && t.indexOf('2::flat color::') < t.indexOf('1.3::watercolor (medium)::') && t.indexOf('1.3::watercolor (medium)::') < t.indexOf('beautiful face') && t.indexOf('beautiful face') < t.indexOf('1girl') && t.endsWith('1girl, masterpiece, best quality, very aesthetic'); }), '기본 프롬프트 순서: 작가 태그 → 화풍 → 블록 → 퀄리티 → 컷 → 마무리(§236)');
-  assert(await ev(() => document.querySelectorAll('#artboard [data-artbase]').length === 4 && /〔캐릭터·동작 프롬프트〕/.test(document.querySelector('#artboard .art-code').textContent)), '기본 프롬프트 칸 4개 · 결과에 컷 자리');
+  assert(await ev(() => { const L = [...document.querySelectorAll('#artboard .art-lanes > .art-lane')].map(x => x.dataset.lane || (x.classList.contains('art-cutslot') ? 'cut' : '')); return L[0] === 'b-artist' && L[1] === 'b-style' && L[2] === 'medium' && L[10] === 'b-quality' && L[11] === 'cut' && L[12] === 'b-end' && /〔캐릭터·동작 프롬프트〕/.test(document.querySelector('#artboard .art-code').textContent); }), '블록 조립 판 안에 기본 프롬(작가 태그 · 기본 화풍 → 블록 → 퀄리티 → 컷 → 마무리, §237)');
+  assert(await ev(() => artSplit(NAI_ARTIST_DEF).includes('1::artist:soybean_(hisoybean),artist:wanke,artist:qianben_shan::') && artSplit('-3::a::, b').length === 2), '가중치 묶음은 블록 하나');
+  await p.click('#artboard [data-artbrm="style"][data-k="0"]'); await p.waitForTimeout(150);
+  assert(await ev(() => !/oekaki/.test(ARTBASE.style) && /flat color/.test(ARTBASE.style)), '기본 블록 × 빼기');
+  await p.fill('#artboard [data-artbadd="style"]', '1.2::oekaki::'); await p.press('#artboard [data-artbadd="style"]', 'Enter'); await p.waitForTimeout(150);
+  assert(await ev(() => /1\.2::oekaki::$/.test(ARTBASE.style)), '쓰고 Enter로 더하기');
+  await p.click('#artboard [data-artbedit="end"]'); await p.waitForTimeout(150);
   await p.fill('#artboard [data-artbase="end"]', 'masterpiece, no text'); await p.waitForTimeout(300);
   assert(await ev(() => ARTBASE.end === 'masterpiece, no text' && withArtist('1girl').endsWith('1girl, masterpiece, no text') && /no text$/.test(document.querySelector('#artboard .art-code').textContent)), '마무리 칸 고치기');
   assert(await ev(() => { const P = RoughNaiApi.payload({prompt: '1girl, flat color, webtoon', head: artHead(), tail: artEnd()}).input; return (P.match(/masterpiece/g) || []).length === 1 && /very aesthetic/.test(P); }), '품질 토글 태그는 이미 있으면 안 겹침');
