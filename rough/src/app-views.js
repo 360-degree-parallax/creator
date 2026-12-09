@@ -87,10 +87,10 @@ const NAI_STYLE_DEF='webtoon, korean webtoon, soft shading, flat color, thin lin
 let NAISTYLE=NAI_STYLE_DEF;
 try{NAISTYLE=localStorage.getItem('rough-nai-style')||NAI_STYLE_DEF}catch(_){}
 // 그림체(NovelAI 작가 태그): 화풍과 따로, NovelAI 프롬프트 맨 끝에 적은 그대로(쉼표가 든 가중치 묶음 2::a,b:: 를 쪼개지 않게 태그 정리를 거치지 않음)
-const NAI_ARTIST_DEF='cinematic lighting, 2::artist:bloodybeni::,2::artist:mery (yangmalgage)::,1::artist:soybean_(hisoybean),artist:wanke,artist:qianben_shan::,1.2::artist:blackbox(blackbox9158),artist:sukja::,0.8::artist:duckchuni,artist:dreaming_oor::,0.5::artist:zeka_(skzk_cm),artist:suwabe::,0.3::artist:zero_q_0q::year 2024, year 2025,-5::artist collaboration::,-5::unfinished::,defined jawline,close mouth, 2::artist:panni xing::, artist:mgong520, 2::artist:96yottea::, artist:nyte tyde, artist:seok98,';
+const NAI_ARTIST_DEF='2::artist:bloodybeni::,2::artist:mery (yangmalgage)::,1::artist:soybean_(hisoybean),artist:wanke,artist:qianben_shan::,1.2::artist:blackbox(blackbox9158),artist:sukja::,0.8::artist:duckchuni,artist:dreaming_oor::,0.5::artist:zeka_(skzk_cm),artist:suwabe::,0.3::artist:zero_q_0q::year 2024, year 2025,-5::artist collaboration::,-5::unfinished::,defined jawline,close mouth, 1.2::artist:panni xing::, artist:mgong520, 1.2::artist:96yottea::, artist:nyte tyde, artist:seok98,';
 let NAIARTIST=NAI_ARTIST_DEF;try{const v=localStorage.getItem('rough-nai-artist');if(v!=null)NAIARTIST=v}catch(_){}
-// 작화 블록(§233) + 그림체(작가 태그)를 NovelAI 프롬프트 끝에
-const withArtist=t=>{const a=artTail();return a?String(t||'').replace(/,\s*$/,'')+', '+a:t};
+// 기본 프롬프트(§236): 작가 태그 · 화풍 · 작화 블록 · 퀄리티 → 컷 → 마무리
+const withArtist=t=>artWrap(artMid(t));
 function naiChars(){return CHARS.filter(c=>c.name.trim()).map(c=>({name:c.name.trim(),aliases:String(c.aliases||'').split(/[,·]/).map(a=>a.trim()).filter(Boolean),body:c.body||'female',look:c.look||''}))}
 // 배운 동작: Claude가 컷 프롬프트를 만들며 새로 태그로 옮긴 동작(규칙 사전에 없던 것) → 이 브라우저에 쌓아 규칙 초안이 다음부터 바로 씀
 var LEARNED=[];try{LEARNED=JSON.parse(localStorage.getItem('rough-learned-actions')||'[]')}catch(_){LEARNED=[]}
@@ -311,15 +311,15 @@ const rndSeed=()=>Math.floor(Math.random()*4294967288);
 const sheetFree=n=>sheetChar(n).sheetMode!=='ref';
 const sheetFKey=(n,v)=>(sheetFree(n)?'free|':'')+withArtist(v.prompt);
 const sheetOpts=(n,mode)=>{const sp=sheetSp(n),c=sheetChar(n),free=sheetFree(n),lock=c.sheetLock!==false,useFront=free||c.sheetFace!==false,seed=mode!=='front'&&lock&&Number.isFinite(c.sheetSeed)?c.sheetSeed:rndSeed();
-  const one=v=>({k:v.k,prompt:v.prompt,artist:NAIARTIST,negative:v.uc,width:sp.w,height:sp.h,ucPreset:true,seed,label:v.label,fkey:sheetFKey(n,v)});
+  const one=v=>({k:v.k,prompt:artMid(v.prompt),head:artHead(),tail:artEnd(),negative:v.uc,width:sp.w,height:sp.h,ucPreset:true,seed,label:v.label,fkey:sheetFKey(n,v)});
   if(free){const fv=sp.views.find(v=>v.k==='front'),F=sp.free,f={...one(fv),width:F.w,height:F.h,exact:true};if(mode!=='front'&&lock&&sheetFrontOk(n,seed,f.fkey))f.reuse=IMG.char[n].front;
-    const b={k:'sheet',prompt:sp.pair.prompt,artist:NAIARTIST,negative:sp.pair.uc,width:F.W,height:F.H,exact:true,ucPreset:true,seed:mode==='back'&&f.reuse?rndSeed():seed,label:'뒷모습(인페인트)',inpaintFrom:'front'};
+    const b={k:'sheet',prompt:artMid(sp.pair.prompt),head:artHead(),tail:artEnd(),negative:sp.pair.uc,width:F.W,height:F.H,exact:true,ucPreset:true,seed:mode==='back'&&f.reuse?rndSeed():seed,label:'뒷모습(인페인트)',inpaintFrom:'front'};
     return Object.assign([f,b],{final:'sheet',seed})}
   const L=sp.views.map(one);
   if(useFront){const f=L.find(o=>o.k==='front');if(mode!=='front'&&lock&&sheetFrontOk(n,seed,f.fkey))f.reuse=IMG.char[n].front;L.forEach(o=>{if(o!==f){o.refFrom='front';if(mode==='back'&&f.reuse)o.seed=rndSeed()}});L.sort((a,b)=>(b===f)-(a===f))}
   return Object.assign(L,{order:sp.views.map(v=>v.k),seed})};
 const cutRefNames=o=>NAI_REF?(o.chars||[]).map(c=>c.name).filter(n=>IMG.char[n]).slice(0,1):[];
-const cutOpts=(o,refs)=>{const S=o.settings||{};return{prompt:o.base,artist:artTail(),negative:o.uc||'',chars:(o.chars||[]).map(c=>({prompt:c.prompt,x:c.pos?.x,y:c.pos?.y})),width:o.size.w,height:o.size.h,steps:S.steps,scale:S.guidance,sampler:S.sampler,noise:S.noise,rescale:S.rescale,refs}};
+const cutOpts=(o,refs)=>{const S=o.settings||{};return{prompt:artMid(o.base),head:artHead(),tail:artEnd(),negative:o.uc||'',chars:(o.chars||[]).map(c=>({prompt:c.prompt,x:c.pos?.x,y:c.pos?.y})),width:o.size.w,height:o.size.h,steps:S.steps,scale:S.guidance,sampler:S.sampler,noise:S.noise,rescale:S.rescale,refs}};
 async function naiGenSheet(n,mode){const o=sheetOpts(n,mode);
   await naiRun('sheet:'+n,o,async f=>{const c=sheetChar(n);if(c.name){c.sheetSeed=o.seed;saveChars()}await attach(f,{kind:'char',key:n})})}
 async function naiGenCut(i){const x=naiCuts()[i];if(!x)return;const o=x.o,S=o.settings||{};
@@ -498,7 +498,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   else if(a==='naireset'){delete NAITAGS[el.dataset.n];saveNaiTags();renderNai();toast(`${el.dataset.n} 태그를 지웠어요 · 특징 글에서 자동으로 만들어요`)}});
 $('#naichars').addEventListener('change',e=>{const t=e.target.closest('[data-naitag]');if(!t)return;NAITAGS[t.dataset.naitag]=t.value.trim();saveNaiTags();renderNai()});
 $('#naistyle').value=NAISTYLE;
-$('#naiartist').value=NAIARTIST;$('#naiartist').addEventListener('input',e=>{NAIARTIST=e.target.value;try{localStorage.setItem('rough-nai-artist',NAIARTIST)}catch(_){}clearTimeout(window._nart);window._nart=setTimeout(renderNai,300)});
+$('#naiartist').value=NAIARTIST;$('#naiartist').addEventListener('input',e=>{NAIARTIST=e.target.value;try{localStorage.setItem('rough-nai-artist',NAIARTIST)}catch(_){}const bt=document.querySelector('#artboard [data-artbase="artist"]');if(bt)bt.value=NAIARTIST;clearTimeout(window._nart);window._nart=setTimeout(renderNai,300)});
 $('#naistyle').addEventListener('input',e=>{NAISTYLE=e.target.value;try{localStorage.setItem('rough-nai-style',NAISTYLE)}catch(_){}clearTimeout(window._nst);window._nst=setTimeout(renderNai,300)});
 
 // ---------- 데이터베이스 ----------

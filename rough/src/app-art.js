@@ -35,8 +35,24 @@ const artCanW=t=>!/[,:]/.test(t);
 const artFmt=b=>b.w===1||!artCanW(b.t)?b.t:`${b.w}::${b.t}::`;
 // 작화 블록 → NovelAI 태그 한 줄(레인 순서 · 꺼진 레인 빼고)
 function artTags(){return ART_LANES.filter(([id])=>!ART.off[id]).flatMap(([id])=>(ART.b[id]||[]).map(artFmt)).join(', ')}
-// NovelAI 컷·캐릭터 시트 끝에 붙는 것: 작화 블록 → 그림체(작가 태그, 적은 그대로 · §154)
-function artTail(){return [artTags(),String(NAIARTIST||'').trim().replace(/,\s*$/,'')].filter(Boolean).join(', ')}
+// §236 기본 프롬프트: 작가 태그 → 화풍 → 작화 블록 → 퀄리티 → [컷마다 캐릭터·동작] → 마무리. 모두 적은 그대로(가중치 묶음 안 쪼갬)
+const ART_BASE_DEF={style:'1.2::oekaki::, 2::flat color::, 0.7::desaturated::, cartoonized, cell (anime)',
+  quality:'beautiful face, detailed face, 2::detailed eyes::, commission, best illustration, incredibly absurdres, illustration, highres, highly detailed, ultra detailed, 4k, -3::simple illustration::',
+  end:'masterpiece, best quality, very aesthetic'};
+var ARTBASE={...ART_BASE_DEF};try{Object.assign(ARTBASE,JSON.parse(localStorage.getItem('rough-art-base')||'{}'))}catch(_){}
+const saveArtBase=()=>{const d={};for(const k in ARTBASE)if(ARTBASE[k]!==ART_BASE_DEF[k])d[k]=ARTBASE[k];try{localStorage.setItem('rough-art-base',JSON.stringify(d))}catch(_){}};
+// 한 번만: 예전 기본 작가 태그를 새 기본으로(§236)
+try{if(!localStorage.getItem('rough-art-base-v')){localStorage.removeItem('rough-nai-artist');NAIARTIST=NAI_ARTIST_DEF;localStorage.setItem('rough-art-base-v','1')}}catch(_){}
+const artClean=s=>String(s||'').trim().replace(/^,+|,+$/g,'').trim();
+const artNames=s=>String(s||'').split(',').map(t=>t.trim().replace(/^-?[\d.]+::/,'').replace(/::$/,'').trim().toLowerCase()).filter(Boolean);
+// 컷 프롬프트 앞(작가 태그 → 화풍 → 블록 → 퀄리티)과 뒤(마무리)
+function artHead(){return [NAIARTIST,ARTBASE.style,artTags(),ARTBASE.quality].map(artClean).filter(Boolean).join(', ')}
+function artEnd(){return artClean(ARTBASE.end)}
+// 컷 프롬프트(가운데)에서 앞·뒤에 이미 있는 태그와, 기본 화풍이 있으면 옛 화풍 태그 칸(NAISTYLE)을 뺌
+function artMid(t){const have=new Set([...artNames(artHead()),...artNames(artEnd()),...(artClean(ARTBASE.style)?artNames(NAISTYLE):[])]);
+  return tagList(t).filter(x=>!have.has(naiTagName(x).toLowerCase())).join(', ')}
+// NovelAI 프롬프트 한 줄: 앞 + 컷 + 뒤 (GPT에는 안 붙음)
+function artWrap(t){return [artHead(),artClean(t),artEnd()].filter(Boolean).join(', ')}
 function artAdd(lane,t){const a=ART.b[lane]||(ART.b[lane]=[]);if(!a.some(b=>b.t===t))a.push({t,w:1});ART.off[lane]=false;saveArt()}
 function artApply(id,mix){const R=ART_RECIPES.find(r=>r[0]===id);if(!R)return;if(!mix){ART.b={};ART.off={}}
   for(const [lane,ts] of Object.entries(R[4]))ts.forEach(t=>artAdd(lane,t));ART.recipe=mix&&ART.recipe&&ART.recipe!==id?`${ART.recipe}+${id}`:id;saveArt()}
@@ -47,21 +63,24 @@ function artDrawer(lane){const L=ART_LANES.find(l=>l[0]===lane),have=new Set((AR
   const rows=artRows(lane).filter(r=>!q||r[1].toLowerCase().includes(q)||r[2].includes(q));
   return `<div class="art-drawer" role="group" aria-label="${esc(L[1])} 블록 고르기"><div class="art-dh"><b>${esc(L[1])}</b><small>${esc(L[4])} · ${rows.length}개</small><input type="search" data-artq placeholder="찾기 (영어·한국어)" value="${esc(ART_Q)}" aria-label="${esc(L[1])} 찾기"><button type="button" class="link" data-artclose>닫기</button></div>
     <div class="art-pool">${rows.map(r=>`<button type="button" class="art-chip art-${L[2]}${have.has(r[1])?' on':''}" data-artadd="${lane}" data-t="${esc(r[1])}" aria-pressed="${have.has(r[1])}"><b>${esc(r[1])}</b><small>${esc(r[2])}</small></button>`).join('')||'<p class="hint">맞는 블록이 없어요</p>'}</div></div>`}
-function renderArt(){const el=$('#artboard');if(!el)return;const tags=artTags(),tail=artTail(),n=ART_LANES.reduce((a,[id])=>a+(ART.b[id]||[]).length,0);
+function renderArt(){const el=$('#artboard');if(!el)return;const tags=artTags(),tail=artWrap('〔캐릭터·동작 프롬프트〕'),n=ART_LANES.reduce((a,[id])=>a+(ART.b[id]||[]).length,0);
   const rec=ART_RECIPES.map(([id,name,sub,col])=>{const on=String(ART.recipe||'').split('+').includes(id);return `<div class="art-rec art-${col}${on?' on':''}"><button type="button" class="art-rmain" data-artrec="${id}" aria-pressed="${on}"><b>${esc(name)}</b><small>${esc(sub)}</small></button><button type="button" class="art-rmix" data-artmix="${id}" title="지금 블록에 더하기">+ 섞기</button></div>`}).join('');
   const lanes=ART_LANES.map(([id,name,col,,sub])=>{const bs=ART.b[id]||[],off=!!ART.off[id];
     return `<div class="art-lane${off?' off':''}${ART_OPEN===id?' open':''}" data-lane="${id}"><div class="art-lh"><button type="button" class="art-dot art-${col}" data-arttog="${id}" aria-pressed="${!off}" title="${off?'이 줄 켜기':'이 줄 끄기(블록은 남음)'}">${off?'':'✓'}</button><span class="art-ln"><b>${esc(name)}</b><small>${esc(sub)}</small></span></div>
       <div class="art-row">${bs.map((b,k)=>artBlock(id,b,k,col)).join('')}<button type="button" class="art-add art-${col}" data-artopen="${id}" aria-expanded="${ART_OPEN===id}">+ ${esc(name)}</button></div>${ART_OPEN===id?artDrawer(id):''}</div>`}).join('');
   const pv=IMG.artprev;
-  el.innerHTML=`<section class="art-sec"><div class="art-sh"><h2><i class="art-num">1</i>레시피로 시작</h2><span>누르면 블록으로 펼쳐져요 · 「+ 섞기」는 지금 블록에 더해요</span></div><div class="art-recs">${rec}</div></section>
+  const fld=(k,name,col,sub,val,rows)=>`<label class="art-bf art-${col}"><span><b>${name}</b><small>${sub}</small></span><textarea data-artbase="${k}" rows="${rows}" spellcheck="false" aria-label="${name}">${esc(val)}</textarea></label>`;
+  const base=`<section class="art-sec art-base"><div class="art-sh"><h2><i class="art-num">0</i>기본 프롬프트</h2><span>NovelAI 컷 ②③ · 캐릭터 시트 · 인페인트 · 시험 그림에 이 순서로 붙어요 · 적은 그대로(가중치 묶음 안 쪼갬)</span><span class="grow"></span><button type="button" class="link" data-artbasereset>처음 값으로</button></div>
+    <div class="art-bflow">${fld('artist','작가 태그','y','그림체 · 맨 앞',NAIARTIST,4)}${fld('style','화풍','b','작가 태그 다음',ARTBASE.style,2)}<div class="art-bslot"><b>작화 블록</b><small>아래 ② 블록 조립 · ${n}개</small></div>${fld('quality','퀄리티','o','얼굴·눈·해상도',ARTBASE.quality,3)}<div class="art-bslot art-bcut"><b>캐릭터 · 동작 프롬프트</b><small>컷마다 들어가요(작화에선 생략)</small></div>${fld('end','마무리','w','맨 끝',ARTBASE.end,1)}</div></section>`;
+  el.innerHTML=base+`<section class="art-sec"><div class="art-sh"><h2><i class="art-num">1</i>레시피로 시작</h2><span>누르면 블록으로 펼쳐져요 · 「+ 섞기」는 지금 블록에 더해요</span></div><div class="art-recs">${rec}</div></section>
     <section class="art-sec art-board"><div class="art-sh"><h2><i class="art-num">2</i>블록 조립</h2><span>줄 순서대로 프롬프트에 붙어요(NovelAI 팁 「프롬 배치」) · 블록을 누르면 강도 ×1.3 → ×1.6 → ×0.7 → 빼기 · 동그라미로 줄 끄기</span></div>
       <div class="art-lanes">${lanes}</div>
-      <div class="art-out"><div class="art-oh"><b>작화 프롬프트</b><small>${n}개 블록${ART.recipe?` · ${esc(artRecipeName())}`:''} · NovelAI 컷 ②③ · 캐릭터 시트 · 인페인트 끝에 붙어요(GPT에는 안 붙음)</small><span class="grow"></span><button type="button" class="link" data-artcopy${tail?'':' disabled'}>복사</button><button type="button" class="link" data-artclear${n?'':' disabled'}>모두 비우기</button></div><code class="art-code">${esc(tail)||'<span class="hint">블록을 붙이거나 레시피를 고르세요</span>'}</code></div></section>
+      <div class="art-out"><div class="art-oh"><b>작화 프롬프트</b><small>작가 태그 → 화풍 → ${n}개 블록${ART.recipe?` · ${esc(artRecipeName())}`:''} · NovelAI 컷 ②③ · 캐릭터 시트 · 인페인트 끝에 붙어요(GPT에는 안 붙음)</small><span class="grow"></span><button type="button" class="link" data-artcopy${tail?'':' disabled'}>복사</button><button type="button" class="link" data-artclear${n?'':' disabled'}>블록 비우기</button></div><code class="art-code">${esc(tail)||'<span class="hint">블록을 붙이거나 레시피를 고르세요</span>'}</code></div></section>
     <section class="art-sec art-test"><div class="art-sh"><h2><i class="art-num">3</i>시험 그림</h2><span>같은 시드 · 같은 장면으로 한 장(Opus 무료 크기) — 블록을 바꾼 뒤 다시 그려 비교</span></div>
       <div class="art-tbox"><div class="art-timg">${pv?`<img src="${pv.src}" alt="작화 시험 그림">`:'<span>아직 없어요</span>'}</div><div class="art-tside"><p class="hint">장면: <code>${esc(ART_TEST_SCENE)}</code></p><label class="ce-chk"><input type="checkbox" data-artseedlock${ART.seed!=null?' checked':''}> 시드 고정${ART.seed!=null?` <small>${ART.seed}</small>`:''}</label>${naiBusyBtn('artprev','시험 그림 그리기 · Opus 무료','data-arttest data-naigenkey="artprev"')}${pv?.prompt?`<details class="art-tp"><summary>그린 프롬프트</summary><code>${esc(pv.prompt)}</code></details>`:''}</div></div></section>`}
 const ART_TEST_SCENE='1girl, solo, upper body, looking at viewer, street, daytime';
 async function artTest(){const seed=ART.seed!=null?ART.seed:Math.floor(Math.random()*4294967288),prompt=withArtist(ART_TEST_SCENE);
-  const O={prompt:ART_TEST_SCENE,artist:artTail(),negative:'',width:832,height:1216,exact:true,steps:Math.min(28,+NAICOM.steps||28),scale:+NAICOM.cfg||5,rescale:+NAICOM.rescale||0,sampler:NAICOM.sampler,noise:NAICOM.noise,seed};
+  const O={prompt:ART_TEST_SCENE,head:artHead(),tail:artEnd(),negative:'',width:832,height:1216,exact:true,steps:Math.min(28,+NAICOM.steps||28),scale:+NAICOM.cfg||5,rescale:+NAICOM.rescale||0,sampler:NAICOM.sampler,noise:NAICOM.noise,seed};
   if(NAICOM.quality==='arca'){const Q=naiDB().nai?.presets||{};O.quality=false;O.ucPreset=false;O.prompt=[O.prompt,Q.pos].filter(Boolean).join(', ');O.negative=Q.neg||''}
   await naiRun('artprev',O,async f=>{const src=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(f)});IMG.artprev={id:'artprev',kind:'artprev',src,prompt,seed};try{idb.put(IMG.artprev)}catch(_){}if(ART.seed!=null)ART.seed=seed;saveArt();renderArt()});renderArt()}
 // 화면: 머리 → 보드(#artboard) → 화풍 태그·그림체(옛 작화 설정 카드) → NovelAI 공통 세팅
@@ -75,11 +94,14 @@ function artMount(){const v=$('#v-art');if(!v||v._m)return;v._m=1;
     if((d=t.closest('[data-artrm]'))){(ART.b[d.dataset.artrm]||[]).splice(+d.dataset.k,1);ART.recipe='';saveArt();renderArt();return}
     if((d=t.closest('[data-artw]'))){const b=(ART.b[d.dataset.artw]||[])[+d.dataset.k];if(b){b.w=ART_W[(ART_W.indexOf(b.w)+1)%ART_W.length];saveArt();renderArt()}return}
     if((d=t.closest('[data-arttog]'))){ART.off[d.dataset.arttog]=!ART.off[d.dataset.arttog];saveArt();renderArt();return}
-    if(t.closest('[data-artcopy]')){copyText(artTail());return}
+    if(t.closest('[data-artcopy]')){copyText(artWrap('〔캐릭터·동작 프롬프트〕'));return}
+    if(t.closest('[data-artbasereset]')){ARTBASE={...ART_BASE_DEF};NAIARTIST=NAI_ARTIST_DEF;try{localStorage.removeItem('rough-nai-artist')}catch(_){}const na=$('#naiartist');if(na)na.value=NAIARTIST;saveArtBase();renderArt();toast('기본 프롬프트를 처음 값으로 돌렸어요');return}
     if(t.closest('[data-artclear]')){ART.b={};ART.off={};ART.recipe='';saveArt();renderArt();toast('블록을 모두 비웠어요');return}
     if(t.closest('[data-arttest]')){artTest();return}
     if(t.closest('[data-naicomreset]')){NAICOM={...NAI_COM_DEF};saveNaiCom();artCom();toast('NovelAI 공통 세팅을 기본값으로 돌렸어요');return}});
-  v.addEventListener('input',e=>{if(e.target.matches('[data-artq]')){ART_Q=e.target.value;const pos=e.target.selectionStart;renderArt();const q=$('#artboard [data-artq]');if(q){q.focus();q.setSelectionRange(pos,pos)}}});
+  v.addEventListener('input',e=>{const bt=e.target.closest('[data-artbase]');if(bt){const k=bt.dataset.artbase;if(k==='artist'){NAIARTIST=bt.value;try{localStorage.setItem('rough-nai-artist',NAIARTIST)}catch(_){}const na=$('#naiartist');if(na)na.value=NAIARTIST}else{ARTBASE[k]=bt.value;saveArtBase()}
+      clearTimeout(window._artb);window._artb=setTimeout(()=>{const c=$('#artboard .art-code');if(c)c.textContent=artWrap('〔캐릭터·동작 프롬프트〕')},200);return}
+    if(e.target.matches('[data-artq]')){ART_Q=e.target.value;const pos=e.target.selectionStart;renderArt();const q=$('#artboard [data-artq]');if(q){q.focus();q.setSelectionRange(pos,pos)}}});
   v.addEventListener('change',e=>{const t=e.target;
     if(t.matches('[data-artseedlock]')){ART.seed=t.checked?(IMG.artprev?.seed??Math.floor(Math.random()*4294967288)):null;saveArt();renderArt();return}
     if(t.matches('[data-naicom]')){const k=t.dataset.naicom,num=typeof NAI_COM_DEF[k]==='number';NAICOM[k]=num?(+t.value||NAI_COM_DEF[k]):t.value;saveNaiCom();artCom();return}})}

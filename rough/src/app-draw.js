@@ -42,7 +42,7 @@ async function imgBase(src,w,h){const im=await new Promise((ok,no)=>{const x=new
   const k=Math.min(w/im.naturalWidth,h/im.naturalHeight),iw=im.naturalWidth*k,ih=im.naturalHeight*k;g.drawImage(im,(w-iw)/2,(h-ih)/2,iw,ih);return c.toDataURL('image/png').split(',')[1]}
 const draftDim=x=>[x.o.size.w,x.o.size.h];
 function draftOpts(x){const o=x.o,dd=draftDim(x),sz=window.RoughNaiApi?RoughNaiApi.size(dd[0],dd[1]):dd;
-  const opts=cutOpts(o,cutRefNames(o).map(()=>'x'));opts.prompt=tagList(o.base).filter(t=>!/^(negative space)$/.test(naiTagName(t))).join(', ');opts.width=sz[0];opts.height=sz[1];
+  const opts=cutOpts(o,cutRefNames(o).map(()=>'x'));opts.prompt=artMid(tagList(o.base).filter(t=>!/^(negative space)$/.test(naiTagName(t))).join(', '));opts.width=sz[0];opts.height=sz[1];
   naiAdjust(x,opts);return opts}
 // ---------- NovelAI 문법 도우미 ----------
 // SD → NovelAI: LoRA·LoRA 트리거·BREAK 빼기, (태그:1.2) → 1.2::태그::, 문장형 태그는 painterly로, NovelAI가 모르는 SD 전용 말은 뺌

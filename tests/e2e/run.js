@@ -40,7 +40,14 @@ test('작화 단계: 씬과 콘티 사이 · 레시피 · 블록 강도 · 줄 �
   await p.fill('#artboard [data-artq]', '두꺼운'); await p.waitForTimeout(150);
   await p.click('#artboard [data-artadd="line"][data-t="thick lines"]'); await p.waitForTimeout(150);
   assert(await ev(() => /thick lines/.test(artTags()) && ART.recipe === ''), '서랍에서 찾아 붙임 · 레시피 표시 풀림');
-  assert(await ev(() => withArtist('1girl').startsWith('1girl, 1.3::watercolor (medium)::')), 'NovelAI 프롬프트 끝에 작화 블록');
+  assert(await ev(() => { const t = withArtist('1girl'); return t.startsWith('2::artist:bloodybeni::') && t.indexOf('2::flat color::') < t.indexOf('1.3::watercolor (medium)::') && t.indexOf('1.3::watercolor (medium)::') < t.indexOf('beautiful face') && t.indexOf('beautiful face') < t.indexOf('1girl') && t.endsWith('1girl, masterpiece, best quality, very aesthetic'); }), '기본 프롬프트 순서: 작가 태그 → 화풍 → 블록 → 퀄리티 → 컷 → 마무리(§236)');
+  assert(await ev(() => document.querySelectorAll('#artboard [data-artbase]').length === 4 && /〔캐릭터·동작 프롬프트〕/.test(document.querySelector('#artboard .art-code').textContent)), '기본 프롬프트 칸 4개 · 결과에 컷 자리');
+  await p.fill('#artboard [data-artbase="end"]', 'masterpiece, no text'); await p.waitForTimeout(300);
+  assert(await ev(() => ARTBASE.end === 'masterpiece, no text' && withArtist('1girl').endsWith('1girl, masterpiece, no text') && /no text$/.test(document.querySelector('#artboard .art-code').textContent)), '마무리 칸 고치기');
+  assert(await ev(() => { const P = RoughNaiApi.payload({prompt: '1girl, flat color, webtoon', head: artHead(), tail: artEnd()}).input; return (P.match(/masterpiece/g) || []).length === 1 && /very aesthetic/.test(P); }), '품질 토글 태그는 이미 있으면 안 겹침');
+  assert(await ev(() => !/\bwebtoon\b/.test(artMid('1girl, webtoon, korean webtoon, smile')) && /smile/.test(artMid('1girl, webtoon, smile'))), '기본 화풍이 있으면 옛 화풍 태그 칸은 NovelAI에서 뺌');
+  await p.click('#artboard [data-artbasereset]'); await p.waitForTimeout(200);
+  assert(await ev(() => ARTBASE.end === ART_BASE_DEF.end && NAIARTIST === NAI_ARTIST_DEF), '처음 값으로');
   await p.selectOption('#artcom [data-naicom="sampler"]', 'Euler'); await p.waitForTimeout(150);
   assert(await ev(() => NAICOM.sampler === 'Euler'), '공통 세팅 바꾸기');
   await ev(() => showView('layout')); await p.waitForTimeout(500);

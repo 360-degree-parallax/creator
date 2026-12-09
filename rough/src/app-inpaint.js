@@ -9,7 +9,7 @@ const INP_NDN=[[0.5,'낮음','모양은 그대로 · 색·선만'],[0.7,'중간'
 // NovelAI로 보낼 자리: 칠한 범위 + 둘레 여유 → 비율 그대로 1024×1024 안(64 배수, 작은 곳은 키워서 그림)
 function inpNaiRect(box){const p=INP.pad,x0=Math.max(0,box[0]-p),y0=Math.max(0,box[1]-p),x1=Math.min(INP.w,box[2]+p),y1=Math.min(INP.h,box[3]+p),rw=Math.max(64,x1-x0),rh=Math.max(64,y1-y0);
   const k=Math.sqrt(1048576/(rw*rh)),f=v=>Math.max(64,Math.floor(v*k/64)*64);return{x:x0,y:y0,w:rw,h:rh,W:f(rw),H:f(rh)}}
-function inpNaiOpts(r){return{prompt:tagList(INP.nprompt||'').join(', '),negative:INP.nneg||'',artist:NAIARTIST,width:r.W,height:r.H,exact:true,strength:+INP.ndn,steps:+NAICOM.steps||28,scale:+NAICOM.cfg||5,rescale:+NAICOM.rescale||0,sampler:NAICOM.sampler,noise:NAICOM.noise,ucPreset:true}}
+function inpNaiOpts(r){return{prompt:artMid(tagList(INP.nprompt||'').join(', ')),negative:INP.nneg||'',head:artHead(),tail:artEnd(),width:r.W,height:r.H,exact:true,strength:+INP.ndn,steps:+NAICOM.steps||28,scale:+NAICOM.cfg||5,rescale:+NAICOM.rescale||0,sampler:NAICOM.sampler,noise:NAICOM.noise,ucPreset:true}}
 function inpNaiLabel(){const has=INP.strokes.some(s=>s.m==='b'),b=has&&INP.mask?inpMaskBW().box:null,r=b?inpNaiRect(b):null;return `NovelAI 인페인트${INP.res.length?' 한 번 더':''}${r?` <small>${r.W}×${r.H}</small>`:''}${costLabel(r?naiCost({...inpNaiOpts(r),image:'x',mask:'x'}):null)}`}
 const inpNaiDefault=x=>{try{const O=naiFinOpts(x);return{p:O.prompt,n:O.negative}}catch(_){return{p:'',n:''}}};
 async function inpGoNai(){if(INP.busy||!INP.img)return;const{c,box}=inpMaskBW();if(!box){toast('먼저 고칠 곳을 칠해 주세요');return}

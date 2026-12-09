@@ -22,7 +22,11 @@
     const chars = (o.chars || []).filter(c => c && c.prompt).map(c => ({ prompt: dedup(c.prompt), uc: dedup(c.uc || 'lowres, aliasing'), center: { x: +(c.x ?? 0.5).toFixed(2), y: +(c.y ?? 0.5).toFixed(2) } }));
     // 그림체(작가 태그)는 적은 그대로 — 2::a,b:: 처럼 쉼표가 든 가중치 묶음을 쪼개거나 중복 정리하지 않음
     const artist = String(o.artist || '').trim().replace(/,\s*$/, '');
-    const prompt = [dedup(o.prompt), artist, o.quality === false ? '' : QUALITY].filter(Boolean).join(', ');
+    // 기본 프롬프트(§236): head(작가 태그·화풍·작화 블록·퀄리티) → 컷 → artist(예전 방식) → tail(마무리). 품질 토글 태그는 이미 있으면 빼고
+    const vb = t => String(t || '').trim().replace(/^,+|,+$/g, '').trim(), head = vb(o.head), tail = vb(o.tail);
+    const have = new Set([head, artist, tail].join(',').split(',').map(t => t.trim().replace(/^-?[\d.]+::/, '').replace(/::$/, '').trim().toLowerCase()));
+    const q = o.quality === false ? '' : QUALITY.split(',').map(t => t.trim()).filter(t => !have.has(t)).join(', ');
+    const prompt = [head, dedup(o.prompt), artist, tail, q].filter(Boolean).join(', ');
     const negative = dedup([o.ucPreset === false ? '' : UC_LIGHT, o.negative].filter(Boolean).join(', '));
     const useCoords = chars.some(c => c.center.x !== 0.5 || c.center.y !== 0.5);
     const p = {

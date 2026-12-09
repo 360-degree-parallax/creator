@@ -176,7 +176,7 @@
   <p class="desc">그림체를 블록으로 조립해요. 여기서 정한 작화와 NovelAI 공통 세팅은 콘티 ② 초안 · ③ 완성, 캐릭터 시트, 인페인트가 모두 같이 써요. 컷마다 바뀌는 샷 · 앵글 · 시선은 콘티에서 골라요.</p>
   <div id="artboard"></div>
   <section class="art-sec"><div class="art-sh"><h2><i class="art-num">4</i>NovelAI 공통 세팅</h2><span>Steps · Guidance · 샘플러 · 크기 · 퀄리티 — 모든 NovelAI 생성에 같이 써요</span></div><div id="artcom"></div></section>
-  <details class="art-sec art-more" id="artmore"><summary><b>화풍 태그 · 그림체(작가 태그) 직접 쓰기</b><span>블록 뒤에 그대로 붙어요</span></summary></details>
+  <details class="art-sec art-more" id="artmore"><summary><b>화풍 태그 · 그림체(작가 태그) 직접 쓰기</b><span>GPT·옛 화풍 태그 칸과 작가 태그</span></summary></details>
   <div class="next"><button class="btn" data-view="write">← 씬으로</button><span class="grow"></span><button class="btn dark big" data-view="layout">콘티로 →</button></div>
 </div>
 </div>
@@ -218,9 +218,9 @@
   <p class="desc">NovelAI Diffusion V4.5 Full 기준이에요. 컷마다 기본 프롬프트, 캐릭터 프롬프트와 위치, 해상도, img2img 바탕 이미지, 레퍼런스를 칸별로 나눠 줘요.</p>
   <ol class="psteps"><li><b>1</b>화풍·인물 태그 확인</li><li><b>2</b>컷 카드의 칸을 NovelAI 같은 칸에 복사</li><li><b>3</b>바탕 PNG를 img2img로 올려 생성</li><li><b>4</b>생성 이미지를 컷에 등록</li></ol>
   <section id="nsec-style">
-    <div class="sh"><h3><i>1</i>화풍 태그<em class="art-src" id="artstylesrc"></em></h3><span>모든 컷 프롬프트 끝에 붙어요</span></div>
+    <div class="sh"><h3><i>1</i>화풍 태그<em class="art-src" id="artstylesrc"></em></h3><span>GPT 컷 프롬프트에 붙어요 · NovelAI는 기본 프롬프트에 화풍이 있으면 이 칸을 빼요</span></div>
     <textarea class="pstyle" id="naistyle" rows="2" aria-label="NovelAI 화풍 태그" placeholder="모든 컷의 기본 프롬프트 끝에 붙는 영어 태그, 쉼표로 구분"></textarea>
-    <div class="sh"><h3>그림체 <small>NovelAI 작가 태그</small></h3><span>NovelAI로 그리는 컷·캐릭터 시트에만, 적은 그대로 맨 끝에 붙어요(가중치 2::…:: 그대로 · GPT 프롬프트에는 안 들어감)</span></div>
+    <div class="sh"><h3>그림체 <small>NovelAI 작가 태그</small></h3><span>위 「기본 프롬프트」의 작가 태그와 같은 칸. NovelAI 프롬프트 맨 앞에 적은 그대로 붙어요(가중치 2::…:: 그대로 · GPT 프롬프트에는 안 들어감)</span></div>
     <textarea class="pstyle" id="naiartist" rows="4" spellcheck="false" aria-label="NovelAI 그림체(작가 태그)" placeholder="예: 2::artist:이름::, artist:이름, year 2025"></textarea>
     </section>
   <section id="nsec-chars">

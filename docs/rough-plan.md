@@ -2024,3 +2024,20 @@ main에 모두 합쳐진 원격 브랜치 8개 — 지울 대상. 이 작업 환
 - 사선 프레임은 계속 칸을 감싸는 네모로 자름(보일 때 프레임이 모양대로 잘라 보여 주므로 그대로 둠)
 - 화면 밖 씬 안 그리기는 이미 켜져 있음(C-10 `content-visibility`, `?novirt`로 끔) — §100 보류 항목은 끝난 것으로 봄
 - 확인: e2e 업스케일 시험에 레이어 모드(배경 300×200 → 600×400 · 되돌리기) · 배포용(줄인) 파일로 e2e 전체 통과 · 원본 파일 e2e 전체 통과
+
+## 236. 작화 기본 프롬프트(작가 태그 · 화풍 · 퀄리티 · 마무리)(2026-12-09)
+- 작화 단계 맨 위에 「0 기본 프롬프트」 칸. NovelAI 프롬프트가 이 순서로 붙음: 작가 태그 → 화풍 → 작화 블록(② 블록 조립) → 퀄리티 → 〔컷마다 캐릭터·동작〕 → 마무리. 모두 적은 그대로(가중치 묶음 안 쪼갬)
+- 예전에는 컷 프롬프트 뒤에 작화 블록 · 작가 태그를 붙였음 → 이제 작가 태그 · 화풍 · 블록 · 퀄리티가 컷 앞, 마무리만 뒤
+- 기본값(사용자가 준 기본 프롬)
+  - 작가 태그: `2::artist:bloodybeni::` … `artist:seok98`(`year 2024, year 2025`, `-5::artist collaboration::`, `-5::unfinished::`, `defined jawline, close mouth` 포함). 예전 기본의 `cinematic lighting`은 뺌, `panni xing`·`96yottea`는 1.2
+  - 화풍: `1.2::oekaki::, 2::flat color::, 0.7::desaturated::, cartoonized, cell (anime)`
+  - 퀄리티: `beautiful face, detailed face, 2::detailed eyes::, commission, best illustration, incredibly absurdres, illustration, highres, highly detailed, ultra detailed, 4k, -3::simple illustration::`
+  - 마무리: `masterpiece, best quality, very aesthetic`
+- 브라우저에 저장된 예전 작가 태그는 한 번만 새 기본으로 바꿈(`rough-art-base-v`). 「처음 값으로」로 네 칸 모두 되돌림
+- 작가 태그 칸은 아래 접힌 「화풍 태그 · 그림체」의 그림체 칸과 같은 값(어느 쪽을 고쳐도 같이 바뀜)
+- 컷 프롬프트(가운데)에서 앞 · 뒤에 이미 있는 태그는 뺌. 기본 화풍이 있으면 옛 「화풍 태그」 칸(`NAISTYLE`, webtoon · soft shading …)은 NovelAI에서 뺌(GPT에는 그대로)
+- NovelAI 품질 토글 태그(very aesthetic, masterpiece, no text)는 이미 있는 것은 다시 안 붙임(`no text`만 붙음)
+- 쓰이는 곳: NovelAI 컷 ② 초안 · ③ 완성 · 캐릭터 시트 · 인페인트 · 작화 시험 그림 · 복사본
+- 캐릭터 시트는 프롬프트가 바뀌어 다음 생성 때 정면부터 다시 그림
+- 실제 NovelAI로 그려 보지는 못함(요청 모양만 e2e로 확인)
+- 확인: e2e 「작화 단계」에 기본 프롬프트 순서 · 칸 4개 · 마무리 고치기 · 품질 태그 안 겹침 · 옛 화풍 태그 빼기 · 처음 값으로
