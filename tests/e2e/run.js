@@ -267,19 +267,19 @@ test('콘티 탭: 「프롬프트」는 숨김 · 기본은 그림 작업(§229)
   await ev(() => localStorage.setItem('rough-ct-tab', 'inpaint')); await p.reload(); await p.waitForTimeout(2000);
   assert(await ev(() => CT_TAB === 'inpaint'), '다른 탭은 기억함');
 }, {keepTab: true});
-test('사전: NovelAI와 맞는 것만 · NovelAI 문법으로(§212 · §227)', async ({p, ev}) => {
+test('사전: NovelAI와 맞는 것만 · NovelAI 문법으로 · 캐릭터 정보 없음(§212 · §227 · §230)', async ({p, ev}) => {
   await ev(() => showView('conti')); await p.waitForTimeout(400);
   await ev(() => { DW_OPEN.add('dict'); CT_TAB = 'info'; DW_DQ = ''; DW_DT = 'tag'; renderConti(); }); await p.waitForTimeout(200);
-  assert(await ev(() => { const t = [...document.querySelectorAll('#conti [data-sddt]')].map(b => b.dataset.sddt).join(); return t === 'tag,block,tone,neg,ban,nai,naitip' && !SD_DB.controlnet && !SD_DB.sdItems && !SD_DB.syntax && !SD_DB.kit.chara.adPos; }), '사전 탭은 NovelAI와 맞는 것만 · ControlNet·SD 항목·SD 문법·ADetailer 값은 DB에서도 지움');
+  assert(await ev(() => { const t = [...document.querySelectorAll('#conti [data-sddt]')].map(b => b.dataset.sddt).join(); return t === 'tag,tone,neg,ban,nai,naitip' && !SD_DB.controlnet && !SD_DB.sdItems && !SD_DB.syntax && !SD_DB.kit.chara.adPos; }), '사전 탭은 NovelAI와 맞는 것만 · ControlNet·SD 항목·SD 문법·ADetailer 값은 DB에서도 지움');
   assert(await ev(() => { const h = document.querySelector('#conti .dw-dtbl').innerHTML; return !/lora:|BREAK/.test(h) && /1\.2::smile::/.test(h) && !/\(smile:1\.2\)/.test(h); }), '태그 사전은 NovelAI 문법(1.2::태그::) · LoRA 줄 없음');
   await ev(() => { document.querySelector('#conti [data-sddt="nai"]').click(); DW_DQ = 'cowboy shot'; renderConti(); }); await p.waitForTimeout(200);
   assert(await ev(() => { const r = [...document.querySelectorAll('#conti .dw-dtbl tbody tr')]; return r.length === 1 && /무릎/.test(r[0].textContent) && !!r[0].querySelector('[data-sdcp="cowboy shot"]'); }), 'NovelAI 태그 탭 · 찾기 · 복사 칩');
   await ev(() => { document.querySelector('#conti [data-sddt="naitip"]').click(); DW_DQ = '프리셋'; renderConti(); }); await p.waitForTimeout(200);
   assert(await ev(() => document.querySelectorAll('#conti .dw-dtbl tbody tr').length === 2 && SD_DB.nai.tags.length > 300), 'NovelAI 팁 탭 · 추천 프리셋');
-  // 캐릭터 블록 고르기 → NovelAI 인물 프롬프트에 블록 얼굴
-  await ev(() => { DW_DQ = ''; DW_DT = 'tag'; CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}'); compute(false); renderConti(); }); await p.waitForTimeout(200);
-  const kb = await ev(() => { const s = document.querySelector('#conti [data-sdkitsel="준"]'); if (!s) return null; s.value = 'chara'; s.dispatchEvent(new Event('change', { bubbles: true })); const o = draftOpts(naiCuts()[0]); return { kit: SDBASE['준']?.kit, ch: (o.chars || []).map(c => c.prompt).join(' | '), info: !/SD 기본|WebUI/.test(document.querySelector('#conti .dw-info').textContent) }; });
-  assert(kb && kb.kit === 'chara' && /yellow eyes/.test(kb.ch) && !/lora:|\(yellow eyes:/.test(kb.ch) && kb.info, '캐릭터 블록 → 인물 프롬프트에 NovelAI 문법으로 ' + JSON.stringify(kb));
+  // §230 캐릭터 정보 없음: 캐릭터 블록 고르기 · 사전 캐릭터 블록 탭 · 캐릭터 전용 태그 줄 · 예전에 고른 블록도 프롬프트에 안 들어감
+  await ev(() => { DW_DQ = ''; DW_DT = 'tag'; CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}'); compute(false); SDBASE['준'] = { kit: 'chara' }; renderConti(); }); await p.waitForTimeout(200);
+  const kb = await ev(() => { const o = draftOpts(naiCuts()[0]); return { sel: !!document.querySelector('#conti [data-sdkitsel]'), eh: /캐릭터/.test(document.querySelector('#conti').textContent), ch: (o.chars || []).map(c => c.prompt).join(' | '), info: !/SD 기본|WebUI|캐릭터 블록/.test(document.querySelector('#conti .dw-info').textContent) }; });
+  assert(kb && !kb.sel && !kb.eh && !/yellow eyes|lavender/.test(kb.ch) && kb.info, '정보 탭에 캐릭터 정보 없음 · 블록은 프롬프트에 안 넣음 ' + JSON.stringify(kb));
   await ev(() => { delete SDBASE['준']; saveSdBase(); CT_TAB = 'prompt'; renderConti(); });
 });
 test('콘티 그림 작업: ② 초안(바로 그림) · ③ 완성(초안에서) 모두 NovelAI — 사전 고르기 · 결과 보고 조절하기(§225 · §227 · §228)', async ({p, ev}) => {

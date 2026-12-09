@@ -3371,7 +3371,7 @@ if(/[?&]import\b/.test(location.search))setTimeout(openRoughImport,800);
 // 러프 본체 9/9 — 콘티 「그림 작업」 탭: 글콘티 + 컷별 ② NovelAI 초안 → ③ NovelAI 완성(§228 ① 레퍼런스 단계 없앰). 식자·대사는 그림에 넣지 않음
 // - 이어서 하는 작업도 그대로: 지금 씬의 컷 글·Claude 컷 프롬프트·러프 불러오기 그림(IMG.rough)·컷 그림(IMG.cut)을 같은 자리에서 읽음
 // - 초안 = IMG.draft(NovelAI가 컷 프롬프트로 바로 그림 · 그림을 직접 넣어도 됨, 러프 불러오기 그림은 「러프 그림 쓰기」), 완성 = IMG.cut(편집 화면이 쓰는 컷 그림)
-// - 캐릭터 블록(SD 작업 DB의 캐릭터 블록 · rough/sd-db.js): 얼굴·의상·표정을 NovelAI 문법으로 바꿔 인물 프롬프트에 넣음(naiAdjust)
+// - §230 「정보」 탭에서 캐릭터 정보(캐릭터 블록 고르기 · 사전의 캐릭터 블록 탭 · 캐릭터 전용 태그 줄)를 뺌. 블록은 인물 프롬프트에 넣지 않음(kitOf = 없음)
 // §229 「프롬프트」 탭은 화면에서 숨김(코드는 남김) — 콘티는 그림 작업 · 인페인트 · 정보 탭만, 기본은 그림 작업
 const CT_TABS=[['draw','그림 작업'],['inpaint','인페인트'],['info','정보']];
 var CT_TAB='draw';try{const v=localStorage.getItem('rough-ct-tab');if(CT_TABS.some(t=>t[0]===v))CT_TAB=v}catch(_){}
@@ -3386,7 +3386,7 @@ function sdTags(s){return String(s||'').split(',').map(x=>x.trim()).filter(Boole
 const uniqTags=a=>{const s=new Set();return a.filter(t=>{const k=sdName(t);if(!k||s.has(k))return false;s.add(k);return true})};
 // ---------- SD 작업 DB(rough/sd-db.js) — 캐릭터 블록·톤·태그 사전(NovelAI로 바꿔 씀) ----------
 const SDK=()=>window.SD_DB||{};
-const kitOf=name=>{const k=SDBASE[name]?.kit;return k&&SDK().kit?.[k]||null};
+const kitOf=()=>null;  // §230 캐릭터 블록(캐릭터 블록) 안 씀 — 예전에 고른 값(SDBASE)이 남아 있어도 넣지 않음
 // 컷별 영역 추가 태그 {영역 이름: '태그, 태그'} — 앞뒤 쉼표는 정리
 function sdAddOf(i){const a=sdEdit(i,'sdadd')||{},o={};for(const k in a){const v=String(a[k]||'').trim().replace(/^,+|,+$/g,'').trim();if(v)o[k]=v}return o}
 const sdEdit=(i,f)=>{const k=cutIdxOf(state.panels[i]);return k<0?null:(SCENES[SCUR].pageEdits||[])[k]?.[f]??null};
@@ -3492,36 +3492,25 @@ function dwViewDraw(){const d=document.getElementById('dwview');if(!d||!DWV)retu
   d.querySelector('.dwv-cut.cur')?.scrollIntoView({block:'nearest',inline:'center'});d.querySelector('.dwv-x').focus({preventScroll:true})}
 const dwDet=(key,sum,body,open)=>`<details class="dw-det" data-dwdet="${esc(key)}"${(open&&!DW_SHUT.has(key))||DW_OPEN.has(key)?' open':''}><summary>${sum}</summary><div class="dw-detb">${body}</div></details>`;
 var DW_DT='tag',DW_DQ='';
-// §227 SD 사전은 NovelAI와 맞는 것만: 태그 사전 · 캐릭터 블록 · 톤 · 상황별 제외 태그 · 쓰지 말 태그 · NovelAI 태그 · NovelAI 팁 — 태그는 NovelAI 문법으로 보여 줌
-const SD_DTABS=[['tag','태그 사전'],['block','캐릭터 블록'],['tone','톤 보정'],['neg','상황별 제외 태그'],['ban','쓰지 말 태그'],['nai','NovelAI 태그'],['naitip','NovelAI 팁']];
+// §227 · §230 사전: 태그 사전 · 톤 · 상황별 제외 태그 · 쓰지 말 태그 · NovelAI 태그 · NovelAI 팁 — 태그는 NovelAI 문법으로 보여 줌
+const SD_DTABS=[['tag','태그 사전'],['tone','톤 보정'],['neg','상황별 제외 태그'],['ban','쓰지 말 태그'],['nai','NovelAI 태그'],['naitip','NovelAI 팁']];
 // (태그:1.2) → 1.2::태그:: (가중치 범위 0.6~0.8도) · LoRA·BREAK는 빼기
 const naiTxt=s=>String(s||'').replace(/<lora:[^>]+>/gi,'').replace(/\bBREAK\b/g,',').replace(/\(((?:[^():]|\([^()]*\))+):([\d.]+(?:~[\d.]+)?)\)/g,'$2::$1::').replace(/\s*,\s*(,\s*)+/g,', ').replace(/^\s*,\s*|\s*,\s*$/g,'').trim();
-function sdDictRows(){const D=SDK(),K=Object.values(D.kit||{})[0]||{},cp=t=>{t=naiTxt(t);return t?`<code class="dw-cp" data-sdcp="${esc(t)}" title="눌러서 복사">${esc(t)}</code>`:''};
+function sdDictRows(){const D=SDK(),cp=t=>{t=naiTxt(t);return t?`<code class="dw-cp" data-sdcp="${esc(t)}" title="눌러서 복사">${esc(t)}</code>`:''};
+  if(!SD_DTABS.some(t=>t[0]===DW_DT))DW_DT='tag';
   switch(DW_DT){
-    case'tag':return{h:['분류','태그','효과','쓰는 이유','주의'],r:(D.dict||[]).map(d=>[d[0],cp(d[1]),d[2],d[3],d[4]])};
-    case'block':return{h:['블록','프롬프트','제외 태그에 추가','메모'],r:[['얼굴',cp(K.face),'',K.faceNote||''],...(K.faceParts||[]).map(f=>['얼굴 · '+f[0],cp(f[1]),'',f[2]]),
-      ...Object.values(K.expr||{}).map(e=>['표정 · '+e.label,cp(e.pos),cp(e.neg),e.note||'']),['의상 · 상반신',cp(K.costume?.upper),'',''],['의상 · 허리까지(뒤에 추가)',cp(K.costume?.waist),'',''],['의상 · 전신 상세',cp(K.costume?.full),'',''],
-      ...(K.costumeParts||[]).map(c=>['의상 · '+c[0],cp(c[1]),'',c[2]]),...(K.costumeFix||[]).map(c=>['의상 · '+c[0],cp(c[1]),cp(c[2]),c[3]]),
-      ...(D.props||[]).map(p=>['소품 · '+p[0],cp(p[1]),cp(p[2]),p[3]]),...(D.still?.targets||[]).map(t=>['정물·배경 · '+t[0],cp(t[1]),cp(t[2]),'']),
-      ['인페인트 · 눈',cp(K.inpaint?.eye),'','인페인트 탭 「눈」'],['인페인트 · 입',cp(K.inpaint?.mouth),'','인페인트 탭 「입」'],['인페인트 · 목',cp(K.inpaint?.neck),'','인페인트 탭 「목 이음새」'],
-      ...(K.exprTips||[]).map(t=>['표정 조절','','',t]),...(K.rules||[]).map(t=>['원칙','','',t])]};
-    case'tone':return{h:['톤','프롬프트에 추가','제외 태그에 추가','메모'],r:Object.values(D.tone||{}).map(t=>[t.label,cp((t.posAdd||[]).join(', ')),cp((t.negAdd||[]).join(', ')),t.note||''])};
-    case'neg':return{h:['상황','제외 태그 맨 앞에 추가','빼기'],r:(D.situNeg||[]).map(n=>[n[0],cp(n[1]),n[2]])};
-    case'ban':return{h:['쓰지 말 태그','생기는 문제','대신 쓸 것'],r:[...(D.banned||[]).map(b=>[esc(b[0]),b[1],b[2]?cp(b[2]):'빼기']),['원칙',D.principle||'','']]};
+    case'tag':return{h:['분류','태그','효과','쓰는 이유','주의'],r:(D.dict||[]).filter(d=>!d.some(c=>/캐릭터/.test(String(c)))).map(d=>[d[0],cp(d[1]),d[2],d[3],d[4]])};
     case'nai':return{h:['분류','태그','효과'],r:(D.nai?.tags||[]).map(t=>[t[0],cp(t[1]),t[2]])};
     case'naitip':{const P=D.nai?.presets||{};return{h:['영역','항목','내용'],r:[...(D.nai?.parts||[]).map((x,i)=>['그림체 4요소',String(i+1),x]),['추천 프리셋','퀄리티(프롬프트 끝)',cp(P.pos)],['추천 프리셋','제외 태그',cp(P.neg)],...(D.nai?.tips||[]).map(x=>x)]}}
   }return{h:[],r:[]}}
 function sdDictView(){const {h,r}=sdDictRows(),q=DW_DQ.trim().toLowerCase(),plain=s=>String(s).replace(/<[^>]+>/g,''),rows=q?r.filter(x=>x.some(c=>plain(c).toLowerCase().includes(q))):r;
   return `<div class="dw-dict"><div class="dw-dtabs" role="tablist">${SD_DTABS.map(([k,t])=>`<button type="button" class="dw-chip" data-sddt="${k}" aria-pressed="${DW_DT===k}">${t}</button>`).join('')}</div>
-    <input class="dw-dq" type="search" data-sddq value="${esc(DW_DQ)}" placeholder="찾기 (예: smirk, 손, 미소)" aria-label="사전 찾기"><p class="dw-note">${rows.length}줄 · 태그를 누르면 복사돼요(NovelAI 문법) · ${esc(SDK().src||'')}</p>
+    <input class="dw-dq" type="search" data-sddq value="${esc(DW_DQ)}" placeholder="찾기 (예: smirk, 손, 미소)" aria-label="사전 찾기"><p class="dw-note">${rows.length}줄 · 태그를 누르면 복사돼요(NovelAI 문법)</p>
     <div class="dw-tblw"><table class="dw-tbl dw-dtbl"><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(x=>`<tr>${x.map(c=>`<td>${/^<code/.test(String(c))?c:esc(String(c||''))}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${h.length}">찾는 줄이 없어요</td></tr>`}</tbody></table></div></div>`}
-// 「정보」 탭: 캐릭터 블록(얼굴·의상·표정을 NovelAI 인물 프롬프트에) · 사전
-function drawInfoView(L){const sc=SCENES[SCUR],names=[...new Set(L.flatMap(x=>(x.o.layerCast||[]).map(c=>c.name)))],kits=Object.entries(SDK().kit||{});
-  const rows=names.map(nm=>`<label class="dw-base"><b>${esc(nm)}</b><select data-sdkitsel="${esc(nm)}" aria-label="${esc(nm)} 캐릭터 블록"><option value="">블록 안 씀 · 설정집 외형 태그</option>${kits.map(([k,K])=>`<option value="${esc(k)}"${SDBASE[nm]?.kit===k?' selected':''}>${esc(K.name)} 블록</option>`).join('')}</select></label>`).join('')||'<p class="dw-note">이 씬에 나오는 인물이 없어요</p>';
-  const base=`<p class="dw-note">블록을 고른 인물은 컷마다 블록의 얼굴·의상(화면 범위별)·표정을 NovelAI 문법으로 바꿔 인물 프롬프트에 넣어요. 안 고르면 설정집 외형 태그만 써요.</p>${rows}`;
-  const nb=names.filter(nm=>kitOf(nm)).length;
-  return `<div class="ct-head"><div class="ct-hrow"><h2 data-work>정보</h2></div><p class="ct-sub">${esc(sc.title||'제목 없는 씬')} · 캐릭터 블록 · 사전</p></div>
-    <div class="dw-panels dw-info">${dwDet('base',`<b>캐릭터 블록</b><span>${nb}/${names.length}명</span>`,base,true)}${SDK().dict?dwDet('dict',`<b>사전</b><span>태그 ${SDK().dict.length}개 · 캐릭터 블록 · 톤 · NovelAI 태그 · NovelAI 팁</span>`,sdDictView()):''}</div>`}
+// 「정보」 탭: 사전(§230 캐릭터 블록 · 캐릭터 정보는 뺌)
+function drawInfoView(L){const sc=SCENES[SCUR],D=SDK(),nd=(D.dict||[]).filter(d=>!d.some(c=>/캐릭터/.test(String(c)))).length;
+  return `<div class="ct-head"><div class="ct-hrow"><h2 data-work>정보</h2></div><p class="ct-sub">${esc(sc.title||'제목 없는 씬')} · 사전</p></div>
+    <div class="dw-panels dw-info">${D.dict?dwDet('dict',`<b>사전</b><span>태그 ${nd}개 · 톤 · NovelAI 태그 · NovelAI 팁</span>`,sdDictView(),true):''}</div>`}
 function drawView(L){const sc=SCENES[SCUR],n=L.length;
   const nD=L.filter(x=>dImg(x.i,'draft')).length,nF=L.filter(x=>dImg(x.i,'final')).length,pct=Math.round(nF/n*100);
   const todoD=L.filter(x=>!dImg(x.i,'draft')&&!dImg(x.i,'final')).length,todoF=L.filter(x=>dImg(x.i,'draft')&&!dImg(x.i,'final')).length;
@@ -3568,7 +3557,6 @@ function drawView(L){const sc=SCENES[SCUR],n=L.length;
   el.addEventListener('dragleave',e=>e.target.closest('[data-dslot]')?.classList.remove('over'));
   el.addEventListener('drop',e=>{const s=e.target.closest('[data-dslot]');if(!s)return;e.preventDefault();e.stopPropagation();s.classList.remove('over');const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));if(f)drawAttach(f,s.dataset.dslot)});
   el.addEventListener('change',e=>{const t=e.target;if(t.matches('[data-dwbulk]')){drawBulkSketch(t.files);t.value='';return}
-    if(t.matches('[data-sdkitsel]')){const nm=t.dataset.sdkitsel,v=t.value;if(v)SDBASE[nm]={kit:v};else delete SDBASE[nm];saveSdBase();DW_OPEN.add('base');renderConti();toast(v?`${nm}: ${SDK().kit[v].name} 블록의 얼굴·의상·표정을 NovelAI 프롬프트에 넣어요`:`${nm}: 블록을 안 써요 · 설정집 외형 태그만`,2600);return}  // §227
     if(t.matches('[data-sdopt]')){const i=+t.dataset.sdopt,v=t.value,f=t.dataset.f;CT_CUR=i;setSdEdit(i,f,v==='__auto'||(/tone$/.test(f)&&!v)?null:v);if(/^nai/.test(f)&&dImg(i,'draft'))DW_ADJ.add(i);renderConti();return}
     if(t.matches('[data-ctf],[data-ctfit]')&&CT_TAB==='draw'){const i=+t.closest('.ct-edit')?.dataset.i;if(i>=0&&dImg(i,'draft')){DW_ADJ.add(i);renderConti()}}
   });
