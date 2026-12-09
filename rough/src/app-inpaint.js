@@ -31,8 +31,8 @@ async function inpUpscale(k){if(INP.busy||!INP.img)return;
     INP.img=im;INP.res=[{im,url,blob,dn:`×${k}`}];INP.pick=0;INP.basek=undefined;INP.up=Math.round((INP.up||1)*k*100)/100;
     toast(`×${k}로 키웠어요 · ${INP.w}×${INP.h} · 「컷으로 내보내기」로 컷 그림에, 이어서 칠하면 키운 그림 위에 인페인트`,3200)}
   catch(e){toast(e.message,4500)}finally{INP.busy=false;renderConti()}}
-// 이 컷의 원본 그림: ③ 완성(콘티 컷 그림)
-// §202 직접 넣은 그림(INP.file · 컷 id별 · 이 창에서만)이 있으면 그것을 먼저 — ③이 없는 컷도 인페인트
+// 이 컷의 원본 그림: 그림 작업에서 고른 그림(콘티 컷 그림)
+// §202 직접 넣은 그림(INP.file · 컷 id별 · 이 창에서만)이 있으면 그것을 먼저 — 고른 그림이 없는 컷도 인페인트
 INP.file={};const inpFileKey=i=>cutId(SCENES[SCUR].id,i);
 const inpSrcOf=i=>{const u=INP.file[inpFileKey(i)];if(u)return u;const f=dImg(i,'final');return f?{rec:f,kind:'final'}:null};
 const inpCuts=()=>naiCuts().filter(x=>inpSrcOf(x.i));
@@ -56,7 +56,7 @@ async function inpPick(i){if(INP.busy)return;const s=inpSrcOf(i);if(!s)return;CT
 function inpView(L){const C=inpCuts(),A=naiCuts();
   if(!A.length)return '<p class="empty">컷이 없어요 · 씬에서 컷을 먼저 만들어 주세요</p>';
   if(!C.length){const j=(A.find(x=>x.i===CT_CUR)||A[0]).i;return `<section class="inp" aria-label="콘티 인페인트">${inpFileInput}
-    <div class="inp-drop" data-inpdrop><b>인페인트할 그림이 없어요</b><p>「그림 작업」에서 ③ 완성을 만들거나, 고칠 그림을 바로 넣어 주세요 · 끌어 놓기 · Ctrl+V도 돼요</p>
+    <div class="inp-drop" data-inpdrop><b>인페인트할 그림이 없어요</b><p>「그림 작업」에서 그림을 그리거나, 고칠 그림을 바로 넣어 주세요 · 끌어 놓기 · Ctrl+V도 돼요</p>
       <label class="inp-to"><span>넣을 컷</span><select data-inpaddto aria-label="그림을 넣을 컷">${A.map(q=>`<option value="${q.i}"${q.i===j?' selected':''}>${q.i+1}번 컷</option>`).join('')}</select></label>${inpAddBtn(j,'그림 넣기')}</div></section>`}
   if(INP.i<0||!inpSrcOf(INP.i)){const j=C.find(x=>x.i===CT_CUR)||C[0];setTimeout(()=>{if(INP.i<0||!inpSrcOf(INP.i))inpPick(j.i)});return '<p class="empty">그림을 여는 중…</p>'}
   const i=INP.i,x=naiCuts().find(q=>q.i===i);
@@ -123,10 +123,10 @@ const inpGo=()=>inpGoNai();
 async function inpCompose(base,im){const W=INP.w,H=INP.h,o=document.createElement('canvas');o.width=W;o.height=H;const g=o.getContext('2d');g.drawImage(base,0,0,W,H);
   const t=document.createElement('canvas');t.width=W;t.height=H;const h=t.getContext('2d');h.drawImage(im,0,0,W,H);h.globalCompositeOperation='destination-in';h.filter=INP.blur?`blur(${INP.blur/2}px)`:'none';h.drawImage(INP.mask,0,0);
   g.drawImage(t,0,0);const blob=await new Promise(ok=>o.toBlob(ok,'image/png')),url=URL.createObjectURL(blob),out=await inpLoadImg(url);return{im:out,url,blob}}
-// 콘티(③ 컷 그림)에 넣기 — 원본 크기 PNG를 record.orig로, 화면 그림은 줄여서 · 넣기 전 그림은 기억해서 되돌리기
+// 콘티(고른 컷 그림)에 넣기 · §244 후보에도 넣음 — 원본 크기 PNG를 record.orig로, 화면 그림은 줄여서 · 넣기 전 그림은 기억해서 되돌리기
 async function inpApply(){const R=INP.res[INP.pick];if(!R)return;const i=INP.to??INP.i,old=dImg(i,'final');if(i!==INP.i&&old&&!confirm(`${i+1}번 컷 그림을 이 결과로 바꿀까요? (내보내기 전 그림은 「되돌리기」로 돌릴 수 있어요)`))return;
   INP.prev=old?{...old}:{none:true};const f=new File([R.blob],`cut-${i+1}-inpaint.png`,{type:'image/png'});const up=INP.up?Math.round((INP.src?.rec?.up||1)*INP.up*100)/100:old?.up;f.naiOrig={w:INP.w,h:INP.h,...(up?{up}:{})};
-  await attachCut(f,i);delete INP.file[inpFileKey(i)];if(typeof rerenderCuts==='function')rerenderCuts();toast(`${i+1}번 컷으로 내보냈어요 · ${INP.w}×${INP.h} · 그림 작업 ③ · 편집 화면에서 써요`,3000);INP.sent=i;INP.prevAt=i;if(i!==INP.i){INP.to=null;renderConti();return}
+  if(typeof addCand==='function'){f.naiFrom='inpaint';await addCand(i,f,{from:'inpaint'})}else await attachCut(f,i);delete INP.file[inpFileKey(i)];if(typeof rerenderCuts==='function')rerenderCuts();toast(`${i+1}번 컷으로 내보냈어요 · ${INP.w}×${INP.h} · 그림 작업 후보에도 넣었어요 · 편집 화면에서 써요`,3000);INP.sent=i;INP.prevAt=i;if(i!==INP.i){INP.to=null;renderConti();return}
   const s=inpSrcOf(i);INP.src=s;INP.img=R.im;INP.res=[];INP.pick=-1;INP.basek=undefined;INP.strokes=[];INP.redo=[];inpRedrawMask();renderConti()}
 async function inpRevert(){const p=INP.prev,i=INP.prevAt??INP.i;if(!p)return;if(!confirm(`${i+1}번 컷 그림을 내보내기 전으로 되돌릴까요?`))return;
   const id=cutId(SCENES[SCUR].id,i);if(p.none){delete IMG.cut[id];idb.del(id)}else{IMG.cut[id]=p;await idb.put(p)}INP.prev=null;INP.sent=null;if(typeof rerenderCuts==='function')rerenderCuts();if(i!==INP.i){renderConti();toast('되돌렸어요');return}const j=i;INP.i=-1;await inpPick(j);toast('되돌렸어요')}

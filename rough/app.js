@@ -1,5 +1,5 @@
 // 자동 생성: tools/build_app.py — 고치지 말고 rough/src/의 조각을 고친 뒤 다시 만드세요
-// src/app-core.js → src/app-setbook.js → src/app-scene.js → src/app-edit.js → src/app-edit2.js → src/app-views.js → src/app-layers.js → src/app-import.js → src/app-draw.js → src/app-naifin.js → src/app-inpaint.js → src/app-ko.js → src/app-art.js
+// src/app-core.js → src/app-setbook.js → src/app-scene.js → src/app-edit.js → src/app-edit2.js → src/app-views.js → src/app-layers.js → src/app-import.js → src/app-draw.js → src/app-vis.js → src/app-naifin.js → src/app-inpaint.js → src/app-ko.js → src/app-art.js
 // 러프 툴 본체 1/6 — 공통: 계산·읽기·표·메뉴·그리기·식자·참고 이미지·프롬프트 내보내기
 // 원본 조각: tools/build_app.py가 6개를 순서대로 이어 rough/app.js를 만듦(사이트는 app.js 하나를 실음 — 조각끼리 불러올 때 서로 부르는 곳이 많아 따로 싣지 않음)
 // UX 시안(docs/ux-brief-plan.md): 기본은 채택안 C(컷 우선). ?ux=A(예전 화면) · B(문구 정리)는 사람 확인이 끝날 때까지 비교용으로 남김
@@ -630,7 +630,7 @@ slotsEl.forEach(el=>{
 document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));if(!f)return;e.preventDefault();if(target&&target.kind==='dslot'&&typeof drawAttach==='function'){drawAttach(f,target.key);return}if(VIEW==='layout'&&!(target&&(target.kind==='cut'||target.kind==='char'))&&CT_CUR>=0)target={kind:'cut',key:String(CT_CUR)};if(VIEW==='layout'&&!(target&&(target.kind==='cut'||target.kind==='char'))){toast('그림을 넣을 컷의 \'전체 복사\'를 먼저 누르거나 컷을 골라 주세요');return}if(target&&target.kind==='cut'){attachCuts([f],+target.key);return}attach(f,target||{kind:'scene',key:'__new'})});
 try{showUnder=localStorage.getItem('rough-under')!=='0'}catch(_){}$('#under').setAttribute('aria-pressed',showUnder);
 $('#under').onclick=()=>{showUnder=!showUnder;$('#under').setAttribute('aria-pressed',showUnder);try{localStorage.setItem('rough-under',showUnder?'1':'0')}catch(_){}render()};
-idb.all().then(rows=>{for(const r of rows){if(r.kind==='char')IMG.char[r.name]=r;else if(r.kind==='layerbg')IMG.lybg[r.id]=r;else if(r.kind==='rough')IMG.rough[r.id]=r;else if(r.kind==='draft')IMG.draft[r.id]=r;else if(r.kind==='sketch')idb.del(r.id);  // §233 ① 레퍼런스(스케치)는 §228에서 없앰 — 남은 그림 지움
+idb.all().then(rows=>{for(const r of rows){if(r.kind==='char')IMG.char[r.name]=r;else if(r.kind==='layerbg')IMG.lybg[r.id]=r;else if(r.kind==='rough')IMG.rough[r.id]=r;else if(r.kind==='draft'){if(!r.list){const c={cid:'d'+r.id.length+Date.now().toString(36),src:r.src,w:r.w,h:r.h,from:'draw'};if(r.orig instanceof Blob){c.orig=r.orig;c.ow=r.ow;c.oh=r.oh}r.list=r.src?[c]:[];delete r.src;delete r.orig;idb.put(r)}IMG.draft[r.id]=r}  // §244 예전 ② 초안 한 장 → 후보 목록의 첫 장else if(r.kind==='sketch')idb.del(r.id);  // §233 ① 레퍼런스(스케치)는 §228에서 없앰 — 남은 그림 지움
   
   // 예전에 레이어 배경을 한 컷 그림 자리에 넣었던 것은 레이어 배경 자리로 옮김(한 컷 그림과 따로)
   else if(r.kind==='cutimg'&&'layerBg' in r){const o={...r,id:r.id.replace(/^cut:/,'lyb:'),kind:'layerbg'};IMG.lybg[o.id]=o;idb.put(o);idb.del(r.id)}
@@ -3371,9 +3371,9 @@ function rimpInput(e){if(e.target.matches('input[data-f],textarea[data-f]'))rimp
 document.addEventListener('click',e=>{if(e.target.closest('[data-act="roughimp"]'))openRoughImport()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#rimp')?.hidden&&!document.querySelector('dialog[open]'))closeRoughImport()});
 if(/[?&]import\b/.test(location.search))setTimeout(openRoughImport,800);
-// 러프 본체 9/9 — 콘티 「그림 작업」 탭: 글콘티 + 컷별 ② NovelAI 초안 → ③ NovelAI 완성(§228 ① 레퍼런스 단계 없앰). 식자·대사는 그림에 넣지 않음
+// 러프 본체 9/9 — 콘티 「그림 작업」 탭: 글콘티 + 컷마다 NovelAI 「그리기」 → 후보에서 고르기 → 「다듬기」(§244 ② 초안 · ③ 완성을 합침). 식자·대사는 그림에 넣지 않음
 // - 이어서 하는 작업도 그대로: 지금 씬의 컷 글·Claude 컷 프롬프트·러프 불러오기 그림(IMG.rough)·컷 그림(IMG.cut)을 같은 자리에서 읽음
-// - 초안 = IMG.draft(NovelAI가 컷 프롬프트로 바로 그림 · 그림을 직접 넣어도 됨, 러프 불러오기 그림은 「러프 그림 쓰기」), 완성 = IMG.cut(편집 화면이 쓰는 컷 그림)
+// - 후보 = IMG.draft[draftId] 목록(list, 최근 6장 · 그린 그림 · 다듬은 그림 · 넣은 그림 · 러프), 고른 그림 = IMG.cut(편집 화면이 쓰는 컷 그림). 예전 초안 한 장은 불러올 때 첫 후보로 옮김
 // - §231 예전 캐릭터 작업 가이드 데이터(캐릭터 블록 · 표정 · 톤 · 태그 사전)는 모두 지움 — 인물 프롬프트는 설정집 외형 태그만
 // §229 「프롬프트」 탭은 화면에서 숨김(코드는 남김) — 콘티는 그림 작업 · 인페인트 · 정보 탭만, 기본은 그림 작업
 const CT_TABS=[['draw','그림 작업'],['inpaint','인페인트'],['info','정보']];
@@ -3404,13 +3404,26 @@ function runAllHtml(){const r=RUN_ALL.nai;if(!r)return'';const pc=Math.round(r.k
   return `<div class="ct-progw dw-allbar"><b>${t}</b><div class="ct-prog" role="progressbar" aria-label="${t}" aria-valuemin="0" aria-valuemax="${r.n}" aria-valuenow="${r.k}"><i style="width:${pc}%"></i></div><span>${r.k}/${r.n}컷${r.cur!=null?` · 지금 ${r.cur+1}번 컷`:''}</span></div>`}
 
 // ---------- 그림 칸 ----------
-const dImg=(i,kind)=>{const sid=SCENES[SCUR].id;return kind==='draft'?IMG.draft[draftId(sid,i)]:cutImg(SCUR,i,state.panels[i])};
-async function drawAttach(file,key,auto){const [i,kind]=String(key).split('|');const n=+i;if(!file||!file.type.startsWith('image/'))return;
-  if(kind==='final'){await attachCuts([file],n);renderConti();return}
-  const im=await shrink(file,1216),sid=SCENES[SCUR].id,id=draftId(sid,n),o={...im,id,kind,idx:n};if(kind==='draft'&&file.naiOrig){o.orig=file;o.ow=file.naiOrig.w;o.oh=file.naiOrig.h}
-  IMG.draft[id]=o;idb.put(o);renderConti();
-  if(auto!==false)toast(`${n+1}번 컷 초안을 넣었어요 · 「③ 완성」으로 다듬어요`)}
-// 그림을 NovelAI 크기(64 배수) 캔버스에 맞춰 넣은 PNG(흰 여백) — ③ 완성 img2img 바탕 그림
+const dImg=(i,kind)=>kind==='draft'?candsOf(i)[0]||null:cutImg(SCUR,i,state.panels[i]);  // 'draft' = 가장 새 후보(예전 이름)
+// §244 후보: 컷마다 최근 CAND_MAX장 · 새 그림이 들어오면 바로 고름(편집이 쓰는 IMG.cut으로) · 다른 후보를 누르면 그걸로 바꿈
+const CAND_MAX=6;
+const candRec=i=>IMG.draft[draftId(SCENES[SCUR].id,i)];
+const candsOf=i=>candRec(i)?.list||[];
+const pickedOf=i=>IMG.cut[cutId(SCENES[SCUR].id,i)]||null;
+// 후보 줄: 고른 그림이 후보에 없으면(예전 완성 · 인페인트 · 편집에서 넣은 그림) 맨 앞에 「지금 그림」으로
+function candItems(i){const L=candsOf(i).slice(),pk=pickedOf(i);if(pk&&!L.some(c=>c.cid===pk.cid))L.unshift({cid:'__cur',src:pk.src,from:pk.from||'file',seed:pk.seed});return L}
+const isPicked=(i,c)=>{const pk=pickedOf(i);return !!pk&&(c.cid==='__cur'||(!!pk.cid&&pk.cid===c.cid))};
+async function addCand(i,file,meta={}){const p=state.panels[i];if(!p||!file||!file.type.startsWith('image/'))return null;const im=await shrink(file,1380),sid=SCENES[SCUR].id,id=draftId(sid,i);
+  const c={cid:Date.now().toString(36)+Math.random().toString(36).slice(2,6),src:im.src,w:im.w,h:im.h,from:meta.from||'file',at:Date.now()};for(const k of ['seed','str','base'])if(meta[k]!=null)c[k]=meta[k];if(file.naiOrig){c.orig=file;c.ow=file.naiOrig.w;c.oh=file.naiOrig.h;if(file.naiOrig.up)c.up=file.naiOrig.up}
+  const r=IMG.draft[id]||{id,kind:'draft',idx:i,list:[]};r.list=[c,...(r.list||[])].slice(0,CAND_MAX);IMG.draft[id]=r;await idb.put(r);await pickCand(i,c.cid,true);return c}
+async function pickCand(i,cid,quiet){const c=candsOf(i).find(x=>x.cid===cid),p=state.panels[i];if(!c||!p)return;const sid=SCENES[SCUR].id,o={id:cutId(sid,i),kind:'cutimg',scene:sid,idx:i,sig:p.key,src:c.src,w:c.w,h:c.h,cid:c.cid,from:c.from};
+  for(const k of ['seed','str','base'])if(c[k]!=null)o[k]=c[k];if(c.orig instanceof Blob){o.orig=c.orig;o.ow=c.ow;o.oh=c.oh;if(c.up)o.up=c.up}
+  IMG.cut[o.id]=o;await idb.put(o);if(typeof rerenderCuts==='function')rerenderCuts();if(VIEW==='layout')renderConti();if(DWV)dwViewDraw();if(!quiet)toast(`${i+1}번 컷 그림을 바꿨어요 · 편집 화면도 이 그림을 써요`,2000)}
+async function delCand(i,cid){const r=candRec(i);if(!r)return;r.list=r.list.filter(x=>x.cid!==cid);if(r.list.length)await idb.put(r);else{delete IMG.draft[r.id];idb.del(r.id)}renderConti()}
+// 그림 칸에 넣기(파일 · 끌어 놓기 · 붙여넣기) — 예전 키 'i|draft'·'i|final'도 같은 후보로
+async function drawAttach(file,key,auto){const n=+String(key).split('|')[0];if(!file||!file.type.startsWith('image/'))return;
+  await addCand(n,file,{from:file.naiFrom||'file'});if(auto!==false&&!file.naiFrom)toast(`${n+1}번 컷에 그림을 넣었어요 · 「다듬기」로 NovelAI가 다듬어요`)}
+// 그림을 NovelAI 크기(64 배수) 캔버스에 맞춰 넣은 PNG(흰 여백) — 다듬기 img2img 바탕 그림
 async function imgBase(src,w,h){const im=await new Promise((ok,no)=>{const x=new Image();x.onload=()=>ok(x);x.onerror=no;x.src=src});const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);
   const k=Math.min(w/im.naturalWidth,h/im.naturalHeight),iw=im.naturalWidth*k,ih=im.naturalHeight*k;g.drawImage(im,(w-iw)/2,(h-ih)/2,iw,ih);return c.toDataURL('image/png').split(',')[1]}
 const draftDim=x=>[x.o.size.w,x.o.size.h];
@@ -3429,7 +3442,7 @@ const naiUniq=a=>{const s=new Set();return a.filter(t=>{const n=nName(t);if(!n||
 function naiAdjust(x,opts){opts.prompt=naiUniq(tagList(opts.prompt)).join(', ');opts.negative=naiUniq(tagList(String(opts.negative||'').replace(/\n/g,','))).join(', ');return opts}
 var DW_ADJ=new Set();  // 조절을 바꾼 뒤 아직 다시 안 만든 컷
 // Claude 추론은 GPT 초안 단계에서 한 번만: 기존 컷 프롬프트 생성(규칙 해석 + DB 근거 → Claude)을 모든 컷 NovelAI 방식으로 돌려 태그를 받음
-// 그 뒤 ② 초안 · ③ 완성은 이 결과를 가공만 함(추론 없음)
+// 그 뒤 그리기 · 다듬기는 이 결과를 가공만 함(추론 없음)
 var DW_INFER=false,DW_INFER_FAIL='';
 const drawSig=()=>SCENES[SCUR].id+':'+sigOf(naiPayload());
 function drawAiState(){const ai=ainFor(),idx=state.panels.map((p,i)=>i);if(!ai)return{need:true,why:'none'};if(ai.stale)return{need:true,why:'stale',at:ai.at};
@@ -3441,42 +3454,44 @@ async function drawInfer(then,force){const A=drawAiState();if(!force&&!A.need)re
   const part=!force&&A.why==='gpt'?[...A.miss].sort((a,b)=>a-b):null;
   const ok=await naiRefine({gen:'nai',merge:true,then,only:part?part.map(i=>i+1):null});
   DW_INFER=false;if(!ok){DW_INFER_FAIL=drawSig();toast('Claude 추론을 못 했어요 · 한 번 더 누르면 규칙 초안 프롬프트로 만들어요',3200)}else DW_INFER_FAIL='';renderConti();return ok}
-// §227 ② 초안 · ③ 완성 모두 NovelAI(app-naifin.js naiFin) — 예전 이름은 그대로 둠
-const drawDraft=(i,noInfer)=>naiFin(i,noInfer,'draft'),drawDraftAll=()=>naiFinAll('draft');
-// 「이 컷 수정」에서: 요청·바꾼 값으로 그 컷만 Claude가 다시 읽고 ② 초안 다시
+// §227 · §244 그리기 · 다듬기 모두 NovelAI(app-naifin.js naiFin) — 예전 이름은 그대로 둠
+const drawDraft=(i,noInfer)=>naiFin(i,noInfer,'draw'),drawDraftAll=()=>naiFinAll('draw');
+// 「이 컷 수정」에서: 요청·바꾼 값으로 그 컷만 Claude가 다시 읽고 다시 그리기
 async function drawRegenCut(i,req){setCtNote(i,req);if(needKey()){openKey(()=>drawRegenCut(i,req));return}if(DW_INFER||naiBusy){toast('Claude가 이미 컷 글을 읽는 중이에요 · 끝나면 다시 눌러 주세요',2600);return}
   DW_INFER=true;renderConti();
   const ok=await naiRefine({gen:'nai',merge:true,only:[i+1],why:'작가가 이 컷을 다시 짜 달라고 했다(요청은 컷의 note).',then:()=>drawRegenCut(i,req)});DW_INFER=false;renderConti();if(ok)await drawDraft(i,true)}
-async function drawUseRough(i){const r=IMG.rough[roughId(SCENES[SCUR].id,i)];if(!r)return;const b=await (await fetch(r.src)).blob();await drawAttach(new File([b],`cut-${i+1}-rough.png`,{type:b.type||'image/png'}),`${i}|draft`)}
-async function drawBulkDraft(files){const fs=[...files].filter(f=>f.type.startsWith('image/')).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));const n=state.panels.length;let k=0;
-  for(const f of fs){while(k<n&&dImg(k,'draft'))k++;if(k>=n)break;await drawAttach(f,`${k}|draft`,false);k++}toast(`초안 ${Math.min(fs.length,n)}장을 빈 컷에 넣었어요 · 「모든 컷 완성」을 누르면 차례로 다듬어요`,2600)}
+async function drawUseRough(i){const r=IMG.rough[roughId(SCENES[SCUR].id,i)];if(!r)return;const b=await (await fetch(r.src)).blob();const f=new File([b],`cut-${i+1}-rough.png`,{type:b.type||'image/png'});f.naiFrom='rough';await drawAttach(f,`${i}|cand`);toast(`${i+1}번 컷에 러프 그림을 넣었어요 · 「다듬기」로 NovelAI가 다듬어요`)}
+async function drawBulkDraft(files){const fs=[...files].filter(f=>f.type.startsWith('image/')).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));const n=state.panels.length;let k=0,m=0;
+  for(const f of fs){while(k<n&&pickedOf(k))k++;if(k>=n)break;await drawAttach(f,`${k}|cand`,false);k++;m++}toast(`그림 ${m}장을 그림이 없는 컷에 넣었어요 · 「모든 컷 다듬기」를 누르면 차례로 다듬어요`,2600)}
 
 // ---------- 화면 ----------
 var DW_OPEN=new Set(),DW_SHUT=new Set();  // 펼친·접은 칸(다시 그려도 유지)
-// §190 크게 보기 — 컷마다 ② 초안 · ③ 완성을 화면 가득. ←→ 단계(끝에서 다음·이전 컷으로) · ↑↓·J K 컷 · 1 2 단계 · Esc 닫기
-const DWV_K=[['draft','② 초안'],['final','③ 완성']];
+// §190 · §244 크게 보기 — 컷마다 후보를 화면 가득. ←→ 후보(끝에서 다음·이전 컷으로) · ↑↓·J K 컷 · 1~6 후보 · Enter 이 그림 고르기 · Esc 닫기
 var DWV=null;
-function dwViewList(){return naiCuts().map(x=>x.i).filter(i=>DWV_K.some(([k])=>dImg(i,k)))}
-function dwViewOpen(i,k){const L=dwViewList();if(!L.length){toast('아직 크게 볼 그림이 없어요');return}
-  if(!L.includes(i))i=L.find(n=>n>=i)??L[L.length-1];if(!k||!dImg(i,k))k=[...DWV_K].reverse().find(([q])=>dImg(i,q))[0];
+function dwViewList(){return naiCuts().map(x=>x.i).filter(i=>candItems(i).length)}
+const dwvCur=i=>{const C=candItems(i);return (C.find(c=>isPicked(i,c))||C[0]).cid};
+function dwViewOpen(i,cid){const L=dwViewList();if(!L.length){toast('아직 크게 볼 그림이 없어요');return}
+  if(!L.includes(i))i=L.find(n=>n>=i)??L[L.length-1];if(!cid||!candItems(i).some(c=>c.cid===cid))cid=dwvCur(i);
   let d=document.getElementById('dwview');if(!d){d=document.createElement('dialog');d.id='dwview';d.className='dwv';d.setAttribute('aria-label','그림 크게 보기');document.body.appendChild(d);
-    d.addEventListener('click',e=>{const t=e.target;const b=t.closest('[data-dwv]');if(b){const[a,q]=b.dataset.dwv.split('|');if(a==='x')return d.close();if(a==='s')return dwViewStep(+q);if(a==='c')return dwViewCut(+q);DWV={i:+a,k:q};return dwViewDraw()}
+    d.addEventListener('click',e=>{const t=e.target;const b=t.closest('[data-dwv]');if(b){const[a,q]=b.dataset.dwv.split('|');if(a==='x')return d.close();if(a==='s')return dwViewStep(+q);if(a==='c')return dwViewCut(+q);if(a==='p')return dwViewPick();DWV={i:+a,c:q};return dwViewDraw()}
       if(t===d||t.classList.contains('dwv-stage'))d.close()});
     d.addEventListener('keydown',e=>{const k=e.key;if(k==='ArrowRight'||k==='ArrowLeft'){e.preventDefault();dwViewStep(k==='ArrowRight'?1:-1)}else if(k==='ArrowDown'||k==='ArrowUp'||k==='j'||k==='k'||k==='J'||k==='K'||k==='PageDown'||k==='PageUp'){e.preventDefault();dwViewCut(/Down|j|J/.test(k)?1:-1)}
-      else if(k>='1'&&k<=String(DWV_K.length)){const q=DWV_K[+k-1][0];if(dImg(DWV.i,q)){DWV.k=q;dwViewDraw()}}e.stopPropagation()});
+      else if(k==='Enter'&&(!e.target.closest('button')||e.target.closest('.dwv-x'))){e.preventDefault();dwViewPick()}
+      else if(k>='1'&&k<='9'){const c=candItems(DWV.i)[+k-1];if(c){DWV.c=c.cid;dwViewDraw()}}e.stopPropagation()});
     d.addEventListener('close',()=>{if(DWV){CT_CUR=DWV.i;DWV=null;if(CT_TAB==='draw'){renderConti();document.querySelector(`#conti .dcard[data-ct="${CT_CUR}"]`)?.scrollIntoView({block:'nearest'})}}})}
-  DWV={i,k};dwViewDraw();if(!d.open)d.showModal()}
-// 단계 넘기기: 이 컷의 다음 그림 → 없으면 다음 컷의 첫 그림
-function dwViewStep(dir){const L=dwViewList(),all=L.flatMap(i=>DWV_K.filter(([k])=>dImg(i,k)).map(([k])=>[i,k])),n=all.findIndex(([i,k])=>i===DWV.i&&k===DWV.k),m=all[n+dir];if(!m)return;DWV={i:m[0],k:m[1]};dwViewDraw()}
-// 컷 넘기기: 같은 단계 그림이 있으면 그것, 없으면 그 컷의 가장 나중 단계
-function dwViewCut(dir){const L=dwViewList(),n=L.indexOf(DWV.i),i=L[n+dir];if(i==null)return;DWV={i,k:dImg(i,DWV.k)?DWV.k:[...DWV_K].reverse().find(([q])=>dImg(i,q))[0]};dwViewDraw()}
-function dwViewDraw(){const d=document.getElementById('dwview');if(!d||!DWV)return;const {i,k}=DWV,L=dwViewList(),n=L.indexOf(i),im=dImg(i,k),p=state.panels[i]?.p||naiCuts().find(x=>x.i===i)?.p||{};
-  const lab=DWV_K.find(q=>q[0]===k)[1],all=L.flatMap(c=>DWV_K.filter(([q])=>dImg(c,q)).map(([q])=>c+q)),pos=all.indexOf(i+k);
-  d.innerHTML=`<header class="dwv-top"><b>컷 ${i+1}</b><small>${n+1} / ${L.length}컷</small><div class="dwv-tabs" role="tablist">${DWV_K.map(([q,t],j)=>`<button type="button" role="tab" data-dwv="${i}|${q}" aria-selected="${q===k}"${dImg(i,q)?'':' disabled'}><kbd>${j+1}</kbd>${t}</button>`).join('')}</div><span class="dwv-act">${esc(p.act||'')}</span><button type="button" class="dwv-x" data-dwv="x" aria-label="닫기 (Esc)">✕</button></header>
-    <div class="dwv-stage"><button type="button" class="dwv-nav l" data-dwv="s|-1"${pos<=0?' disabled':''} aria-label="이전 그림 (←)">‹</button><img src="${im.src}" alt="${i+1}번 컷 ${lab}"><button type="button" class="dwv-nav r" data-dwv="s|1"${pos>=all.length-1?' disabled':''} aria-label="다음 그림 (→)">›</button></div>
-    <footer class="dwv-strip">${L.map(c=>`<div class="dwv-cut${c===i?' cur':''}"><small>${c+1}</small>${DWV_K.map(([q,t])=>{const m=dImg(c,q);return m?`<button type="button" data-dwv="${c}|${q}" aria-pressed="${c===i&&q===k}" title="컷 ${c+1} ${t}"><img src="${m.src}" alt=""></button>`:''}).join('')}</div>`).join('')}</footer>
-    <p class="dwv-help">← → 단계 · ↑ ↓ 컷 · 1 2 3 단계 · Esc 닫기</p>`;
-  d.querySelector('.dwv-cut.cur')?.scrollIntoView({block:'nearest',inline:'center'});d.querySelector('.dwv-x').focus({preventScroll:true})}
+  DWV={i,c:cid};dwViewDraw();if(!d.open)d.showModal()}
+const dwViewPick=()=>{if(!DWV||DWV.c==='__cur')return;pickCand(DWV.i,DWV.c)};
+// 후보 넘기기: 이 컷의 다음 후보 → 없으면 다음 컷의 첫 후보
+function dwViewStep(dir){const all=dwViewList().flatMap(i=>candItems(i).map(c=>[i,c.cid])),n=all.findIndex(([i,c])=>i===DWV.i&&c===DWV.c),m=all[n+dir];if(!m)return;DWV={i:m[0],c:m[1]};dwViewDraw()}
+// 컷 넘기기: 그 컷의 고른 그림
+function dwViewCut(dir){const L=dwViewList(),n=L.indexOf(DWV.i),i=L[n+dir];if(i==null)return;DWV={i,c:dwvCur(i)};dwViewDraw()}
+function dwViewDraw(){const d=document.getElementById('dwview');if(!d||!DWV)return;const {i}=DWV,L=dwViewList(),n=L.indexOf(i),C=candItems(i),cur=C.find(c=>c.cid===DWV.c)||C[0];if(!cur)return d.close();DWV.c=cur.cid;
+  const p=state.panels[i]?.p||naiCuts().find(x=>x.i===i)?.p||{},all=L.flatMap(c=>candItems(c).map(q=>c+'|'+q.cid)),pos=all.indexOf(i+'|'+cur.cid),on=isPicked(i,cur);
+  d.innerHTML=`<header class="dwv-top"><b>컷 ${i+1}</b><small>${n+1} / ${L.length}컷</small><div class="dwv-tabs" role="tablist">${C.map((c,j)=>`<button type="button" role="tab" data-dwv="${i}|${esc(c.cid)}" aria-selected="${c.cid===cur.cid}"><kbd>${j+1}</kbd>${isPicked(i,c)?'✓ ':''}${esc(candFrom(c))}</button>`).join('')}</div><button type="button" class="tpill${on?'':' done'} dwv-pick" data-dwv="p"${on||cur.cid==='__cur'?' disabled':''}>${on?'고른 그림':'이 그림 고르기 <kbd>Enter</kbd>'}</button><span class="dwv-act">${esc(p.act||'')}</span><button type="button" class="dwv-x" data-dwv="x" aria-label="닫기 (Esc)">✕</button></header>
+    <div class="dwv-stage"><button type="button" class="dwv-nav l" data-dwv="s|-1"${pos<=0?' disabled':''} aria-label="이전 그림 (←)">‹</button><img src="${cur.src}" alt="${i+1}번 컷 ${esc(candFrom(cur))}"><button type="button" class="dwv-nav r" data-dwv="s|1"${pos>=all.length-1?' disabled':''} aria-label="다음 그림 (→)">›</button></div>
+    <footer class="dwv-strip">${L.map(c=>`<div class="dwv-cut${c===i?' cur':''}"><small>${c+1}</small>${candItems(c).map(q=>`<button type="button" data-dwv="${c}|${esc(q.cid)}" aria-pressed="${c===i&&q.cid===cur.cid}" class="${isPicked(c,q)?'pk':''}" title="컷 ${c+1} ${esc(candFrom(q))}${isPicked(c,q)?' · 고른 그림':''}"><img src="${q.src}" alt=""></button>`).join('')}</div>`).join('')}</footer>
+    <p class="dwv-help">← → 후보 · ↑ ↓ 컷 · 1~6 후보 · Enter 이 그림 고르기 · Esc 닫기</p>`;
+  d.querySelector('.dwv-cut.cur')?.scrollIntoView({block:'nearest',inline:'center'});d.tabIndex=-1;d.focus({preventScroll:true})}  // 창에 포커스(닫기 버튼에 두면 Enter가 닫기가 됨)
 const dwDet=(key,sum,body,open)=>`<details class="dw-det" data-dwdet="${esc(key)}"${(open&&!DW_SHUT.has(key))||DW_OPEN.has(key)?' open':''}><summary>${sum}</summary><div class="dw-detb">${body}</div></details>`;
 var DW_DT='dan',DW_DQ='';
 // §231 사전: 단보루 태그 찾기(danbooru-ko.js) · NovelAI 태그 · NovelAI 팁 — 태그는 NovelAI 문법으로 보여 줌
@@ -3504,36 +3519,30 @@ function drawInfoView(L){const sc=SCENES[SCUR],D=naiDB();
   return `<div class="ct-head"><div class="ct-hrow"><h2 data-work>정보</h2></div><p class="ct-sub">${esc(sc.title||'제목 없는 씬')} · 사전</p></div>
     <div class="dw-panels dw-info">${dwDet('dict',`<b>사전</b><span>단보루 태그 · NovelAI 태그 ${(D.nai?.tags||[]).length}개 · NovelAI 팁</span>`,dictView(),true)}</div>`}
 function drawView(L){const sc=SCENES[SCUR],n=L.length;
-  const nD=L.filter(x=>dImg(x.i,'draft')).length,nF=L.filter(x=>dImg(x.i,'final')).length,pct=Math.round(nF/n*100);
-  const todoD=L.filter(x=>!dImg(x.i,'draft')&&!dImg(x.i,'final')).length,todoF=L.filter(x=>dImg(x.i,'draft')&&!dImg(x.i,'final')).length;
-  const head=`<div class="ct-head"><div class="ct-hrow"><h2 data-work>${esc(sc.title||'제목 없는 씬')}</h2><span class="grow"></span><label class="link dw-bulk" title="파일 이름 순서대로 초안이 빈 컷에 차례로 들어가요">초안 여러 장 넣기<input type="file" accept="image/*" multiple hidden data-dwbulk></label></div>
+  const nF=L.filter(x=>pickedOf(x.i)).length,pct=Math.round(nF/n*100),todoD=naiTodo('draw').length,todoF=naiTodo('refine').length;
+  const head=`<div class="ct-head"><div class="ct-hrow"><h2 data-work>${esc(sc.title||'제목 없는 씬')}</h2><span class="grow"></span><label class="link dw-bulk" title="파일 이름 순서대로 그림이 없는 컷에 차례로 들어가요">그림 여러 장 넣기<input type="file" accept="image/*" multiple hidden data-dwbulk></label></div>
     <div class="ct-ratio"><label>컷 비율 기준 <select data-ratioref aria-label="컷 비율 기준">${ratioOptions()}</select></label><small>식자·대사는 그림에 넣지 않아요</small></div>
-    <div class="dw-ai dw-finrow"><span class="dw-flow">② NovelAI 초안 → ③ NovelAI 완성</span><button type="button" class="tpill" data-naifinall="draft"${RUN_ALL.nai||!todoD?' disabled':''}>모든 컷 초안 <small>${todoD}컷</small></button><button type="button" class="tpill" data-naifinall="final"${RUN_ALL.nai||!todoF?' disabled':''}>모든 컷 완성 <small>${todoF}컷</small></button></div>
+    <div class="dw-ai dw-finrow"><span class="dw-flow">그리기 → 후보에서 고르기 → 다듬기</span><button type="button" class="tpill" data-naifinall="draw"${RUN_ALL.nai||!todoD?' disabled':''}>모든 컷 그리기 <small>${todoD}컷</small></button><button type="button" class="tpill" data-naifinall="refine"${RUN_ALL.nai||!todoF?' disabled':''}>모든 컷 다듬기 <small>${todoF}컷</small></button></div>
     ${runAllHtml()}
-    <p class="ct-sub">${nF===n?'모든 컷을 완성했어요':`초안 ${nD} · 완성 ${nF} — ${!nD?'「② 초안 만들기」를 누르면 NovelAI가 컷 글로 바로 그려요 · 프롬프트는 자동으로 만들어요':'초안이 마음에 들면 「③ 완성」으로 다듬어요 · 고칠 곳은 「인페인트」 탭에서'}`}</p>
-    <div class="ct-progw"><div class="ct-prog" role="progressbar" aria-label="완성 컷" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${nF}"><i style="width:${pct}%"></i></div><span>${nF}/${n}</span></div></div>
-    <nav class="ct-nav" aria-label="컷 이동"><div class="ct-dots">${L.map(({i})=>{const f=dImg(i,'final'),d=dImg(i,'draft');return `<button type="button" class="ct-dot${f?' on':''}${i===CT_CUR?' cur':''}" data-ctgo="${i}" title="${i+1}번 컷 · ${f?'완성':d?'초안까지':'비어 있음'}">${f?'✓':i+1}</button>`}).join('')}</div>
-      <label class="ct-filter"><span>안 끝난 컷만</span><input type="checkbox" role="switch" data-ctempty${CT_EMPTY?' checked':''}><i aria-hidden="true"></i></label>
-      <button type="button" class="tpill dw-vbtn" data-dwview="" title="컷마다 초안·완성을 크게 넘겨 봐요 · ←→ 단계 · ↑↓ 컷">크게 보기</button>
+    <p class="ct-sub">${nF===n?'모든 컷에 그림이 있어요 · 고칠 곳은 「인페인트」 탭에서':`그림 ${nF}/${n}컷 — 「그리기」를 누르면 NovelAI가 컷 글로 바로 그려요 · 무엇을 그릴지는 컷마다 「그리기 전에 확인」에서 봐요`}</p>
+    <div class="ct-progw"><div class="ct-prog" role="progressbar" aria-label="그림이 있는 컷" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${nF}"><i style="width:${pct}%"></i></div><span>${nF}/${n}</span></div></div>
+    <nav class="ct-nav" aria-label="컷 이동"><div class="ct-dots">${L.map(({i})=>{const f=pickedOf(i);return `<button type="button" class="ct-dot${f?' on':''}${i===CT_CUR?' cur':''}" data-ctgo="${i}" title="${i+1}번 컷 · ${f?'그림 있음 · '+candFrom(f):'비어 있음'}">${f?'✓':i+1}</button>`}).join('')}</div>
+      <label class="ct-filter"><span>그림 없는 컷만</span><input type="checkbox" role="switch" data-ctempty${CT_EMPTY?' checked':''}><i aria-hidden="true"></i></label>
+      <button type="button" class="tpill dw-vbtn" data-dwview="" title="컷마다 후보를 크게 넘겨 보고 골라요 · ←→ 후보 · ↑↓ 컷 · Enter 고르기">크게 보기</button>
       <span class="ct-keys" title="J·K 다음·이전 컷"><span><kbd>J</kbd><kbd>K</kbd>이동</span></span></nav>
     <p class="dw-artline">작화 <b>${esc(artRecipeName()||(artTags()?'직접 조립':'정하지 않음'))}</b> · NovelAI ${NAICOM.steps} steps · Guidance ${NAICOM.cfg} · ${esc(NAICOM.sampler)} · ${NAICOM.size==='free'?'Opus 무료 크기':'긴 쪽 1408'} <button type="button" class="link" data-view="art">작화에서 바꾸기</button></p>`;  // §233 공통 세팅은 작화 단계로
-  return head+L.map(x=>{const {p,i,o}=x,dr=dImg(i,'draft'),fi=dImg(i,'final');
-    const next=!dr&&!fi?'draft':!fi?'final':'',rough=IMG.rough[roughId(SCENES[SCUR].id,i)];
-    // §228 ② 초안 = NovelAI가 컷 프롬프트로 바로 그림(txt2img, 그림을 넣어도 됨) · ③ 완성 = NovelAI img2img(②를 바탕으로 다듬기)
-    const ph={draft:['② 초안','아래 「② 초안 만들기」로 NovelAI가 그려요 · 그림을 넣어도 돼요'],final:['③ 완성','「③ 완성」으로 초안을 다듬어요 · Ctrl+V로도 받아요']};
-    const slot=(kind,label,im,extra)=>{const nx=next===kind,up=true;return `<div class="dw-slot${nx?' dw-next':''}">${im?`<button type="button" class="dw-zbtn" data-dwview="${i}|${kind}" title="크게 보기 · ←→ 단계 · ↑↓ 컷" aria-label="${i+1}번 컷 ${label} 크게 보기"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 2h4v4M6 14H2v-4M14 2 9.5 6.5M2 14l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>`:''}<div class="drop dw-drop${im?' has':''}${nx?' dw-next':''}" style="aspect-ratio:${o.size.w}/${o.size.h}"${up?` tabindex="0" role="button" data-dslot="${i}|${kind}" aria-label="${i+1}번 컷 ${label} ${im?'바꾸기':'넣기'}"`:''}>${im?`<img src="${im.src}" alt="${i+1}번 컷 ${label}">`:`<span class="ct-plus${nx?' dw-ask':''}">${ph[kind][0]}<small>${ph[kind][1]}</small></span>`}</div><div class="dw-cap"><b>${label}</b>${extra||''}</div></div>`};
+  return head+L.map(x=>{const {p,i,o}=x,fi=pickedOf(i);
     return `<article class="ccard dcard${i===CT_CUR?' cur':''}" data-ct="${i}"${CT_EMPTY&&fi?' hidden':''}>
       <header><b class="ct-no">컷 ${i+1}</b><div class="ct-beat"><p data-work>${esc(p.act)}</p>${(p.dialogs||[]).length?`<span class="dw-dlg">${esc(p.dialogs.map(d=>`${d.who?d.who+' ':''}"${d.text}"`).join(' · '))} <small>그림에 안 넣음 · 표정 근거</small></span>`:''}<small>${esc([p.shot,p.ang,p.emo].filter(Boolean).join(' · '))} · ${o.size.w}×${o.size.h}</small></div><button type="button" class="ct-edbtn" data-ctedit="${i}" aria-expanded="${CT_EDIT.has(i)}" title="이 컷의 샷·앵글·감정·길이·칸 높이를 고쳐요 · 씬·편집·NovelAI 프롬프트가 모두 같은 값을 봐요">${CT_EDIT.has(i)?'수정 닫기':'이 컷 수정'+(ctNote(i).trim()||['shot','ang','emo','h'].some(f=>p.dir&&p.dir[f]!=null)?' •':'')}</button><button type="button" class="ct-del" data-ctdel="${i}" title="이 컷을 씬에서 지워요 · Ctrl+Z로 되돌리기" aria-label="${i+1}번 컷 지우기">지우기</button></header>
       ${CT_EDIT.has(i)?ctEditor(p,i).replace(/<button type="button" class="tpill[^"]*" data-ctregen="\d+"[^>]*>[\s\S]*?<\/button>/,'').replace('컷 프롬프트 생성(씬 전체)에도 같이 보내요','NovelAI 프롬프트에 바로 들어가요'):''}
-      <div class="dw-imgs">${slot('draft','② 초안',dr,dr?origBtn('draft',draftId(SCENES[SCUR].id,i),dr):rough?`<button type="button" class="link" data-dwrough="${i}" title="러프 원고에서 잘라 온 이 컷 그림을 초안으로 써요">러프 그림 쓰기</button>`:'')}${slot('final','③ 완성',fi,fi?`<small>편집 화면이 이 그림을 써요</small>${origBtn('cut',cutId(SCENES[SCUR].id,i),fi)}`:'')}</div>
       ${naiFinHtml(x)}
-    </article>`}).join('')+(CT_EMPTY&&nF===n?'<p class="empty ct-alldone">모든 컷을 완성했어요</p>':'')}
+    </article>`}).join('')+(CT_EMPTY&&nF===n?'<p class="empty ct-alldone">모든 컷에 그림이 있어요</p>':'')}
 // ---------- 이벤트 ----------
 (function(){const el=$('#conti');if(!el)return;
   const rerenderKeep=()=>{const a=document.activeElement,sel=a&&a.matches('[data-sddq]')?['[data-sddq]',a.selectionStart]:null;renderConti();if(sel){const b=document.querySelector('#conti '+sel[0]);if(b){b.focus();try{b.setSelectionRange(sel[1],sel[1])}catch(_){}}}};
   el.addEventListener('click',e=>{const t=e.target;
     const wi=t.closest('[data-dwinp]');if(wi){const i=+wi.dataset.dwinp,has=!!inpSrcOf(i);CT_CUR=i;CT_TAB='inpaint';try{localStorage.setItem('rough-ct-tab',CT_TAB)}catch(_){}  // §208 컷 카드 → 인페인트
-      if(has&&!INP.busy&&INP.i!==i)INP.i=-1;renderConti();if(!has)toast(`${i+1}번 컷은 ③ 그림이 없어요 · 인페인트에서 그림을 넣어 주세요`,3200);return}
+      if(has&&!INP.busy&&INP.i!==i)INP.i=-1;renderConti();if(!has)toast(`${i+1}번 컷은 고른 그림이 없어요 · 인페인트에서 그림을 넣어 주세요`,3200);return}
     const tab=t.closest('[data-cttab]');if(tab){CT_TAB=tab.dataset.cttab;try{localStorage.setItem('rough-ct-tab',CT_TAB)}catch(_){}renderConti();return}
     const sl=t.closest('[data-dslot]');if(sl){target={kind:'dslot',key:sl.dataset.dslot};const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.onchange=()=>inp.files[0]&&drawAttach(inp.files[0],sl.dataset.dslot);inp.click();return}
     if(t.closest('[data-dwinfer]')){drawInfer(()=>drawInfer(null,true),true);return}
@@ -3549,19 +3558,134 @@ function drawView(L){const sc=SCENES[SCUR],n=L.length;
   el.addEventListener('dragleave',e=>e.target.closest('[data-dslot]')?.classList.remove('over'));
   el.addEventListener('drop',e=>{const s=e.target.closest('[data-dslot]');if(!s)return;e.preventDefault();e.stopPropagation();s.classList.remove('over');const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));if(f)drawAttach(f,s.dataset.dslot)});
   el.addEventListener('change',e=>{const t=e.target;if(t.matches('[data-dwbulk]')){drawBulkDraft(t.files);t.value='';return}
-    if(t.matches('[data-ctf],[data-ctfit]')&&CT_TAB==='draw'){const i=+t.closest('.ct-edit')?.dataset.i;if(i>=0&&dImg(i,'draft')){DW_ADJ.add(i);renderConti()}}
+    if(t.matches('[data-ctf],[data-ctfit]')&&CT_TAB==='draw'){const i=+t.closest('.ct-edit')?.dataset.i;if(i>=0&&pickedOf(i)){DW_ADJ.add(i);renderConti()}}
   });
   el.addEventListener('input',e=>{const t=e.target;
     if(t.matches('[data-sddq]')){DW_DQ=t.value;clearTimeout(window._sdb);window._sdb=setTimeout(rerenderKeep,350);return}});
 })();
-
-// ---------- §225 · §227 콘티 그림 작업 — NovelAI로 ② 초안 · ③ 완성 ----------
-// ② 초안: NovelAI가 컷 프롬프트로 바로 그림(txt2img) · ③ 완성: ② 초안을 바탕으로 낮은 세기로 한 번 더 다듬음(img2img). 같은 프롬프트·시드 (§228 ① 레퍼런스 없앰)
-// Claude 추론·표정 블록·톤 보정·한글 태그·세기·결과 보고 조절하기는 두 단계가 같은 값을 씀
+// ---------- §244 컷 생성 — 그림으로 고르기(샷 · 앵글 · 몸 방향 · 시선 · 조명 · 효과 · 색감 · 배경 양)와 「그리기 전에 확인」 4줄 ----------
+// 값은 NovelAI 태그 사전(nai-db.js nai)의 태그를 그대로 씀. 저장 칸은 예전 사전 고르기와 같음(naishot · naiang · naigaze · nailight · naicolor · naibg) + 새 칸 naidir · naifx
+// 그림은 코드로 그린 작은 SVG(이미지 파일 없음). 같은 그림을 씬·편집에서도 쓸 수 있게 visIcon(그룹, 태그)로 꺼냄
+const VSVG=(b,cls='')=>`<svg viewBox="0 0 48 48" width="40" height="40" class="vis${cls?' '+cls:''}" aria-hidden="true" focusable="false">${b}</svg>`;
+// 정면 인물(머리 · 몸 · 팔 · 다리). s=크기, (x,y)=왼쪽 위
+const vFig=(x=0,y=0,s=1)=>`<g class="vp" transform="translate(${x} ${y}) scale(${s})"><circle cx="24" cy="9" r="4.6"/><path d="M18.5 16.5q5.5-2.6 11 0l1 12.5h-13z"/><path d="M19 17.5l-3 10.5M29 17.5l3 10.5M21 29l-1 16M27 29l1 16"/></g>`;
+// 옆에서 본 인물(앵글 그림)
+const vSide=`<g class="vp"><circle cx="35" cy="15" r="3.6"/><path d="M35 19v13M35 32l-2 12M35 32l2 12M35 22l-3 7"/></g><path class="vg" d="M4 44h40"/>`;
+const vCam=(x,y,tx=35,ty=22)=>`<path class="va vd" d="M${x} ${y}L${tx} ${ty}"/><rect class="va vfa" x="${x-3.5}" y="${y-2.5}" width="7" height="5" rx="1"/>`;
+const vFrame=(x,y,w,h)=>`<rect class="va" x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5"/>`;
+const vHead=(inner,hair)=>`<circle class="${hair?'vp vfh':'vp'}" cx="24" cy="24" r="13"/>${inner}`;
+const vBall=(fill,extra='')=>`${extra}<ellipse class="vsh" cx="24" cy="44" rx="13" ry="2.4"/><circle cx="24" cy="25" r="15" fill="${fill}"/>`;
+const vGrad=(id,stops,lin)=>`<defs>${lin?`<linearGradient id="${id}" x1="0" x2="1" y1="0" y2="0">`:`<radialGradient id="${id}" cx="0.35" cy="0.3" r="0.8">`}${stops.map(([o,c])=>`<stop offset="${o}" stop-color="${c}"/>`).join('')}${lin?'</linearGradient>':'</radialGradient>'}</defs>`;
+const vSw=cs=>cs.map((c,k)=>`<rect x="${4+k*8}" y="14" width="8" height="20" fill="${c}"/>`).join('')+`<rect class="vg" x="4" y="14" width="40" height="20" fill="none"/>`;
+const vRoom=lv=>`${vFrame(3,5,42,38).replace('class="va"','class="vg"')}${lv>0?'<path class="vg" d="M3 36h42"/>':''}${lv>1?'<rect class="vg" x="8" y="11" width="11" height="12"/>':''}${lv>2?'<path class="vg" d="M31 11h10M31 17h10M31 23h10M8 30h6M36 30v6"/><circle class="vg" cx="13.5" cy="17" r="2"/>':''}${vFig(13,7,0.62)}`;
+// 그룹: [저장 칸, 이름, 고르기 [태그, 이름, 그림], 같은 뜻으로 보는 태그(자동값 찾기 · 바꿔 끼울 때 빼는 태그)]
+const VIS=[
+  {k:'shot',f:'naishot',lab:'샷',row:'screen',alias:{portrait:'bust shot','long shot':'wide shot','very wide shot':'wide shot'},opts:[
+    ['extreme close-up','눈·입',VSVG(vFig()+vFrame(17.5,5,13,8))],
+    ['close-up','얼굴',VSVG(vFig()+vFrame(15,2,18,15))],
+    ['bust shot','가슴 위',VSVG(vFig()+vFrame(12,1.5,24,21))],
+    ['upper body','허리 위',VSVG(vFig()+vFrame(9.5,1.5,29,29))],
+    ['cowboy shot','무릎 위',VSVG(vFig()+vFrame(7.5,1.5,33,37))],
+    ['full body','전신',VSVG(vFig()+vFrame(5.5,1,37,46))],
+    ['wide shot','넓게',VSVG('<path class="vg" d="M3 38h42"/>'+vFig(16.5,17,0.45)+vFrame(2,4,44,40))]]},
+  {k:'ang',f:'naiang',lab:'앵글',row:'screen',alias:{'from above':'high angle','top-down':"bird's-eye view",'from below':'low angle','dynamic angle':'dutch angle'},opts:[
+    ['eye-level shot','눈높이',VSVG(vSide+vCam(8,15,35,15))],
+    ['high angle','내려다봄',VSVG(vSide+vCam(8,5))],
+    ["bird's-eye view",'바로 위',VSVG(vSide+vCam(35,3,35,12))],
+    ['low angle','올려다봄',VSVG(vSide+vCam(8,38))],
+    ["worm's-eye view",'바닥에서',VSVG(vSide+vCam(20,42,35,18))],
+    ['dutch angle','기울임',VSVG(`<g transform="rotate(-14 24 24)">${vFig(6,4,0.8)}${vFrame(6,3,36,42)}</g>`)]]},
+  {k:'dir',f:'naidir',lab:'몸 방향',row:'screen',alias:{profile:'from side','back view':'from behind'},opts:[
+    ['from side','옆모습',VSVG(vHead('<path class="vp" d="M36.5 22l4.5 4-4.3 1.2"/><circle class="vfp" cx="31" cy="21" r="1.7"/><path class="vp" d="M30 31h4"/>'))],
+    ['three quarter view','3/4',VSVG(vHead('<circle class="vfp" cx="25" cy="22" r="1.7"/><circle class="vfp" cx="32.5" cy="22" r="1.7"/><path class="vp" d="M30 25l1.5 3h-2M26 31h5"/>'))],
+    ['from behind','뒷모습',VSVG(vHead('<path class="vp" d="M18 40l1 6M30 40l-1 6"/>',true))]]},
+  {k:'gaze',f:'naigaze',lab:'시선',row:'screen',alias:{},opts:[
+    ['looking at viewer','나를 봄',VSVG(vHead('<circle class="vp" cx="19" cy="22" r="3.6"/><circle class="vp" cx="29" cy="22" r="3.6"/><circle class="vfp" cx="19" cy="22" r="1.8"/><circle class="vfp" cx="29" cy="22" r="1.8"/><path class="vp" d="M21 30h6"/>'))],
+    ['looking away','딴 곳',VSVG(vHead('<circle class="vp" cx="19" cy="22" r="3.6"/><circle class="vp" cx="29" cy="22" r="3.6"/><circle class="vfp" cx="21" cy="20.6" r="1.8"/><circle class="vfp" cx="31" cy="20.6" r="1.8"/><path class="vp" d="M21 30h6"/>')+'<path class="va" d="M40 14l6-4M46 10l-3.5-.2M46 10l-1 3.3"/>')],
+    ['looking back','뒤돌아봄',VSVG(vHead('<circle class="vp" cx="17" cy="22" r="3.6"/><circle class="vp" cx="26" cy="22" r="3.6"/><circle class="vfp" cx="15.4" cy="22" r="1.8"/><circle class="vfp" cx="24.4" cy="22" r="1.8"/>',false)+'<path class="va" d="M44 30a14 14 0 0 1-12 12M32 42l3.2 1.5M32 42l1-3.3"/>')],
+    ['eye contact','눈 맞춤',VSVG('<circle class="vp" cx="11" cy="24" r="8"/><circle class="vp" cx="37" cy="24" r="8"/><circle class="vfp" cx="15" cy="22" r="1.5"/><circle class="vfp" cx="33" cy="22" r="1.5"/><path class="va vd" d="M17.5 22h13"/>')]]},
+  {k:'light',f:'nailight',lab:'조명',row:'light',alias:{},opts:[
+    ['natural lighting','자연광',VSVG(vGrad('vl-n',[[0,'#ffffff'],[1,'#aeb8c4']])+vBall('url(#vl-n)'))],
+    ['soft lighting','부드럽게',VSVG(vGrad('vl-s',[[0,'#ffffff'],[1,'#d6dce3']])+vBall('url(#vl-s)'))],
+    ['dramatic lighting','극적인 명암',VSVG(vGrad('vl-d',[[0,'#f2f2f2'],[0.48,'#f2f2f2'],[0.52,'#1e2126'],[1,'#1e2126']],true)+vBall('url(#vl-d)'))],
+    ['cinematic lighting','영화 조명',VSVG(vGrad('vl-c',[[0,'#ffd9a8'],[1,'#25385a']])+vBall('url(#vl-c)'))],
+    ['backlighting','역광',VSVG(vBall('#2a2e35','<circle cx="24" cy="25" r="21" fill="#ffe7a0" opacity=".85"/>'))],
+    ['rim lighting','테두리 빛',VSVG(vBall('#2a2e35')+'<path d="M30 11.5a15 15 0 0 1 0 27" fill="none" stroke="#fff1b8" stroke-width="2.4" stroke-linecap="round"/>')],
+    ['sunset lighting','노을빛',VSVG(vGrad('vl-u',[[0,'#ffd27a'],[1,'#b9472a']])+vBall('url(#vl-u)'))],
+    ['neon lighting','네온',VSVG(vGrad('vl-e',[[0,'#ff3fb4'],[1,'#3fd9ff']],true)+vBall('url(#vl-e)'))]]},
+  {k:'color',f:'naicolor',lab:'색감',row:'light',alias:{},opts:[
+    ['0.7::vibrant colors::, 1.3::soft colors::, 1.1::muted tones::','차분하게',VSVG(vSw(['#8a8f87','#a39b8b','#7d8a96','#b5a8a0','#6f7a72']))],
+    ['1.4::vivid colors::, 1.2::rich colors::','쨍하게',VSVG(vSw(['#ff2d55','#ffcc00','#00c2ff','#34c759','#af52de']))],
+    ['1.5::pastel colors::, -1.0::vibrant colors::, -1.0::high contrast::','파스텔',VSVG(vSw(['#ffc8d8','#fff0b3','#c9e8ff','#cfeec9','#e3d4ff']))]]},
+  {k:'bg',f:'naibg',lab:'배경 양',row:'bg',alias:{'detailed background':'location',scenery:'location','white background':'simple background, white background'},opts:[
+    ['transparent background, simple background, studio lighting, -2.0::detailed background::','없음',VSVG(vRoom(0))],
+    ['simple background, white background','단순',VSVG(vRoom(1))],
+    ['location','보통',VSVG(vRoom(2))],
+    ['1.5::intricate background::, photo background, volumetric fog','자세히',VSVG(vRoom(3))]]},
+];
+// 효과(여러 개 고르기) — 조명·효과 사전에서 위 조명 8개를 뺀 것
+const VIS_FX=()=>{const main=new Set(VIS.find(g=>g.k==='light').opts.map(o=>o[0]));return naiCat('조명·효과').filter(r=>!main.has(r[1]))};
+const VIS_FX_KO={bloom:'빛 번짐',bokeh:'빛망울','chromatic aberration':'색수차','depth of field':'배경 흐림','diffraction spikes':'십자 빛','drop shadow':'디자인 그림자','emphasis lines':'강조선',glitch:'노이즈','lens flare':'렌즈 플레어','motion blur':'움직임 흐림','soft focus':'몽환 필터',vignette:'귀퉁이 어둡게','film grain':'필름 입자','film emulation':'필름 색감',glow:'발광',distortion:'공간 왜곡','volumetric lighting':'빛 산란','god rays':'빛 기둥','dramatic shadows':'짙은 그림자','glowing edges':'빛나는 외곽',scanlines:'브라운관 줄',vhs:'비디오 노이즈'};
+// 그룹의 이름 집합(첫 태그 이름 + 별칭) — 자동값 찾기 · 바꿔 끼울 때 빼기
+const visNames=g=>{const s=new Set();for(const o of g.opts)for(const t of tagList(o[0]))if(!/^-/.test(t))s.add(nName(t));for(const a in g.alias)s.add(nName(a));return s};
+const visKey=g=>o=>nName(tagList(o[0])[0]);
+// 프롬프트에서 이 그룹의 지금 값(고르기 하나) 찾기
+function visNow(g,prompt){const names=tagList(prompt).map(nName),set=new Set(names),key=visKey(g);
+  for(const o of g.opts)if(set.has(key(o)))return o[0];
+  for(const a in g.alias)if(set.has(nName(a))){const t=g.alias[a];return (g.opts.find(o=>o[0]===t||key(o)===nName(t))||[])[0]||null}
+  return null}
+// 고른 값을 프롬프트에 넣기(같은 그룹 태그는 빼고) — naiFinOpts에서
+function visApply(i,P){const rm=(arr,names)=>arr.filter(t=>!names.has(nName(t)));
+  for(const g of VIS){const v=cutEdit(i,g.f);if(!v)continue;P=naiUniq([...rm(P,visNames(g)),...tagList(v)])}
+  const fx=cutEdit(i,'naifx')||[];if(fx.length)P=naiUniq([...P,...fx]);return P}
+const visIcon=(k,tag)=>{const g=VIS.find(x=>x.k===k);const o=g&&g.opts.find(x=>x[0]===tag);return o?o[2]:''};
+const visLabel=(k,tag)=>{const g=VIS.find(x=>x.k===k);const o=g&&g.opts.find(x=>x[0]===tag);return o?o[1]:''};
+const visDesc=tag=>((naiCat('샷').concat(naiCat('앵글'),naiCat('시선'),naiCat('조명·효과'),naiCat('색감 보정'),naiCat('배경'))).find(r=>r[1]===tag)||[])[2]||'';
+// 한 그룹 고르기 줄: 자동(지금 값 점선) · 고른 값(파랑)
+function visPicker(i,g,auto,busy){const cur=cutEdit(i,g.f)||'',now=visNow(g,auto);
+  const btn=(v,lab,svg,tip)=>{const on=v===cur,au=!cur&&v&&v===now;return `<button type="button" class="vis-o${au?' auto':''}" role="radio" aria-checked="${on||(!cur&&!v)}" data-naivis="${i}" data-f="${g.f}" data-v="${esc(v)}" title="${esc(tip)}"${busy?' disabled':''}>${svg||'<span class="vis-a">자동</span>'}<span>${esc(lab)}${au?' <small>자동</small>':''}</span></button>`};
+  return `<div class="vis-g" role="radiogroup" aria-label="${g.lab}"><b class="vis-h">${g.lab}</b><div class="vis-os">${btn('',now?(g.opts.find(o=>o[0]===now)||[])[1]||'':'정하지 않음','', '규칙·Claude·DB가 고른 값을 그대로 써요')}${g.opts.map(o=>btn(o[0],o[1],o[2],`${o[0]} — ${visDesc(o[0])||o[1]}`)).join('')}</div></div>`}
+function visFxPicker(i,auto,busy){const fx=cutEdit(i,'naifx')||[],on=new Set(tagList(auto).map(nName));
+  return `<div class="vis-g"><b class="vis-h">효과 <small>여러 개</small></b><div class="dw-chips vis-fx">${VIS_FX().map(r=>{const p=fx.includes(r[1]),a=!p&&on.has(nName(r[1]));return `<button type="button" class="dw-chip${a?' auto':''}" aria-pressed="${p}" data-naifx="${i}" data-v="${esc(r[1])}" title="${esc(r[1]+' — '+r[2])}"${busy?' disabled':''}>${esc(VIS_FX_KO[r[1]]||r[1])}${a?' <small>자동</small>':''}</button>`}).join('')}</div></div>`}
+// ---------- 「그리기 전에 확인」 4줄: 인물 · 화면 · 빛·색 · 배경 ----------
+// 최종 프롬프트 태그를 4줄로 나눔. 줄마다 값이 어디서 왔는지(직접 고름 · 작가 지시 · Claude · 원문 · DB · 규칙)
+const PLAN_ROWS=[['who','인물'],['screen','화면'],['light','빛·색'],['bg','배경']];
+function planSplit(x,prompt){const o=x.o,rows={who:[],screen:[],light:[],bg:[],style:[]},by={},style=new Set(typeof artNames==='function'?[...artNames(typeof NAISTYLE!=='undefined'?NAISTYLE:''),...artNames(typeof WORLD!=='undefined'&&WORLD?WORLD.tags:'')]:[]);  // 세계관 태그 · 옛 화풍 칸은 따로
+  for(const g of VIS)for(const n of visNames(g))by[n]=g.row;
+  for(const r of naiCat('조명·효과'))by[nName(r[1])]='light';
+  const place=new Set((o.place||[]).map(nName)),props=new Set((o.props||[]).flatMap(v=>tagList(v.tags)).map(nName));
+  for(const t of tagList(prompt)){const n=nName(t);if(/^-/.test(t.trim()))continue;if(style.has(n)||style.has(naiTagName(t).toLowerCase())||/\(medium\)?$|^no text$|^(monochrome|greyscale|sketch|lineart|traditional media)$/.test(n)){rows.style.push(t);continue}  // 세계관 · 화풍 칸 태그는 인물 줄에 넣지 않음
+    const r=by[n]||(/^(straight-on|front view|side view|from front|pov|close-up|portrait|upper body|full body|cowboy shot)$/.test(n)?'screen':/^(night|day|daytime|evening|morning|dusk|dawn|twilight|sunset|sunrise|night sky)$/.test(n)?'light':place.has(n)||props.has(n)||/background|scenery|indoors|outdoors|room|street|sky|window|classroom|cafe|forest|city/.test(n)?'bg':/\bcolou?rs$|\btones?$|lighting$|shadows?$/.test(n)?'light':'who');rows[r].push(t)}
+  return rows}
+function planSrc(x,row){const i=x.i,p=x.p,picked=f=>!!cutEdit(i,f),ai=ainFor(),aiCut=ai&&!ai.stale&&ai.cuts.find(c=>c.n===i+1&&String(c.base||'').trim());
+  if(row==='who'){if(ctNote(i).trim())return['작가 지시',ctNote(i).trim()];return aiCut?['Claude','Claude가 컷 글을 읽고 정한 인물·동작·표정']:['규칙','컷 글을 규칙으로 읽은 인물·동작·표정']}
+  if(row==='screen'){if(['naishot','naiang','naidir','naigaze'].some(picked))return['직접 고름',''];if(p.dir&&(p.dir.shot!=null||p.dir.ang!=null))return['작가 지시','「이 컷 수정」에서 정한 샷·앵글'];
+    const ref=dbRefOf(p),w=[...(p.why?.shot||[]).slice(0,2),...(p.why?.ang||[]).slice(0,1)];return['DB · 규칙',[ref&&(ref.shot||ref.angle)?`닮은 DB 컷 ${[ref.shot,ref.angle].filter(Boolean).join(' · ')}`:'',...w].filter(Boolean).join(' · ')]}
+  if(row==='light'){if(['nailight','naicolor'].some(picked)||(cutEdit(i,'naifx')||[]).length)return['직접 고름',''];return['작화','작화 단계 블록(조명·색감 줄)을 그대로 써요']}
+  if(picked('naibg'))return['직접 고름',''];return (x.o.place||[]).length?['원문','씬 글에서 읽은 장소']:['기본','장소가 없어 흰 바탕']}
+// 줄 요약에 보일 그림(지금 값)
+function planIcons(row,auto,i){return VIS.filter(g=>g.row===row).map(g=>{const v=cutEdit(i,g.f)||visNow(g,auto);return v?`<span class="pl-ic" title="${esc(g.lab+' · '+visLabel(g.k,v))}">${g.opts.find(o=>o[0]===v)[2]}<small>${esc(visLabel(g.k,v))}</small></span>`:''}).join('')}
+function planHtml(x,O,auto,busy){const i=x.i,o=x.o,rows=planSplit(x,O.prompt),chip=t=>`<code class="pl-t">${esc(t)}</code>`;
+  const dropped=(o.read?.dropped||[]).map(d=>`${d.who||'?'} — ${d.tags.join(', ')} (${({neg:'안 함',try:'하려다 맒',cond:'가정',con:'대조 앞 절'})[d.why]||d.why})`);
+  const chars=(O.chars||[]).filter(c=>c.prompt).map(c=>c.prompt);
+  const end=Object.entries(cutEdit(i,'sdadd')||{}).filter(([,v])=>v).map(([,v])=>v).join(', ');
+  const body={
+    who:`${chars.length?`<p class="pl-line"><b>인물 프롬프트</b> ${chars.map(c=>chip(c.length>90?c.slice(0,90)+'…':c)).join(' ')}</p>`:''}${dropped.length?`<p class="pl-line pl-drop"><b>안 그림</b> ${esc(dropped.join(' / '))}</p>`:''}
+      ${koBox(` data-kocut="${i}"`,'예: 뒷모습, 벚꽃, 바람에 날리는 머리','<option value="">프롬프트 끝</option>')}${end?`<p class="ko-end">붙인 태그: <code>${esc(end)}</code> <button type="button" class="link" data-naikoclr="${i}">지우기</button></p>`:''}`,
+    screen:VIS.filter(g=>g.row==='screen').map(g=>visPicker(i,g,auto,busy)).join(''),
+    light:(rows.style.length?`<p class="pl-line"><b>세계관 · 화풍</b> ${rows.style.map(chip).join(' ')}</p>`:'')+VIS.filter(g=>g.k==='light').map(g=>visPicker(i,g,auto,busy)).join('')+visFxPicker(i,auto,busy)+VIS.filter(g=>g.k==='color').map(g=>visPicker(i,g,auto,busy)).join(''),
+    bg:`${(o.place||[]).length?`<p class="pl-line"><b>장소</b> ${(o.place||[]).map(chip).join(' ')}</p>`:''}${(o.props||[]).length?`<p class="pl-line"><b>소품</b> ${(o.props||[]).map(v=>chip(v.name)).join(' ')}</p>`:''}${VIS.filter(g=>g.k==='bg').map(g=>visPicker(i,g,auto,busy)).join('')}`};
+  return `<section class="dw-plan" aria-label="${i+1}번 컷 그리기 전에 확인"><h4>그리기 전에 확인 <small>틀린 줄만 눌러 고쳐요</small></h4>
+    ${PLAN_ROWS.map(([k,lab])=>{const [src,why]=planSrc(x,k),tags=rows[k];return dwDet(`${i}|pl|${k}`,`<b class="pl-k">${lab}</b><span class="pl-src" data-src="${esc(src)}"${why?` title="${esc(why)}"`:''}>${esc(src)}</span><span class="pl-sum">${planIcons(k,auto,i)}${tags.length?tags.slice(0,8).map(chip).join(''):'<small class="pl-none">없음</small>'}${tags.length>8?`<small>+${tags.length-8}</small>`:''}</span>`,`${why?`<p class="pl-why">${esc(why)}</p>`:''}${body[k]}`)}).join('')}
+  </section>`}
+// ---------- §225 · §227 · §244 콘티 그림 작업 — NovelAI로 「그리기」 → 후보에서 고르기 → 「다듬기」 ----------
+// 그리기: NovelAI가 컷 프롬프트로 바로 그림(txt2img, 러프 구도면 img2img 0.75) · 다듬기: 고른 그림을 바탕으로 낮은 세기로 다시(img2img, 같은 시드). 결과는 모두 후보(IMG.draft 목록)에 쌓이고 고른 하나가 IMG.cut(편집이 쓰는 그림) — §244 ② 초안 · ③ 완성 두 단계를 합침
+// Claude 추론·한글 태그·세기·결과 보고 조절하기는 두 동작이 같은 값을 씀
+// 샷·앵글·몸 방향·시선·조명·효과·색감·배경 양은 그림으로 고르기(app-vis.js VIS) — 값은 SD 사전 「NovelAI 태그」(nai-db.js nai) 태그 그대로
 // NovelAI 쪽 값은 SD 사전 「NovelAI 태그」·「NovelAI 팁」(nai-db.js nai, §212)에서: 샷·앵글·시선·조명·색감·배경 고르기, 그림 비율 팁, 퀄리티 프리셋, 오류 대처
 const NAI_COM_DEF={steps:28,cfg:5,rescale:0,sampler:'Euler Ancestral',noise:'karras',size:'free',quality:'nai',keepseed:'char'};
 // §234 인물 유지(유료 캐릭터 참고 없이): NovelAI 팁 「캐릭터 유지(레퍼런스 없이)」 — 같은 인물이 주인공인 컷은 앞 컷 시드를 이어 씀
-// §234 러프 구도: 러프 원고에서 잘라 온 그림(IMG.rough)이 있으면 ② 초안을 그 그림에서 높은 세기로(구도만 따르고 거의 새로 그림)
+// §234 러프 구도: 러프 원고에서 잘라 온 그림(IMG.rough)이 있으면 그리기를 그 그림에서 높은 세기로(구도만 따르고 거의 새로 그림)
 const NAI_ROUGH_STR=0.75;
 const naiMainOf=x=>x.o.who||(x.o.layerCast||[])[0]?.name||'';
 function naiCharSeed(i,x){if(NAICOM.keepseed==='off')return null;const who=naiMainOf(x);if(!who)return null;const L=naiCuts();let best=null,bd=1e9;
@@ -3572,12 +3696,12 @@ const saveNaiCom=()=>{const d={};for(const k in NAICOM)if(NAICOM[k]!==NAI_COM_DE
 const NDB=()=>naiDB().nai||{};
 const naiCat=cat=>(NDB().tags||[]).filter(r=>r[0]===cat);
 const naiTip=(a,b)=>((NDB().tips||[]).find(t=>t[0]===a&&t[1].startsWith(b))||[])[2]||'';
-// 사전에서 고르는 칸: [저장 칸, 이름, 사전 분류, 같은 분류 태그는 바꿔 끼움]
-const NAI_PICK=[['naishot','샷','샷',true],['naiang','앵글','앵글',true],['naigaze','시선','시선',true],['nailight','조명','조명·효과',false],['naicolor','색감','색감 보정',false],['naibg','배경','배경',false]];
+// §244 사전 고르기(NAI_PICK 드롭다운)는 그림 고르기(app-vis.js VIS)로 바꿈 — 저장 칸 이름은 그대로
+
 // 결과 보고 조절하기(「NovelAI 팁」 오류 대처 · 색감 보정 · 기본 설정): [키, 증상, 하는 일, 바꾸는 값, 반대 키]
 const NAI_FIX=[
-  ['near','완성이 초안과 너무 달라요','③ 세기 −0.1',{str:-0.1},'far'],
-  ['far','완성이 초안과 거의 같아요','③ 세기 +0.1',{str:0.1},'near'],
+  ['near','다듬기가 너무 많이 바꿔요','다듬기 세기 −0.1',{str:-0.1},'far'],
+  ['far','다듬기가 거의 안 바꿔요','다듬기 세기 +0.1',{str:0.1},'near'],
   ['loud','색이 너무 쨍해요','색감 낮춤 · Rescale +0.2',{pos:'0.7::vibrant colors::, 1.3::soft colors::, 1.1::muted tones::',rescale:0.2},'dull'],
   ['dull','색이 탁해요','1.4::vivid colors:: · 1.2::rich colors::',{pos:'1.4::vivid colors::, 1.2::rich colors::'},'loud'],
   ['extra','인물이 하나 더 생겨요','solo focus · 네거티브 multiple girls',{pos:'solo, 1.2::solo focus::',neg:'multiple girls, multiple boys, extra girls'}],
@@ -3588,15 +3712,15 @@ const NAI_FIX=[
   ['weak','프롬을 덜 따라요','Prompt Guidance +1',{cfg:1},'burn'],
   ['burn','색이 깨지고 과포화돼요','Prompt Guidance −1 · Rescale +0.2',{cfg:-1,rescale:0.2},'weak'],
 ];
-const NAI_FIN_LV={final:[0.3,0.5]},NAI_FINAL_STR=0.4;  // final = ③ 완성(② 초안을 다듬는 세기)
+const NAI_REF_LV=[[0.3,'조금'],[0.4,'보통'],[0.5,'많이']],NAI_FINAL_STR=0.4;  // 다듬기 세기(고른 그림을 얼마나 다시 그릴지)
 const naiFixOf=i=>cutEdit(i,'naifix')||[];
 // Opus 무료 크기: 비율 그대로 1024×1024 픽셀 안(64 배수)
 function naiFreeSize(w,h){const k=Math.sqrt(1048576/(w*h)),f=v=>Math.max(64,Math.floor(v*k/64)*64);return[f(w),f(h)]}
 const naiRatio=x=>{const r=x.o.size.w/x.o.size.h;return r<0.8?'세로':r>1.25?'가로':'정사각'};
-function naiFinOpts(x,stage){const i=x.i,fromD=stage==='final'&&!!dImg(x.i,'draft'),o=x.o,opts=draftOpts(x),notes=[],fix=naiFixOf(i),F=NAI_FIX.filter(f=>fix.includes(f[0])).map(f=>f[3]),cast=(o.layerCast||[]).length;
+function naiFinOpts(x,stage){const i=x.i,fromD=stage==='refine'&&!!pickedOf(x.i),o=x.o,opts=draftOpts(x),notes=[],fix=naiFixOf(i),F=NAI_FIX.filter(f=>fix.includes(f[0])).map(f=>f[3]),cast=(o.layerCast||[]).length;
   let P=tagList(opts.prompt),N=tagList(String(opts.negative||'').replace(/\n/g,','));
   const add=(arr,s)=>naiUniq([...arr,...tagList(s)]),rm=(arr,names)=>arr.filter(t=>!names.includes(nName(t)));
-  for(const [f,,cat,swap] of NAI_PICK){const v=cutEdit(i,f);if(!v)continue;if(swap)P=rm(P,naiCat(cat).map(r=>nName(r[1])));P=add(P,v)}
+  P=visApply(i,P);  // §244 그림으로 고른 샷·앵글·몸 방향·시선·조명·효과·색감·배경 양
   const ko=Object.values(cutEdit(i,'sdadd')||{}).filter(Boolean).join(', ');if(ko)P=naiUniq([...P,...naiFromSd(ko)]);  // 한글 태그
   if(naiRatio(x)==='가로'&&cast===1&&!fix.includes('extra')){P=add(P,'solo');N=add(N,'multiple girls, multiple boys');notes.push('가로 그림에 인물 하나 — solo · 네거티브 multiple girls를 붙였어요(NovelAI 팁 「그림 비율」)')}
   for(const g of F){if(g.posRm)P=rm(P,g.posRm);if(g.negRm)N=rm(N,g.negRm);if(g.pos)P=add(P,g.pos);if(g.neg)N=add(N,g.neg)}
@@ -3608,21 +3732,28 @@ function naiFinOpts(x,stage){const i=x.i,fromD=stage==='final'&&!!dImg(x.i,'draf
   const seed=cutEdit(i,'naiseed');if(cutEdit(i,'naiseedlock')&&seed!=null)opts.seed=+seed;else delete opts.seed;
   opts.notes=notes;return opts}
 function naiFinSize(O){return window.RoughNaiApi?(()=>{const p=RoughNaiApi.payload({...O,image:undefined}).parameters;return[p.width,p.height]})():[O.width,O.height]}
-// stage: 'draft'(② 초안, 컷 프롬프트로 바로 · txt2img) · 'final'(③ 완성, ②를 바탕으로 · img2img)
-async function naiFin(i,noInfer,stage='final'){const dr=stage==='final'&&dImg(i,'draft');if(stage==='final'&&!dr){toast('먼저 이 컷 「② 초안 만들기」를 눌러 주세요');return false}
-  if(!noInfer){const ok=await drawInfer(()=>naiFin(i,false,stage));if(!ok&&DW_INFER_FAIL!==drawSig())return false}
-  const x=naiCuts()[i];if(!x)return false;if(stage==='draft')DW_ADJ.delete(i);const O=naiFinOpts(x,stage),[w,h]=naiFinSize(O);delete O.notes;delete O.fromD;
-  const rg=stage==='draft'&&cutEdit(i,'nairough')?naiRoughOf(i):null;
-  if(dr)O.image=await imgBase(dr.src,w,h);else if(rg){O.image=await imgBase(rg.src,w,h);O.strength=NAI_ROUGH_STR}else delete O.image;O.refs=window.RoughNaiApi?await Promise.all(cutRefNames(x.o).map(n=>RoughNaiApi.refImage(IMG.char[n].src))).catch(()=>[]):[];
-  // ③은 ② 초안과 같은 시드(시드 고정을 안 켰어도) — 모양이 덜 바뀌게
-  const ds=cutEdit(i,'naiseed'),cs=stage==='draft'&&O.seed==null?naiCharSeed(i,x):null,seed=O.seed??(dr&&ds!=null?+ds:cs?cs.seed:Math.floor(Math.random()*4294967288));O.seed=seed;let ok=false;  // 같은 인물 컷 시드 이어 쓰기(§234)
-  const run=naiRun(`${stage==='draft'?'draft':'fin'}:${i}`,O,async f=>{setCutEdit(i,'naiseed',seed);await drawAttach(f,`${i}|${stage}`);ok=true});if(VIEW==='layout')renderConti();await run;if(VIEW==='layout')renderConti();return ok}
-async function naiFinAll(stage='final'){const todo=naiCuts().filter(x=>stage==='draft'?!dImg(x.i,'draft')&&!dImg(x.i,'final'):dImg(x.i,'draft')&&!dImg(x.i,'final')).map(x=>x.i);
-  const t=stage==='draft'?'모든 컷 초안':'모든 컷 완성';if(!todo.length){toast(stage==='draft'?'초안이 없는 컷이 없어요':'초안이 있고 완성이 없는 컷이 없어요');return}
+// stage: 'draw'(그리기 · 컷 프롬프트로 바로) · 'refine'(다듬기 · 고른 그림을 바탕으로). 예전 이름 'draft'·'final'도 받음
+const naiStage=s=>s==='final'?'refine':s==='draft'?'draw':s||'draw';
+async function naiFin(i,noInfer,stage='draw',o2={}){stage=naiStage(stage);const pk=pickedOf(i);if(stage==='refine'&&!pk){toast('먼저 이 컷을 「그리기」 해 주세요 · 그림을 넣어도 돼요');return false}
+  if(!noInfer){const ok=await drawInfer(()=>naiFin(i,false,stage,o2));if(!ok&&DW_INFER_FAIL!==drawSig())return false}
+  const x=naiCuts()[i];if(!x)return false;if(stage==='draw')DW_ADJ.delete(i);const O=naiFinOpts(x,stage),[w,h]=naiFinSize(O);delete O.notes;delete O.fromD;
+  // 다듬기 바탕 = 지금 고른 그림(결과 보고 조절하기로 다시 하면, 다듬은 그림의 바탕 그림에서)
+  let base=pickedOf(i);if(stage==='refine'&&o2.fromBase&&base.from==='refine'&&base.base){const b=candsOf(i).find(c=>c.cid===base.base);if(b)base=b}
+  const rg=stage==='draw'&&cutEdit(i,'nairough')?naiRoughOf(i):null;
+  if(stage==='refine')O.image=await imgBase(base.src,w,h);else if(rg){O.image=await imgBase(rg.src,w,h);O.strength=NAI_ROUGH_STR}else delete O.image;O.refs=window.RoughNaiApi?await Promise.all(cutRefNames(x.o).map(n=>RoughNaiApi.refImage(IMG.char[n].src))).catch(()=>[]):[];
+  // 다듬기는 바탕 그림과 같은 시드(시드 고정을 안 켰어도) — 모양이 덜 바뀌게 · 그리기는 같은 인물 컷 시드 이어 쓰기(§234)
+  const ds=cutEdit(i,'naiseed'),cs=stage==='draw'&&O.seed==null?naiCharSeed(i,x):null;let seed=O.seed;
+  if(seed==null&&stage==='refine')seed=base.seed!=null?+base.seed:ds!=null?+ds:null;if(seed==null&&cs)seed=cs.seed;if(seed==null)seed=Math.floor(Math.random()*4294967288);O.seed=seed;let ok=false;
+  const meta={from:stage,seed};if(stage==='refine'){meta.str=O.strength;if(base.cid&&base.cid!=='__cur')meta.base=base.cid}else if(rg)meta.rough=true;
+  const run=naiRun(`${stage==='draw'?'draw':'ref'}:${i}`,O,async f=>{setCutEdit(i,'naiseed',seed);f.naiFrom=stage;await addCand(i,f,meta);ok=true});if(VIEW==='layout')renderConti();await run;if(VIEW==='layout')renderConti();return ok}
+// 모든 컷: 그리기 = 그림이 없는 컷 · 다듬기 = 고른 그림이 아직 다듬은 그림이 아닌 컷
+const naiTodo=stage=>naiCuts().filter(x=>{const pk=pickedOf(x.i);return stage==='draw'?!pk:!!pk&&pk.from!=='refine'}).map(x=>x.i);
+async function naiFinAll(stage='draw'){stage=naiStage(stage);const todo=naiTodo(stage);
+  const t=stage==='draw'?'모든 컷 그리기':'모든 컷 다듬기';if(!todo.length){toast(stage==='draw'?'그림이 없는 컷이 없어요':'다듬을 컷이 없어요 · 모두 다듬은 그림이에요');return}
   if(RUN_ALL.nai)return;const ok=await drawInfer(()=>naiFinAll(stage));if(!ok&&DW_INFER_FAIL!==drawSig())return;
   RUN_ALL.nai={k:0,n:todo.length,t};try{for(const i of todo){RUN_ALL.nai.cur=i;renderConti();if(!(await naiFin(i,true,stage)))break;RUN_ALL.nai.k++}}finally{RUN_ALL.nai=null;renderConti()}}  // NovelAI는 한 번에 하나 — 차례로, 실패하면 멈춤
-// 결과 보고 조절하기 · 바로 다시: 완성이 있으면 ③, 없으면 ②
-const naiLastStage=i=>dImg(i,'final')?'final':'draft';
+// 결과 보고 조절하기 · 바로 다시: 고른 그림이 다듬은 그림이면 다듬기(그 바탕에서), 아니면 그리기. 세기 조절은 늘 다듬기
+const naiLastStage=(i,k)=>{const pk=pickedOf(i);if(!pk)return'draw';return k==='near'||k==='far'||pk.from==='refine'?'refine':'draw'};
 // NovelAI 공통 세팅(작화 단계, §233) — 「NovelAI 팁」 기본 설정을 설명으로
 function naiComHtml(){const C=NAICOM,opt=(v,t,cur)=>`<option value="${v}"${String(v)===String(cur)?' selected':''}>${esc(t)}</option>`,tip=k=>esc(naiTip('기본 설정',k));
   return `<div class="dw-com">
@@ -3635,28 +3766,31 @@ function naiComHtml(){const C=NAICOM,opt=(v,t,cur)=>`<option value="${v}"${Strin
     <label title="${esc(naiTip('캐릭터 유지(레퍼런스 없이)','표정'))}"><span>인물 유지</span><select data-naicom="keepseed">${opt('char','같은 인물 컷은 같은 시드(무료)',C.keepseed)}${opt('off','컷마다 새 시드',C.keepseed)}</select></label>
     <label title="NovelAI 팁 「퀄리티 태그 / 네거티브」 총정리 프리셋"><span>퀄리티</span><select data-naicom="quality">${opt('nai','NovelAI 기본(Add Quality · Light)',C.quality)}${opt('arca','총정리 프리셋(퀄리티 · 네거티브)',C.quality)}</select></label></div>
     <p class="dw-note">Steps ${tip('Steps')} · Guidance ${tip('Prompt Guidance')} · ${tip('Seed')} <button type="button" class="link" data-naicomreset>기본값으로</button></p>`}
-function naiFinHtml(x){const i=x.i,o=x.o,p=x.p,dr=dImg(i,'draft'),fi=dImg(i,'final'),O=naiFinOpts(x,'draft'),OF=naiFinOpts(x,'final'),[flo,fhi]=NAI_FIN_LV.final,fst=cutEdit(i,'naifstr'),kd='draft:'+i,kf='fin:'+i,busy=NAI_GEN.has(kd)||NAI_GEN.has(kf),next=!fi;
-  const [w,h]=naiFinSize(O),cost=naiCost(O),costF=naiCost({...OF,image:'x'}),fix=naiFixOf(i),eqF=v=>Math.abs(OF.strength-v)<0.001;
-  const lvb=(v,t,tip,f)=>`<button type="button" role="radio" data-naifinlv="${i}" data-f="naifstr" data-v="${v}" aria-checked="${eqF(v)}" title="${esc(tip)}"${busy?' disabled':''}>${t} <small>${v}</small></button>`;
-  const opt=(v,t,cur)=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(t)}</option>`;
-  const main=o.who||(o.layerCast||[])[0]?.name||'';
-  const has=(cat)=>{const L=naiCat(cat).map(r=>nName(r[1]));return tagList(O.prompt).map(nName).filter(n=>L.includes(n))};
-  const picks=NAI_PICK.map(([f,lab,cat,swap])=>{const cur=cutEdit(i,f)||'',now=swap?has(cat):[];return `<label><span>${lab}</span><select data-naipick="${i}" data-f="${f}">${opt('',`자동${now.length?' · '+now.join(', '):''}`,cur)}${naiCat(cat).map(r=>opt(r[1],swap?`${r[1]} · ${r[2]}`:r[2],cur)).join('')}</select></label>`}).join('');
-  const end=Object.entries(cutEdit(i,'sdadd')||{}).filter(([,v])=>v).map(([,v])=>v).join(', ');
-  const R=naiRatio(x),rt=naiTip('그림 비율',R);
-  const fixes=NAI_FIX.filter(f=>f[0]!=='extra'||(o.layerCast||[]).length<=1).map(([k,lab,does])=>`<button type="button" class="tpill" data-naifix="${i}" data-k="${k}" aria-pressed="${fix.includes(k)}"${busy?' disabled':''} title="${esc(does)} · 이 컷만 바꾸고 바로 다시 생성"><span>${esc(lab)}</span> <b>${esc(does)}</b></button>`).join('');
-  return `<section class="dw-fin dw-nfin${next?' dw-next':''}" aria-label="${i+1}번 컷 NovelAI 초안 · 완성">
-    <div class="dw-fh"><div><h4>NovelAI 초안 · 완성${next?' <span class="dw-nx">다음 단계</span>':''}</h4><p>② 초안: 컷 프롬프트로 NovelAI가 바로 그려요 · ${w}×${h}<br>③ 완성: ${dr?`② 초안을 바탕으로 다듬어요 · 세기 ${OF.strength} · 같은 시드`:'② 초안이 있어야 다듬을 수 있어요'}</p></div>
-      <div class="dw-copy">${(()=>{const hi=h=>h.replace('class="tpill','class="tpill done');const d=naiBusyBtn(kd,'② 초안 만들기'+costLabel(cost),`data-naifin="${i}" data-stage="draft" data-naigenkey="${kd}"`),f=naiBusyBtn(kf,'③ 완성'+costLabel(costF),`data-naifin="${i}" data-stage="final" data-naigenkey="${kf}"${dr?'':' disabled'}`);return dr?d+hi(f):hi(d)+f})()}</div></div>
-    ${NAI_GEN.has(kd)?naiProgHtml(i,'NovelAI 초안'):NAI_GEN.has(kf)?naiProgHtml(i,'NovelAI 완성'):''}
-    <div class="dw-lvs" role="group" aria-label="${i+1}번 컷 세기"><div class="dw-lvh"><b>③ 완성 세기</b><small>이 컷만 · 낮을수록 초안을 그대로</small></div>
-      <div class="dw-lv" role="radiogroup" aria-label="③ 완성 세기"><span class="dw-lvl">③ 완성</span>${lvb(flo,'낮음','초안을 거의 그대로 · 선·색만 정리')}${lvb(fhi,'높음','초안 모양은 두고 더 많이 다시 그려요')}<small class="dw-lvn">${dr?(eqF(flo)||eqF(fhi)?'':`지금 ${OF.strength}`):'② 초안이 있을 때만'}${fst!=null?` · 기본 ${NAI_FINAL_STR} <button type="button" class="link" data-naifinlv="${i}" data-f="naifstr" data-v="">되돌리기</button>`:''}</small></div></div>
-    ${koBox(` data-kocut="${i}"`,'예: 뒷모습, 벚꽃, 바람에 날리는 머리','<option value="">프롬프트 끝</option>')}${end?`<p class="ko-end">붙인 태그: <code>${esc(end)}</code> <button type="button" class="link" data-naikoclr="${i}">지우기</button></p>`:''}
-    <div class="dw-opts dw-npick" role="group" aria-label="NovelAI 사전에서 고르기">${picks}</div>
+// §244 컷 카드 본문: 고른 그림(크게) + 그리기 · 다듬기 버튼 + 후보 줄 → 「그리기 전에 확인」 4줄 → 시드 · 결과 보고 조절하기 · 프롬프트
+const ZOOM_SVG='<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 2h4v4M6 14H2v-4M14 2 9.5 6.5M2 14l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+const candFrom=c=>({draw:'그림',refine:`다듬기${c.str!=null?' '+c.str:''}`,file:'넣은 그림',rough:'러프',inpaint:'인페인트'})[c.from]||'그림';
+function naiFinHtml(x){const i=x.i,o=x.o,pk=pickedOf(i),O=naiFinOpts(x,'draw'),OF=naiFinOpts(x,'refine'),kd='draw:'+i,kr='ref:'+i,busy=NAI_GEN.has(kd)||NAI_GEN.has(kr),auto=draftOpts(x).prompt;
+  const [w,h]=naiFinSize(O),cost=naiCost(O),costF=naiCost({...OF,image:'x'}),fix=naiFixOf(i),fst=cutEdit(i,'naifstr'),str=fst!=null?+fst:NAI_FINAL_STR,C=candItems(i),sid=SCENES[SCUR].id,rough=naiRoughOf(i);
+  const drawBtn=naiBusyBtn(kd,(pk?'다시 그리기':'그리기')+costLabel(cost),`data-naifin="${i}" data-stage="draw" data-naigenkey="${kd}"`),refBtn=naiBusyBtn(kr,'다듬기'+costLabel(costF),`data-naifin="${i}" data-stage="refine" data-naigenkey="${kr}"${pk?'':' disabled'}`),hi=s=>s.replace('class="tpill','class="tpill done');
+  const seg=`<div class="dw-seg" role="radiogroup" aria-label="${i+1}번 컷 다듬기 세기">${NAI_REF_LV.map(([v,t])=>`<button type="button" role="radio" data-naifinlv="${i}" data-v="${v}" aria-checked="${Math.abs(str-v)<0.001}" title="${v<0.35?'고른 그림을 거의 그대로 · 선·색만 정리':v>0.45?'모양은 두고 더 많이 다시 그려요':'기본 세기'}"${busy?' disabled':''}>${t} <small>${v}</small></button>`).join('')}</div>`;
+  const fixes=NAI_FIX.filter(f=>f[0]!=='extra'||(o.layerCast||[]).length<=1).filter(f=>pk||(f[0]!=='near'&&f[0]!=='far')).map(([k,lab,does])=>`<button type="button" class="tpill" data-naifix="${i}" data-k="${k}" aria-pressed="${fix.includes(k)}"${busy?' disabled':''} title="${esc(does)} · 이 컷만 바꾸고 바로 다시"><span>${esc(lab)}</span> <b>${esc(does)}</b></button>`).join('');
+  const R=naiRatio(x),rt=naiTip('그림 비율',R),cs=cutEdit(i,'naiseedlock')?null:naiCharSeed(i,x);
+  return `<section class="dw-fin dw-nfin" aria-label="${i+1}번 컷 그리기">
+    <div class="dw-pick">
+      <div class="dw-main"><div class="drop dw-drop${pk?' has':' dw-next'}" style="aspect-ratio:${o.size.w}/${o.size.h}" tabindex="0" role="button" data-dslot="${i}|cand" aria-label="${i+1}번 컷 그림 ${pk?'바꾸기':'넣기'}">${pk?`<img src="${pk.src}" alt="${i+1}번 컷 고른 그림">`:`<span class="ct-plus dw-ask">그림 없음<small>「그리기」를 누르거나 그림을 넣어요 · Ctrl+V</small></span>`}</div>${pk?`<button type="button" class="dw-zbtn" data-dwview="${i}" title="크게 보기 · ←→ 후보 · ↑↓ 컷" aria-label="${i+1}번 컷 크게 보기">${ZOOM_SVG}</button>`:''}</div>
+      <div class="dw-side">
+        <div class="dw-acts">${pk?drawBtn+hi(refBtn):hi(drawBtn)+refBtn}</div>
+        ${pk?`<div class="dw-refl"><span>다듬기 세기</span>${seg}</div>`:''}
+        ${NAI_GEN.has(kd)?naiProgHtml(i,'그리는 중'):NAI_GEN.has(kr)?naiProgHtml(i,'다듬는 중'):''}
+        <p class="dw-note">${w}×${h} · ${pk?`고른 그림: ${esc(candFrom(pk))}${pk.seed!=null?' · 시드 '+pk.seed:''} · 편집 화면이 이 그림을 써요`:'그릴 때마다 후보로 쌓이고, 새 그림이 골라져요'}</p>
+        ${C.length?`<div class="dw-cands" role="listbox" aria-label="${i+1}번 컷 후보 ${C.length}장">${C.map((c,k)=>{const on=isPicked(i,c);return `<div class="dw-cand${on?' on':''}"><button type="button" role="option" aria-selected="${on}" data-cand="${i}" data-cid="${esc(c.cid)}" title="${on?'고른 그림':'이 그림 고르기'} · ${esc(candFrom(c))}"><img src="${c.src}" alt="후보 ${k+1}"><small>${on?'✓ ':''}${esc(candFrom(c))}</small></button>${c.cid!=='__cur'&&!on?`<button type="button" class="dw-cdel" data-canddel="${i}" data-cid="${esc(c.cid)}" aria-label="후보 ${k+1} 지우기" title="후보 지우기">×</button>`:''}</div>`}).join('')}</div>`:''}
+        <div class="dw-orig">${pk?origBtn('cut',cutId(sid,i),pk):''}${rough?`<button type="button" class="link" data-dwrough="${i}" title="러프 원고에서 잘라 온 이 컷 그림을 후보로 넣어요 · 「다듬기」로 NovelAI가 다듬어요">러프 그림 쓰기</button>`:''}<button type="button" class="link" data-dwinp="${i}">인페인트로</button></div>
+      </div></div>
+    ${planHtml(x,O,auto,busy)}
     <p class="dw-why">${R} 그림 — ${esc(rt)}</p>
     ${O.notes.map(t=>`<p class="ct-refs">${esc(t)}</p>`).join('')}
-    ${(()=>{const rg=naiRoughOf(i),cs=cutEdit(i,'naiseedlock')?null:naiCharSeed(i,x);return (rg?`<label class="ce-chk dw-rough" title="러프 원고에서 잘라 온 그림의 구도(화면 범위·인물 위치)를 ② 초안이 따라요 · img2img 세기 ${NAI_ROUGH_STR}"><input type="checkbox" data-nairough="${i}"${cutEdit(i,'nairough')?' checked':''}${busy?' disabled':''}> ② 초안이 러프 구도 따르기 <small>세기 ${NAI_ROUGH_STR}</small></label>`:'')+(cs&&!dr?`<p class="dw-why">인물 유지: ${cs.from+1}번 컷(${esc(naiMainOf(x))}) 시드 ${cs.seed}를 이어 써요 · 「NovelAI 공통 세팅」 인물 유지</p>`:'')})()}
-    <div class="dw-nseed"><label>시드 <input type="number" min="0" step="1" data-naifinseed="${i}" value="${cutEdit(i,'naiseed')??''}" placeholder="생성하면 정해짐"></label><label class="ce-chk" title="${esc(naiTip('기본 설정','Seed'))}"><input type="checkbox" data-naiseedlock="${i}"${cutEdit(i,'naiseedlock')?' checked':''}> 시드 고정</label></div>
+    ${rough?`<label class="ce-chk dw-rough" title="러프 원고에서 잘라 온 그림의 구도(화면 범위·인물 위치)를 「그리기」가 따라요 · img2img 세기 ${NAI_ROUGH_STR}"><input type="checkbox" data-nairough="${i}"${cutEdit(i,'nairough')?' checked':''}${busy?' disabled':''}> 그리기가 러프 구도 따르기 <small>세기 ${NAI_ROUGH_STR}</small></label>`:''}${cs&&!pk?`<p class="dw-why">인물 유지: ${cs.from+1}번 컷(${esc(naiMainOf(x))}) 시드 ${cs.seed}를 이어 써요 · 작화 「NovelAI 공통 세팅」 인물 유지</p>`:''}
+    <div class="dw-nseed"><label>시드 <input type="number" min="0" step="1" data-naifinseed="${i}" value="${cutEdit(i,'naiseed')??''}" placeholder="그리면 정해짐"></label><label class="ce-chk" title="${esc(naiTip('기본 설정','Seed'))}"><input type="checkbox" data-naiseedlock="${i}"${cutEdit(i,'naiseedlock')?' checked':''}> 시드 고정</label></div>
     ${dwDet(`${i}|nfix`,`<b>결과 보고 조절하기</b>${fix.length?`<span>${fix.map(k=>esc(NAI_FIX.find(f=>f[0]===k)?.[1]||'')).join(' · ')}</span>`:'<span>NovelAI 팁 오류 대처</span>'}`,`<div class="dw-chips dw-tipbtns" role="group" aria-label="${i+1}번 컷 결과 보고 조절하기">${fixes}</div>${fix.length?`<button type="button" class="link" data-naifixreset="${i}">모두 풀기</button>`:''}`)}
     ${dwDet(`${i}|np`,'<b>프롬프트 보기</b><span>프롬프트 · 제외 태그</span>',`${gptBlk('프롬프트',withArtist(O.prompt))}${gptBlk('제외 태그 <small>Undesired Content</small>',O.negative)}`)}
   </section>`}
@@ -3664,17 +3798,20 @@ function naiFinHtml(x){const i=x.i,o=x.o,p=x.p,dr=dImg(i,'draft'),fi=dImg(i,'fin
 (function(){const el=$('#conti');if(!el)return;
   const re=i=>{if(i!=null)CT_CUR=i;renderConti()};
   el.addEventListener('click',e=>{const t=e.target;
-    const nf=t.closest('[data-naifin]');if(nf){e.stopPropagation();const i=+nf.dataset.naifin;CT_CUR=i;naiFin(i,false,nf.dataset.stage||'final');return}
-    const na=t.closest('[data-naifinall]');if(na){naiFinAll(na.dataset.naifinall||'final');return}
-    const lv=t.closest('[data-naifinlv]');if(lv){const i=+lv.dataset.naifinlv;setCutEdit(i,'naifstr',lv.dataset.v===''?null:+lv.dataset.v);re(i);return}
+    const nf=t.closest('[data-naifin]');if(nf){e.stopPropagation();const i=+nf.dataset.naifin;CT_CUR=i;naiFin(i,false,nf.dataset.stage||'draw');return}
+    const na=t.closest('[data-naifinall]');if(na){naiFinAll(na.dataset.naifinall||'draw');return}
+    const lv=t.closest('[data-naifinlv]');if(lv){const i=+lv.dataset.naifinlv,v=+lv.dataset.v;setCutEdit(i,'naifstr',lv.dataset.v===''||Math.abs(v-NAI_FINAL_STR)<0.001?null:v);re(i);return}
+    const vs=t.closest('[data-naivis]');if(vs){e.stopPropagation();const i=+vs.dataset.naivis;setCutEdit(i,vs.dataset.f,vs.dataset.v||null);re(i);return}
+    const fx2=t.closest('[data-naifx]');if(fx2){e.stopPropagation();const i=+fx2.dataset.naifx,v=fx2.dataset.v;let L=(cutEdit(i,'naifx')||[]).slice();L=L.includes(v)?L.filter(q=>q!==v):[...L,v];setCutEdit(i,'naifx',L.length?L:null);re(i);return}
+    const cd=t.closest('[data-cand]');if(cd){e.stopPropagation();const i=+cd.dataset.cand;CT_CUR=i;if(cd.dataset.cid!=='__cur')pickCand(i,cd.dataset.cid);return}
+    const cx=t.closest('[data-canddel]');if(cx){e.stopPropagation();delCand(+cx.dataset.canddel,cx.dataset.cid);return}
     const fx=t.closest('[data-naifix]');if(fx){const i=+fx.dataset.naifix,k=fx.dataset.k,F=NAI_FIX.find(f=>f[0]===k);let L=naiFixOf(i).slice();
       if(L.includes(k))L=L.filter(v=>v!==k);else{L=L.filter(v=>v!==F[4]);L.push(k)}setCutEdit(i,'naifix',L.length?L:null);re(i);
-      if(L.includes(k)&&(NAIKEY||SV))naiFin(i,true,naiLastStage(i));return}
+      if(L.includes(k)&&(NAIKEY||SV))naiFin(i,true,naiLastStage(i,k),{fromBase:true});return}
     const fr=t.closest('[data-naifixreset]');if(fr){setCutEdit(+fr.dataset.naifixreset,'naifix',null);re(+fr.dataset.naifixreset);return}
     const kc=t.closest('[data-naikoclr]');if(kc){setCutEdit(+kc.dataset.naikoclr,'sdadd',null);re(+kc.dataset.naikoclr);return}
   },true);
   el.addEventListener('change',e=>{const t=e.target;
-    if(t.matches('[data-naipick]')){const i=+t.dataset.naipick;setCutEdit(i,t.dataset.f,t.value||null);re(i);return}
     if(t.matches('[data-naifinseed]')){const i=+t.dataset.naifinseed,v=parseInt(t.value,10);setCutEdit(i,'naiseed',Number.isFinite(v)&&v>=0?v:null);re(i);return}
     if(t.matches('[data-nairough]')){const i=+t.dataset.nairough;setCutEdit(i,'nairough',t.checked||null);re(i);return}
     if(t.matches('[data-naiseedlock]')){const i=+t.dataset.naiseedlock;setCutEdit(i,'naiseedlock',t.checked||null);re(i);return}
@@ -3713,8 +3850,8 @@ async function inpUpscale(k){if(INP.busy||!INP.img)return;
     INP.img=im;INP.res=[{im,url,blob,dn:`×${k}`}];INP.pick=0;INP.basek=undefined;INP.up=Math.round((INP.up||1)*k*100)/100;
     toast(`×${k}로 키웠어요 · ${INP.w}×${INP.h} · 「컷으로 내보내기」로 컷 그림에, 이어서 칠하면 키운 그림 위에 인페인트`,3200)}
   catch(e){toast(e.message,4500)}finally{INP.busy=false;renderConti()}}
-// 이 컷의 원본 그림: ③ 완성(콘티 컷 그림)
-// §202 직접 넣은 그림(INP.file · 컷 id별 · 이 창에서만)이 있으면 그것을 먼저 — ③이 없는 컷도 인페인트
+// 이 컷의 원본 그림: 그림 작업에서 고른 그림(콘티 컷 그림)
+// §202 직접 넣은 그림(INP.file · 컷 id별 · 이 창에서만)이 있으면 그것을 먼저 — 고른 그림이 없는 컷도 인페인트
 INP.file={};const inpFileKey=i=>cutId(SCENES[SCUR].id,i);
 const inpSrcOf=i=>{const u=INP.file[inpFileKey(i)];if(u)return u;const f=dImg(i,'final');return f?{rec:f,kind:'final'}:null};
 const inpCuts=()=>naiCuts().filter(x=>inpSrcOf(x.i));
@@ -3738,7 +3875,7 @@ async function inpPick(i){if(INP.busy)return;const s=inpSrcOf(i);if(!s)return;CT
 function inpView(L){const C=inpCuts(),A=naiCuts();
   if(!A.length)return '<p class="empty">컷이 없어요 · 씬에서 컷을 먼저 만들어 주세요</p>';
   if(!C.length){const j=(A.find(x=>x.i===CT_CUR)||A[0]).i;return `<section class="inp" aria-label="콘티 인페인트">${inpFileInput}
-    <div class="inp-drop" data-inpdrop><b>인페인트할 그림이 없어요</b><p>「그림 작업」에서 ③ 완성을 만들거나, 고칠 그림을 바로 넣어 주세요 · 끌어 놓기 · Ctrl+V도 돼요</p>
+    <div class="inp-drop" data-inpdrop><b>인페인트할 그림이 없어요</b><p>「그림 작업」에서 그림을 그리거나, 고칠 그림을 바로 넣어 주세요 · 끌어 놓기 · Ctrl+V도 돼요</p>
       <label class="inp-to"><span>넣을 컷</span><select data-inpaddto aria-label="그림을 넣을 컷">${A.map(q=>`<option value="${q.i}"${q.i===j?' selected':''}>${q.i+1}번 컷</option>`).join('')}</select></label>${inpAddBtn(j,'그림 넣기')}</div></section>`}
   if(INP.i<0||!inpSrcOf(INP.i)){const j=C.find(x=>x.i===CT_CUR)||C[0];setTimeout(()=>{if(INP.i<0||!inpSrcOf(INP.i))inpPick(j.i)});return '<p class="empty">그림을 여는 중…</p>'}
   const i=INP.i,x=naiCuts().find(q=>q.i===i);
@@ -3805,10 +3942,10 @@ const inpGo=()=>inpGoNai();
 async function inpCompose(base,im){const W=INP.w,H=INP.h,o=document.createElement('canvas');o.width=W;o.height=H;const g=o.getContext('2d');g.drawImage(base,0,0,W,H);
   const t=document.createElement('canvas');t.width=W;t.height=H;const h=t.getContext('2d');h.drawImage(im,0,0,W,H);h.globalCompositeOperation='destination-in';h.filter=INP.blur?`blur(${INP.blur/2}px)`:'none';h.drawImage(INP.mask,0,0);
   g.drawImage(t,0,0);const blob=await new Promise(ok=>o.toBlob(ok,'image/png')),url=URL.createObjectURL(blob),out=await inpLoadImg(url);return{im:out,url,blob}}
-// 콘티(③ 컷 그림)에 넣기 — 원본 크기 PNG를 record.orig로, 화면 그림은 줄여서 · 넣기 전 그림은 기억해서 되돌리기
+// 콘티(고른 컷 그림)에 넣기 · §244 후보에도 넣음 — 원본 크기 PNG를 record.orig로, 화면 그림은 줄여서 · 넣기 전 그림은 기억해서 되돌리기
 async function inpApply(){const R=INP.res[INP.pick];if(!R)return;const i=INP.to??INP.i,old=dImg(i,'final');if(i!==INP.i&&old&&!confirm(`${i+1}번 컷 그림을 이 결과로 바꿀까요? (내보내기 전 그림은 「되돌리기」로 돌릴 수 있어요)`))return;
   INP.prev=old?{...old}:{none:true};const f=new File([R.blob],`cut-${i+1}-inpaint.png`,{type:'image/png'});const up=INP.up?Math.round((INP.src?.rec?.up||1)*INP.up*100)/100:old?.up;f.naiOrig={w:INP.w,h:INP.h,...(up?{up}:{})};
-  await attachCut(f,i);delete INP.file[inpFileKey(i)];if(typeof rerenderCuts==='function')rerenderCuts();toast(`${i+1}번 컷으로 내보냈어요 · ${INP.w}×${INP.h} · 그림 작업 ③ · 편집 화면에서 써요`,3000);INP.sent=i;INP.prevAt=i;if(i!==INP.i){INP.to=null;renderConti();return}
+  if(typeof addCand==='function'){f.naiFrom='inpaint';await addCand(i,f,{from:'inpaint'})}else await attachCut(f,i);delete INP.file[inpFileKey(i)];if(typeof rerenderCuts==='function')rerenderCuts();toast(`${i+1}번 컷으로 내보냈어요 · ${INP.w}×${INP.h} · 그림 작업 후보에도 넣었어요 · 편집 화면에서 써요`,3000);INP.sent=i;INP.prevAt=i;if(i!==INP.i){INP.to=null;renderConti();return}
   const s=inpSrcOf(i);INP.src=s;INP.img=R.im;INP.res=[];INP.pick=-1;INP.basek=undefined;INP.strokes=[];INP.redo=[];inpRedrawMask();renderConti()}
 async function inpRevert(){const p=INP.prev,i=INP.prevAt??INP.i;if(!p)return;if(!confirm(`${i+1}번 컷 그림을 내보내기 전으로 되돌릴까요?`))return;
   const id=cutId(SCENES[SCUR].id,i);if(p.none){delete IMG.cut[id];idb.del(id)}else{IMG.cut[id]=p;await idb.put(p)}INP.prev=null;INP.sent=null;if(typeof rerenderCuts==='function')rerenderCuts();if(i!==INP.i){renderConti();toast('되돌렸어요');return}const j=i;INP.i=-1;await inpPick(j);toast('되돌렸어요')}

@@ -1995,3 +1995,74 @@ body.rimp-on .toast{z-index:2147483600}
 #v-layout #conti [data-inpdrop].drag{outline-color:var(--blue);background:var(--blue-soft)}
 #v-layout #conti .inp-warn{background:none;padding:0;color:var(--peak,#b45309)}
 @media(max-width:640px){#v-layout #conti .ct-head h2{font-size:26px}#v-layout #conti .ccard{padding:28px 0 32px}#v-layout #conti .dw-fin{padding-top:16px}}
+/* §244 컷 생성 — 고른 그림 + 그리기·다듬기 + 후보 줄, 「그리기 전에 확인」 4줄, 그림으로 고르기 */
+#conti .dw-pick{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start;margin:18px 0 22px}
+#conti .dw-main{position:relative;min-width:0}
+#conti .dw-main .dw-drop{max-height:560px;width:100%}
+#conti .dw-side{display:flex;flex-direction:column;gap:12px;min-width:0}
+#conti .dw-acts{display:flex;flex-wrap:wrap;gap:6px}
+#conti .dw-acts .tpill{height:36px;font-size:14px}
+#conti .dw-refl{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--t3)}
+#conti .dw-seg{display:inline-flex;padding:2px;border-radius:8px;background:var(--surface)}
+#conti .dw-seg button{border:0;background:none;padding:4px 10px;border-radius:6px;font:inherit;font-size:12.5px;color:var(--t2);cursor:pointer}
+#conti .dw-seg button small{color:var(--t3);font-size:11px}
+#conti .dw-seg button[aria-checked=true]{background:var(--bg);color:var(--t1);font-weight:600;box-shadow:inset 0 0 0 1px var(--line2)}
+#conti .dw-side .dw-note{margin:0;font-size:12.5px;line-height:1.6;color:var(--t3)}
+#conti .dw-cands{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
+#conti .dw-cand{position:relative}
+#conti .dw-cand>button[data-cand]{display:flex;flex-direction:column;gap:3px;width:100%;padding:0;border:0;background:none;cursor:pointer;font:inherit;text-align:left}
+#conti .dw-cand img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+#conti .dw-cand small{font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#conti .dw-cand.on img{outline:2px solid var(--blue);outline-offset:1px}
+#conti .dw-cand.on small{color:var(--accent-ink);font-weight:600}
+#conti .dw-cand>button[data-cand]:hover img{filter:brightness(.94)}
+#conti .dw-cdel{position:absolute;top:3px;right:3px;width:20px;height:20px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:13px;line-height:1;cursor:pointer;opacity:0}
+#conti .dw-cand:hover .dw-cdel,#conti .dw-cdel:focus-visible{opacity:1}
+#conti .dw-orig{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12.5px}
+#conti .dw-orig .link{font-size:12.5px;color:var(--t2)}
+/* 그리기 전에 확인 */
+#conti .dw-plan{margin:0 0 14px}
+#conti .dw-plan h4{margin:0 0 4px;font-size:15px;font-weight:700;color:var(--t1)}
+#conti .dw-plan h4 small{margin-left:6px;font-size:12px;font-weight:400;color:var(--t3)}
+#conti .dw-plan .dw-det>summary{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}
+#conti .dw-plan .pl-k{flex:0 0 44px;font-size:13.5px;font-weight:600;color:var(--t1)}
+#conti .dw-plan .pl-src{flex:0 0 auto;font-size:11px!important;font-weight:600;padding:2px 7px;border-radius:4px;background:var(--surface);color:var(--t2)!important}
+#conti .dw-plan .pl-src[data-src="직접 고름"],#conti .dw-plan .pl-src[data-src="작가 지시"]{background:var(--blue-soft);color:var(--accent-ink)!important}
+#conti .dw-plan .pl-sum{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;white-space:nowrap;mask-image:linear-gradient(90deg,#000 85%,transparent);-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent)}
+#conti .pl-t{font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:1px 6px;border-radius:4px;background:var(--surface);color:var(--t2);white-space:nowrap}
+#conti .pl-ic{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;color:var(--t1)}
+#conti .pl-ic .vis{width:24px;height:24px}
+#conti .pl-ic small{font-size:12px;font-weight:600;color:var(--t1)}
+#conti .pl-none{font-size:12px;color:var(--t3)}
+#conti .pl-why{margin:0 0 10px;font-size:12.5px;line-height:1.6;color:var(--t3)}
+#conti .pl-line{margin:0 0 8px;font-size:12.5px;line-height:1.9;color:var(--t2)}
+#conti .pl-line>b{margin-right:6px;font-size:12px;font-weight:600;color:var(--t3)}
+#conti .pl-drop{color:var(--t3)}
+/* 그림으로 고르기 */
+#conti .vis-g{margin:0 0 14px}
+#conti .vis-h{display:block;margin:0 0 6px;font-size:12px;font-weight:600;color:var(--t3)}
+#conti .vis-h small{font-weight:400}
+#conti .vis-os{display:flex;flex-wrap:wrap;gap:6px}
+#conti .vis-o{display:flex;flex-direction:column;align-items:center;gap:2px;width:68px;padding:6px 2px 5px;border:0;border-radius:8px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);color:var(--t2);font:inherit;font-size:11.5px;line-height:1.3;cursor:pointer;text-align:center}
+#conti .vis-o:hover:not(:disabled){background:var(--hover);color:var(--t1)}
+#conti .vis-o:disabled{opacity:.45;cursor:default}
+#conti .vis-o small{display:block;font-size:10px;color:var(--t3)}
+#conti .vis-o.auto{box-shadow:inset 0 0 0 1px var(--t3);border:0;outline:1px dashed var(--t3);outline-offset:-3px}
+#conti .vis-o[aria-checked=true]{background:var(--blue-soft);box-shadow:inset 0 0 0 1.5px var(--blue);color:var(--accent-ink);font-weight:600}
+#conti .vis-o[aria-checked=true] small{color:var(--accent-ink)}
+#conti .vis-a{display:grid;place-items:center;width:40px;height:40px;font-size:11px;font-weight:600;color:var(--t3)}
+#conti .vis-fx .dw-chip.auto{outline:1px dashed var(--t3);outline-offset:-3px}
+.vis{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vis .vp{stroke:currentColor;opacity:.55}
+.vis .vg{stroke:currentColor;opacity:.3}
+.vis .va{stroke:var(--blue);stroke-width:2.2}
+.vis .vd{stroke-dasharray:3 3}
+.vis .vfa{fill:var(--blue);stroke:none}
+.vis .vfp{fill:currentColor;stroke:none;opacity:.8}
+.vis .vfh{fill:currentColor;fill-opacity:.35}
+.vis .vsh{fill:currentColor;stroke:none;opacity:.12}
+.vis [fill^="url"],.vis circle[fill^="#"],.vis rect[fill^="#"]{stroke:none}
+.dwv-pick{margin-left:auto}
+.dwv-tabs button kbd,.dwv-pick kbd{font:inherit;font-size:11px;opacity:.7}
+.dwv-strip button.pk img{outline:2px solid var(--blue);outline-offset:1px}
+@media(max-width:720px){#conti .dw-pick{grid-template-columns:1fr}#conti .vis-o{width:62px}#conti .dw-plan .pl-k{flex-basis:38px}}

@@ -323,63 +323,79 @@ test('사전: 단보루 태그 · NovelAI 태그 · NovelAI 팁만 · 예전 작
   assert(await ev(() => document.querySelectorAll('#conti .dw-dtbl tbody tr').length === 2 && NAI_DB.nai.tags.length > 300), 'NovelAI 팁 탭 · 추천 프리셋');
   await ev(() => { DW_DQ = ''; DW_DT = 'dan'; CT_TAB = 'prompt'; renderConti(); });
 });
-test('콘티 그림 작업: ② 초안(바로 그림) · ③ 완성(초안에서) 모두 NovelAI — 사전 고르기 · 결과 보고 조절하기(§225 · §227 · §228)', async ({p, ev}) => {
+test('콘티 그림 작업: 그리기 → 후보 고르기 → 다듬기(하나로 합침) · 그림으로 고르기 · 그리기 전에 확인 4줄(§227 · §244)', async ({p, ev}) => {
   const sent = []; await naiMock(p, sent);
   await p.route('**/claude.js', route => route.fulfill({contentType: 'text/javascript', body:
     "export async function refineNai(k,pl,o){return {cuts:pl.cuts.map(c=>({n:c.n,base:'1girl, solo, sitting, upper body, window, '+c.n,chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}" +
     "export async function refineNaiCuts(k,pl,ns,o){return {cuts:ns.map(n=>({n,base:'1girl, solo, sitting, upper body, window',chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}export function explain(e){return String(e)}"}));
-  await ev(() => { setKey('sk-test', 'session'); CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; delete AIN[SCENES[SCUR].id]; compute(false); NAIKEY = 'pst-test'; CT_TAB = 'draw'; showView('layout'); });
+  await ev(() => { setKey('sk-test', 'session'); CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; delete AIN[SCENES[SCUR].id]; for (const M of [IMG.cut, IMG.draft]) for (const k in M) if (k.includes(':' + SCENES[SCUR].id + ':')) delete M[k]; compute(false); NAIKEY = 'pst-test'; CT_TAB = 'draw'; showView('layout'); });
   await p.waitForSelector('#conti .dcard');
-  assert(await ev(() => !document.querySelector('#conti [data-dslot="0|sketch"]') && !/레퍼런스/.test(document.querySelector('#conti .dcard').textContent) && !!document.querySelector('#conti [data-dslot="0|draft"]') && !!document.querySelector('#conti [data-dslot="0|final"]') && !!document.querySelector('#conti .dw-nfin') && !!document.querySelector('#conti .dw-artline') && !document.querySelector('#conti [data-naicom]')
-    && !document.querySelector('#conti [data-dwfin],#conti [data-dwfindef],#conti [data-sdgen],#conti [data-sdcheck],#conti [data-sdcom],#conti [data-dwsdp],#conti [data-sdmetadrop]') && !/\bSD\b|WebUI/.test(document.querySelector('#conti').textContent.replace(/SD 작업/g, ''))), '② 초안 · ③ 완성 칸만 · ① 레퍼런스·SD 칸은 없음');
-  assert(await ev(() => document.querySelectorAll('#conti [data-naipick]').length === 6 && !!document.querySelector('#conti .dw-nfin [data-kocut="0"]') && !document.querySelector('#conti .dw-nfin [data-f="sdtone"],#conti .dw-nfin [data-f="sdexpr"]')), '사전 고르기 6칸 · 톤 보정·표정 블록 없음 · 한글 태그 · 톤 보정');
-  assert(await ev(() => { const d = document.querySelector('#conti [data-naifin="0"][data-stage="draft"]'), f = document.querySelector('#conti [data-naifin="0"][data-stage="final"]'); return /Opus/.test(d.textContent) && !d.disabled && f.disabled; }), '초안 버튼은 바로 켜짐 · 완성은 초안 전엔 꺼짐 · Opus 무료');
-  await ev(() => { setCutEdit(0, 'naiang', 'from below'); setCutEdit(0, 'nailight', 'rim lighting'); renderConti(); });
-  await p.click('#conti [data-naifin="0"][data-stage="draft"]');
-  await p.waitForFunction(() => !!IMG.draft[draftId(SCENES[SCUR].id, 0)] && !NAI_GEN.size, null, { timeout: 15000 });
+  assert(await ev(() => !document.querySelector('#conti [data-dslot="0|sketch"],#conti [data-dslot="0|draft"],#conti [data-dslot="0|final"],#conti [data-naipick]') && !!document.querySelector('#conti [data-dslot="0|cand"]') && !/레퍼런스|② 초안|③ 완성/.test(document.querySelector('#conti .dcard').textContent) && !!document.querySelector('#conti .dw-nfin') && !!document.querySelector('#conti .dw-artline') && !document.querySelector('#conti [data-naicom]')
+    && !document.querySelector('#conti [data-dwfin],#conti [data-dwfindef],#conti [data-sdgen],#conti [data-sdcheck],#conti [data-sdcom],#conti [data-dwsdp],#conti [data-sdmetadrop]') && !/\bSD\b|WebUI/.test(document.querySelector('#conti').textContent.replace(/SD 작업/g, ''))), '그림 칸 하나(후보) · 예전 ②③ · ① 레퍼런스 · SD 칸 없음');
+  // 그리기 전에 확인 4줄 · 줄마다 출처 · 그림 고르기(샷 7 · 앵글 6 · 몸 방향 3 · 시선 4 · 조명 8 · 색감 3 · 배경 양 4 + 자동)
+  assert(await ev(() => { const rows = [...document.querySelectorAll('#conti .dcard[data-ct="0"] .dw-plan .dw-det')]; return rows.length === 4 && rows.map(r => r.querySelector('.pl-k').textContent).join() === '인물,화면,빛·색,배경' && rows.every(r => r.querySelector('.pl-src').textContent.trim()); }), '4줄(인물 · 화면 · 빛·색 · 배경) · 출처 표시');
+  assert(await ev(() => { const n = f => document.querySelectorAll(`#conti [data-naivis="0"][data-f="${f}"]`).length; return n('naishot') === 8 && n('naiang') === 7 && n('naidir') === 4 && n('naigaze') === 5 && n('nailight') === 9 && n('naicolor') === 4 && n('naibg') === 5 && document.querySelectorAll('#conti [data-naivis="0"] svg.vis').length === 35 && document.querySelectorAll('#conti [data-naifx="0"]').length >= 15 && !!document.querySelector('#conti .dw-nfin [data-kocut="0"]'); }), '그림 고르기 칸 수 · SVG · 효과 칩 · 한글 태그');
+  assert(await ev(() => !!document.querySelector('#conti [data-naivis="0"][data-f="naishot"].auto') && /DB · 규칙|작가 지시/.test(document.querySelector('#conti .dcard[data-ct="0"] .dw-plan .dw-det:nth-of-type(2) .pl-src').textContent)), '자동으로 고른 샷이 점선으로 · 화면 줄 출처');
+  assert(await ev(() => { const d = document.querySelector('#conti [data-naifin="0"][data-stage="draw"]'), f = document.querySelector('#conti [data-naifin="0"][data-stage="refine"]'); return /그리기/.test(d.textContent) && /Opus/.test(d.textContent) && !d.disabled && f.disabled && d.classList.contains('done'); }), '그리기는 바로 켜짐(파랑) · 다듬기는 그림 전엔 꺼짐 · Opus 무료');
+  await ev(() => { ['screen', 'light', 'bg'].forEach(r => DW_OPEN.add('0|pl|' + r)); renderConti(); });
+  await p.click('#conti [data-naivis="0"][data-f="naiang"][data-v="low angle"]'); await p.click('#conti [data-naivis="0"][data-f="nailight"][data-v="rim lighting"]'); await p.click('#conti [data-naifx="0"][data-v="bokeh"]'); await p.click('#conti [data-naivis="0"][data-f="naidir"][data-v="from side"]');
+  assert(await ev(() => cutEdit(0, 'naiang') === 'low angle' && cutEdit(0, 'nailight') === 'rim lighting' && cutEdit(0, 'naifx').join() === 'bokeh' && document.querySelector('#conti [data-naivis="0"][data-f="naiang"][data-v="low angle"]').getAttribute('aria-checked') === 'true' && /직접 고름/.test(document.querySelector('#conti .dcard[data-ct="0"] .dw-plan .dw-det:nth-of-type(2) .pl-src').textContent)), '그림 눌러 고르기 → 저장 · 파랑 · 출처 「직접 고름」');
+  await p.click('#conti [data-naifin="0"][data-stage="draw"]');
+  await p.waitForFunction(() => !!pickedOf(0) && !NAI_GEN.size, null, { timeout: 15000 });
   const b = sent[0], q = b.parameters;
-  assert(sent.length === 1 && b.action === 'generate' && !q.image && q.strength == null && q.width * q.height <= 1048576 && q.width % 64 === 0 && /from below/.test(b.input) && /rim lighting/.test(b.input) && q.steps === 28 && q.scale === 5, '② 초안 요청: 바탕 그림 없이 바로 그림(txt2img) · 무료 크기 · 고른 앵글·조명 → ' + JSON.stringify({ a: b.action, w: q.width, h: q.height, s: q.strength }));
-  assert(await ev(s => cutEdit(0, 'naiseed') === s && !cutImg(SCUR, 0, state.panels[0]), q.seed), '초안은 ②에만 · 쓴 시드를 컷에 저장');
-  // ③ 완성: ② 초안을 바탕으로 · 세기 0.4 · 같은 시드
-  await p.click('#conti [data-naifin="0"][data-stage="final"]');
-  await p.waitForFunction(() => !!cutImg(SCUR, 0, state.panels[0]) && !NAI_GEN.size, null, { timeout: 15000 });
+  assert(sent.length === 1 && b.action === 'generate' && !q.image && q.strength == null && q.width * q.height <= 1048576 && q.width % 64 === 0 && /low angle/.test(b.input) && !/from below/.test(b.input) && /rim lighting/.test(b.input) && /bokeh/.test(b.input) && /from side/.test(b.input) && q.steps === 28 && q.scale === 5, '그리기 요청: 바로 그림(txt2img) · 무료 크기 · 고른 앵글(같은 그룹은 바꿔 끼움)·조명·효과·몸 방향 → ' + JSON.stringify({ a: b.action, w: q.width, h: q.height, s: q.strength }));
+  assert(await ev(s => cutEdit(0, 'naiseed') === s && candsOf(0).length === 1 && pickedOf(0).cid === candsOf(0)[0].cid && pickedOf(0).seed === s && !!cutImg(SCUR, 0, state.panels[0]), q.seed), '그린 그림 = 후보 1장 · 바로 골라짐(편집 그림) · 시드 저장');
+  // 다듬기: 고른 그림을 바탕으로 · 세기 0.4 · 같은 시드 → 후보 2장, 새 그림이 골라짐
+  await p.click('#conti [data-naifin="0"][data-stage="refine"]');
+  await p.waitForFunction(() => candsOf(0).length === 2 && !NAI_GEN.size, null, { timeout: 15000 });
   const f = sent[1].parameters;
-  assert(sent.length === 2 && sent[1].action === 'img2img' && Math.abs(f.strength - 0.4) < 0.001 && f.seed === q.seed && !!f.image, '③ 완성 요청: ② 초안을 바탕으로 · 세기 0.4 · 같은 시드 → ' + JSON.stringify({ s: f.strength, seed: f.seed === q.seed }));
-  // ③ 완성 세기 높음
-  await p.click('#conti [data-naifinlv="0"][data-f="naifstr"][data-v="0.5"]'); await p.waitForTimeout(100);
-  assert(await ev(() => cutEdit(0, 'naifstr') === 0.5 && cutEdit(0, 'naistr') == null), '③ 완성 세기는 따로 저장');
-  // 결과 보고 조절하기: 완성이 있으면 ③을 다시
+  assert(sent.length === 2 && sent[1].action === 'img2img' && Math.abs(f.strength - 0.4) < 0.001 && f.seed === q.seed && !!f.image, '다듬기 요청: 고른 그림을 바탕으로 · 세기 0.4 · 같은 시드 → ' + JSON.stringify({ s: f.strength, seed: f.seed === q.seed }));
+  assert(await ev(() => pickedOf(0).from === 'refine' && pickedOf(0).base === candsOf(0)[1].cid && document.querySelectorAll('#conti .dcard[data-ct="0"] .dw-cand').length === 2 && !!document.querySelector('#conti .dcard[data-ct="0"] .dw-cand.on')), '다듬은 그림이 골라짐 · 바탕 그림 기억 · 후보 줄 2장');
+  // 후보 고르기: 앞 그림을 누르면 편집 그림이 그걸로
+  await ev(() => { document.querySelectorAll('#conti .dcard[data-ct="0"] [data-cand]')[1].click(); }); await p.waitForTimeout(200);
+  assert(await ev(() => pickedOf(0).cid === candsOf(0)[1].cid && pickedOf(0).from === 'draw'), '후보 누르면 그 그림으로 바꿈');
+  await ev(() => { document.querySelectorAll('#conti .dcard[data-ct="0"] [data-cand]')[0].click(); }); await p.waitForTimeout(200);
+  // 다듬기 세기 많이
+  await p.click('#conti [data-naifinlv="0"][data-v="0.5"]'); await p.waitForTimeout(100);
+  assert(await ev(() => cutEdit(0, 'naifstr') === 0.5 && document.querySelector('#conti [data-naifinlv="0"][data-v="0.5"]').getAttribute('aria-checked') === 'true'), '다듬기 세기는 이 컷에 저장');
+  // 결과 보고 조절하기: 고른 그림이 다듬은 그림이면 그 바탕에서 다시 다듬기
   await ev(() => { document.querySelector('#conti [data-dwdet="0|nfix"]').open = true; });
   await p.click('#conti [data-naifix="0"][data-k="hand"]'); await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 }); await p.waitForTimeout(200);
-  assert(sent.length === 3 && /detailed hands/.test(sent[2].input) && /bad hands/.test(sent[2].parameters.negative_prompt) && Math.abs(sent[2].parameters.strength - 0.5) < 0.001, '손 고치기: 프롬·제외 태그 · ③을 바로 다시(완성 세기)');
+  assert(sent.length === 3 && sent[2].action === 'img2img' && /detailed hands/.test(sent[2].input) && /bad hands/.test(sent[2].parameters.negative_prompt) && Math.abs(sent[2].parameters.strength - 0.5) < 0.001 && await ev(() => candsOf(0).length === 3 && pickedOf(0).base === candsOf(0)[2].cid), '손 고치기: 프롬·제외 태그 · 다듬은 그림의 바탕에서 다시(세기 0.5)');
+  // 크게 보기: 후보 넘기기 · Enter로 고르기
+  await ev(() => dwViewOpen(0)); await p.waitForSelector('#dwview[open] .dwv-tabs button');
+  assert(await ev(() => document.querySelectorAll('#dwview .dwv-tabs button').length === 3 && document.querySelector('#dwview .dwv-pick').disabled), '크게 보기: 후보 3장 · 고른 그림은 「고른 그림」');
+  await p.keyboard.press('ArrowRight'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+  assert(await ev(() => pickedOf(0).cid === candsOf(0)[1].cid), '→ 다음 후보 · Enter로 고르기');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(100);
   // 시드 고정 · 총정리 퀄리티 프리셋 · 모든 컷 초안
   await ev(() => { setCutEdit(0, 'naiseedlock', true); NAICOM.quality = 'arca'; renderConti(); });
-  const s0 = await ev(() => cutEdit(0, 'naiseed')); await p.click('#conti [data-naifin="0"][data-stage="draft"]'); await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 }); await p.waitForTimeout(200);
-  assert(sent.length === 4 && sent[3].parameters.seed === s0 && /best illustration/.test(sent[3].input) && sent[3].parameters.qualityToggle === false, '시드 고정 · 총정리 퀄리티 프리셋');
+  const s0 = await ev(() => cutEdit(0, 'naiseed')); await p.click('#conti [data-naifin="0"][data-stage="draw"]'); await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 }); await p.waitForTimeout(200);
+  assert(sent.length === 4 && sent[3].action === 'generate' && sent[3].parameters.seed === s0 && /best illustration/.test(sent[3].input) && sent[3].parameters.qualityToggle === false, '시드 고정 · 총정리 퀄리티 프리셋');
   // C 키: 이 컷 NovelAI 프롬프트 복사
   const cp = await ev(async () => { let got = ''; const cb = navigator.clipboard; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { got = t; } } }); CT_CUR = 0; document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true })); await new Promise(z => setTimeout(z, 50)); Object.defineProperty(navigator, 'clipboard', { configurable: true, value: cb }); return got; });
-  assert(/rim lighting/.test(cp) && !/Negative prompt|Steps:/.test(cp), 'C 키는 NovelAI 프롬프트 복사 ' + cp.slice(0, 80));
+  assert(/rim lighting/.test(cp) && /low angle/.test(cp) && !/Negative prompt|Steps:/.test(cp), 'C 키는 NovelAI 프롬프트 복사 ' + cp.slice(0, 80));
   await ev(() => { NAICOM.quality = 'nai'; saveNaiCom(); });
 });
-test('그림 작업: 인물 유지(같은 인물 시드 이어 쓰기) · ② 초안이 러프 구도 따르기(§234)', async ({p, ev}) => {
+test('그림 작업: 인물 유지(같은 인물 시드 이어 쓰기) · 그리기가 러프 구도 따르기(§234 · §244)', async ({p, ev}) => {
   const sent = []; await naiMock(p, sent);
   await p.route('**/claude.js', route => route.fulfill({contentType: 'text/javascript', body:
     "export async function refineNai(k,pl,o){return {cuts:pl.cuts.map(c=>({n:c.n,base:'1boy, solo, upper body, '+c.n,chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}" +
     "export async function refineNaiCuts(k,pl,ns,o){return {cuts:ns.map(n=>({n,base:'1boy, solo',chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}export function explain(e){return String(e)}"}));
-  await ev(() => { setKey('sk-test', 'session'); CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}', '@준이 고개를 든다. {클로즈업}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; delete AIN[SCENES[SCUR].id]; compute(false); NAIKEY = 'pst-test'; NAICOM = {...NAI_COM_DEF}; CT_TAB = 'draw'; showView('layout'); });
+  await ev(() => { setKey('sk-test', 'session'); CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}', '@준이 고개를 든다. {클로즈업}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; delete AIN[SCENES[SCUR].id]; for (const M of [IMG.cut, IMG.draft]) for (const k in M) if (k.includes(':' + SCENES[SCUR].id + ':')) delete M[k]; compute(false); NAIKEY = 'pst-test'; NAICOM = {...NAI_COM_DEF}; CT_TAB = 'draw'; showView('layout'); });
   await p.waitForSelector('#conti .dcard');
-  await p.click('#conti [data-naifin="0"][data-stage="draft"]');
-  await p.waitForFunction(() => !!IMG.draft[draftId(SCENES[SCUR].id, 0)] && !NAI_GEN.size, null, { timeout: 15000 });
+  await p.click('#conti [data-naifin="0"][data-stage="draw"]');
+  await p.waitForFunction(() => !!pickedOf(0) && !NAI_GEN.size, null, { timeout: 15000 });
   const s0 = sent[0].parameters.seed;
   assert(await ev(() => /인물 유지: 1번 컷/.test(document.querySelector('#conti .dcard[data-ct="1"]').textContent)), '2번 컷 카드에 인물 유지 안내');
-  await p.click('#conti [data-naifin="1"][data-stage="draft"]');
+  await p.click('#conti [data-naifin="1"][data-stage="draw"]');
   await p.waitForFunction(() => !!IMG.draft[draftId(SCENES[SCUR].id, 1)] && !NAI_GEN.size, null, { timeout: 15000 });
   assert(sent[1].parameters.seed === s0 && sent[1].action === 'generate', '같은 인물 2번 컷 초안 = 1번 컷 시드 · 바로 그림');
   // 러프 구도: 러프 그림이 있으면 체크 칸 → ② 초안이 img2img(세기 0.75)
   await ev(async () => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const src = c.toDataURL('image/png'); const id = roughId(SCENES[SCUR].id, 1); IMG.rough[id] = {id, kind: 'rough', src}; NAICOM.keepseed = 'off'; renderConti(); });
   assert(await ev(() => !document.querySelector('#conti [data-nairough="0"]') && !!document.querySelector('#conti [data-nairough="1"]')), '러프가 있는 컷에만 「러프 구도 따르기」');
   await p.check('#conti [data-nairough="1"]'); await p.waitForTimeout(200);
-  await p.click('#conti [data-naifin="1"][data-stage="draft"]');
+  await p.click('#conti [data-naifin="1"][data-stage="draw"]');
   await p.waitForTimeout(300);
   await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 });
   const r = sent[2];
