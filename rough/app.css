@@ -1890,3 +1890,108 @@ body.rimp-on .toast{z-index:2147483600}
 /* §242 작화 부분 길이 어림 */
 #v-art .art-tok{white-space:nowrap}
 #v-art .art-tok.warn{color:var(--danger,#d33);font-weight:600}
+/* §243 콘티: 포스타입 글 화면처럼(작화 §240과 같은 결) — 흰 바탕, 카드 상자 대신 구분선 · 여백, 흑백 + 파랑 하나, 작은 글자 버튼, 회색 칩.
+   토스풍 색 토큰을 #conti 안에서 기본 토큰으로 바꿔 다크 모드도 그대로 따름 */
+#v-layout{background:var(--bg)}
+#v-layout #conti{--tg1:var(--surface);--tg05:var(--surface);--tg2:var(--line);--tcard:var(--bg);--tb:var(--blue);--tb50:var(--blue-soft);--tbt:#fff;--tg9:var(--t1);--tg7:var(--t2);--tg5:var(--t3);max-width:880px;margin:0 auto}
+/* 머리: 제목 32px · 진한 밑줄 하나 */
+#v-layout #conti .ct-tabs{margin:8px 0 0;border-bottom:1px solid var(--line)}
+#v-layout #conti .ct-tabs button{padding:8px 2px;margin-right:18px;font-size:14px;font-weight:500;color:var(--t3);border-bottom-width:2px}
+#v-layout #conti .ct-tabs button[aria-selected="true"]{color:var(--t1);font-weight:600;border-bottom-color:var(--t1)}
+#v-layout #conti .ct-head{margin:32px 0 0;padding:0 0 24px;border-bottom:1px solid var(--t1)}
+#v-layout #conti .ct-head h2{font-size:32px;font-weight:700;letter-spacing:-.02em;color:var(--t1);margin:0 0 12px}
+#v-layout #conti .ct-sub{font-size:14px;line-height:1.6;color:var(--t3)}
+#v-layout #conti .ct-head .link,#v-layout #conti .dw-artline .link{font-size:13px;font-weight:500;color:var(--t2);text-decoration:none;padding:2px 6px;border-radius:6px}
+#v-layout #conti .ct-head .link:hover,#v-layout #conti .dw-artline .link:hover{background:var(--hover);color:var(--t1)}
+#v-layout #conti .ct-ratio{font-size:13px;color:var(--t2)}
+#v-layout #conti select,#v-layout #conti .dw-opts select,#v-layout #conti .ct-ratio select{height:32px;padding:0 28px 0 10px;border:1px solid var(--line2);border-radius:8px;background-color:var(--bg);color:var(--t1);font:500 13px var(--font)}
+#v-layout #conti select:focus{outline:none;border-color:var(--blue)}
+/* 버튼: 기본은 회색 테두리 작은 버튼, 꼭 누를 하나(다음 단계)만 파랑 */
+#v-layout #conti .tpill{height:32px;padding:0 12px;border-radius:8px;background:var(--bg);color:var(--t1);box-shadow:inset 0 0 0 1px var(--line2);font-size:13px;font-weight:500}
+#v-layout #conti .tpill:hover:not(:disabled){filter:none;background:var(--hover)}
+#v-layout #conti .tpill:disabled{opacity:.4}
+#v-layout #conti .tpill small{color:var(--t3);font-weight:500}
+#v-layout #conti .tpill.done,#v-layout #conti .dw-cap .tpill.dw-go{background:var(--blue);color:#fff;box-shadow:none}
+#v-layout #conti .tpill.done small,#v-layout #conti .tpill.done .ct-cost{color:#fff;background:rgba(255,255,255,.2)}
+#v-layout #conti .ct-cost{font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:var(--surface);color:var(--t3)}
+#v-layout #conti .dw-finrow{gap:6px;margin:14px 0 0}#v-layout #conti .dw-finrow .dw-flow{font-size:12.5px;color:var(--t3)}
+#v-layout #conti .ct-progw{margin:14px 0 0}#v-layout #conti .ct-prog{height:3px;border-radius:2px;background:var(--line)}#v-layout #conti .ct-prog i{background:var(--t1)}
+#v-layout #conti .ct-progw>span{font-size:12px;color:var(--t3);font-variant-numeric:tabular-nums}
+/* 컷 이동: 동그라미 대신 작은 숫자, 지금 컷은 밑줄, 완성은 파랑 */
+#v-layout #conti .ct-nav{margin:0;padding:10px 0;border-radius:0;background:var(--bg);border-bottom:1px solid var(--line);gap:8px}
+#v-layout #conti .ct-dots{gap:2px}
+#v-layout #conti .ct-dot{width:28px;height:28px;border-radius:6px;background:none;color:var(--t3);font-size:13px;font-weight:500}
+#v-layout #conti .ct-dot:hover{background:var(--hover);color:var(--t1)}
+#v-layout #conti .ct-dot.on{background:none;color:var(--accent-ink)}
+#v-layout #conti .ct-dot.cur{background:none;color:var(--t1);font-weight:700;box-shadow:inset 0 -2px 0 var(--t1);border-radius:0}
+#v-layout #conti .ct-filter{font-size:12.5px;color:var(--t3);font-weight:400}#v-layout #conti .ct-filter i{width:30px;height:18px}#v-layout #conti .ct-filter i::after{width:12px;height:12px}#v-layout #conti .ct-filter input:checked+i::after{left:15px}
+#v-layout #conti .ct-keys kbd{background:none;box-shadow:inset 0 0 0 1px var(--line2);color:var(--t3)}
+#v-layout #conti .dw-artline{margin:12px 0 0;font-size:12.5px;color:var(--t3)}#v-layout #conti .dw-artline b{color:var(--t2);font-weight:600}
+/* 컷: 카드 상자 → 구분선 */
+#v-layout #conti .ccard,#v-layout #conti .ccard.cur{border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;box-shadow:none;padding:36px 0 40px;margin:0}
+#v-layout #conti .ct-no{font-size:13px;font-weight:600;color:var(--blue);letter-spacing:.02em;margin-bottom:6px}
+#v-layout #conti .ccard.cur .ct-no::after{content:' ·  지금 컷';font-size:11.5px;font-weight:500;color:var(--t3);vertical-align:0}
+#v-layout #conti .ct-beat p{font-size:18px;font-weight:500;line-height:1.7;color:var(--t1)}
+#v-layout #conti .ct-beat small,#v-layout #conti .dw-dlg{font-size:13px;color:var(--t3)}
+#v-layout #conti .ct-edbtn,#v-layout #conti .ct-del{font-size:12.5px;color:var(--t3)}#v-layout #conti .ct-edbtn:hover,#v-layout #conti .ct-edbtn[aria-expanded=true]{color:var(--t1)}
+#v-layout #conti .ct-edit{border-radius:10px;background:var(--surface)}
+/* 그림 칸: 테두리 없는 회색 면, 다음 단계 칸만 연파랑 + 가는 파랑 선 */
+#v-layout #conti .dcard .dw-imgs{gap:16px;margin:18px 0 24px}
+#v-layout #conti .dw-drop.drop{border-radius:8px;background:var(--surface);box-shadow:none}
+#v-layout #conti .dw-drop.drop:hover,#v-layout #conti .dw-drop.drop.over{background:var(--hover)}
+#v-layout #conti .dw-drop.has,#v-layout #conti .dw-drop img{background:var(--bg)}
+#v-layout #conti .dw-drop.drop.dw-next{background:var(--blue-soft);box-shadow:inset 0 0 0 1px var(--blue)}
+#v-layout #conti .ct-plus{font-size:13.5px;font-weight:600;color:var(--t2)}#v-layout #conti .ct-plus small{font-size:12px;font-weight:400;color:var(--t3)}
+#v-layout #conti .dw-ask,#v-layout #conti .dw-ask b{color:var(--accent-ink)}#v-layout #conti .dw-ask small{color:var(--accent-ink);opacity:.8}
+#v-layout #conti .dw-cap{font-size:13px;color:var(--t3)}#v-layout #conti .dw-cap>b{font-size:13px;font-weight:600;color:var(--t1)}
+#v-layout #conti .dw-cap .link,#v-layout #conti .ct-orig{font-size:12.5px;color:var(--t2)}
+/* NovelAI 초안 · 완성: 연파랑 상자 → 위 구분선 하나 아래 이어지는 글 */
+#v-layout #conti .dw-fin,#v-layout #conti .dw-fin.dw-next{border-radius:0;background:none;box-shadow:none;padding:20px 0 0;border-top:1px solid var(--line)}
+#v-layout #conti .dw-fh h4{font-size:15px;font-weight:700;color:var(--t1)}
+#v-layout #conti .dw-fh p{font-size:13px;line-height:1.6;color:var(--t3)}
+#v-layout #conti .dw-nx{font-size:11px;font-weight:600;color:var(--accent-ink);background:none;padding:0 0 0 6px}
+#v-layout #conti .dw-copy .tpill{height:34px}
+#v-layout #conti .dw-lvs{padding:0;background:none;border-radius:0;margin:6px 0 14px}
+#v-layout #conti .dw-lvh b{font-size:13px;color:var(--t1)}#v-layout #conti .dw-lvh small{font-size:12px;color:var(--t3)}
+#v-layout #conti .dw-lvl{font-size:12.5px;font-weight:600;color:var(--t2)}
+#v-layout #conti .dw-lv button[role=radio]{padding:3px 10px;border:0;border-radius:6px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);color:var(--t1);font-size:12.5px;font-weight:500}
+#v-layout #conti .dw-lv button[aria-checked=true]{background:var(--blue-soft);box-shadow:inset 0 0 0 1px var(--blue);color:var(--accent-ink)}#v-layout #conti .dw-lv button[aria-checked=true] small{color:var(--accent-ink)}
+#v-layout #conti .ko-box{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:4px 0 8px;margin:0 0 10px;background:none}
+#v-layout #conti .ko-box input{border:0;border-bottom:1px solid transparent;border-radius:0;background:none;padding:4px 2px}#v-layout #conti .ko-box input:focus{outline:none;border-bottom-color:var(--blue)}
+#v-layout #conti .dw-opts{gap:10px 14px}#v-layout #conti .dw-opts label{font-size:12px;font-weight:600;color:var(--t3)}#v-layout #conti .dw-opts select{max-width:220px}
+#v-layout #conti .dw-why,#v-layout #conti .ct-refs{font-size:12.5px;color:var(--t3)}
+#v-layout #conti .dw-nseed{font-size:12.5px;color:var(--t2)}#v-layout #conti .dw-nseed input[type=number]{height:30px;border:0;border-bottom:1px solid var(--line2);border-radius:0;background:none;color:var(--t1)}#v-layout #conti .dw-nseed input[type=number]:focus{outline:none;border-bottom-color:var(--blue)}
+/* 접힘(결과 보고 조절하기 · 프롬프트 보기 · 사전): 흰 카드 → 구분선 줄 */
+#v-layout #conti .dw-det,#v-layout #conti .dw-fin .dw-det,#v-layout #conti .dcard>.dw-det{border-radius:0;background:none;margin:0;border-top:1px solid var(--line)}
+#v-layout #conti .dw-fin .dw-det:last-child{border-bottom:1px solid var(--line)}
+#v-layout #conti .dw-det>summary,#v-layout #conti .dw-fin .dw-det>summary{padding:12px 0;font-size:13.5px}
+#v-layout #conti .dw-det>summary b{font-weight:600}#v-layout #conti .dw-det>summary span{font-size:12.5px;color:var(--t3)}
+#v-layout #conti .dw-det>summary::after{width:6px;height:6px;border-width:0 1.5px 1.5px 0;border-color:var(--t3)}
+#v-layout #conti .dw-detb,#v-layout #conti .dw-fin .dw-detb{padding:0 0 16px}
+#v-layout #conti .dw-panels{gap:0;margin:24px 0 0}
+#v-layout #conti .nf{border:0;border-left:2px solid var(--line2);border-radius:0;background:none;padding:2px 0 2px 14px}
+#v-layout #conti .nf pre{font:12.5px/1.65 ui-monospace,Menlo,Consolas,monospace;color:var(--t2)}
+/* 칩: 회색 작은 칩, 고르면 연파랑 */
+#v-layout #conti .dw-chip,#v-layout #conti .dw-tipbtns .tpill{height:28px;padding:0 10px;border:0;border-radius:6px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);color:var(--t1);font-size:12.5px;font-weight:500}
+#v-layout #conti .dw-tipbtns .tpill b{font-weight:400;color:var(--t3)}
+#v-layout #conti .dw-chip[aria-pressed="true"],#v-layout #conti .dw-tipbtns .tpill[aria-pressed=true]{background:var(--blue-soft);box-shadow:inset 0 0 0 1px var(--blue);color:var(--accent-ink)}
+#v-layout #conti .dw-tipbtns .tpill[aria-pressed=true] b{color:var(--accent-ink)}
+#v-layout #conti .dw-chip small{color:var(--t3)}
+/* 사전 표 · 찾기 칸 */
+#v-layout #conti .dw-dq{height:36px;border:1px solid var(--line2);border-radius:8px;background:var(--bg)}#v-layout #conti .dw-dq:focus{outline:none;border-color:var(--blue)}
+#v-layout #conti .dw-tbl th{font-size:12px;color:var(--t3);border-bottom:1px solid var(--t1)}#v-layout #conti .dw-tbl td{border-bottom:1px solid var(--line)}
+#v-layout #conti .dw-cp{background:var(--surface);color:var(--t1)}
+/* 인페인트: 회색 상자 → 구분선 섹션 */
+#v-layout #conti .inp{gap:16px;margin-top:24px}
+#v-layout #conti .inp-head h3{font-size:19px;font-weight:700}
+#v-layout #conti .inp-sec{padding:0 0 14px;border-radius:0;background:none;border-bottom:1px solid var(--line)}
+#v-layout #conti .inp-sec header b{font-size:13px;font-weight:600}
+#v-layout #conti .inp-seg{border-radius:8px;background:var(--surface)}#v-layout #conti .inp-seg button{border-radius:6px;font-size:12.5px}
+#v-layout #conti .inp-seg button[aria-checked=true]{background:var(--bg);box-shadow:inset 0 0 0 1px var(--line2)}
+#v-layout #conti .inp-sec textarea{border-color:var(--line2);background:var(--bg)}
+#v-layout #conti .inp-cuts button{border-width:1px;border-radius:6px}#v-layout #conti .inp-cuts button[aria-selected=true]{border-color:var(--t1)}
+#v-layout #conti .inp-drop{border:1px dashed var(--line2);border-radius:10px;background:var(--surface)}
+#v-layout #conti .inp-cuts .inp-addtile,#v-layout #conti .inp-tools [data-inpadd]{border:1px dashed var(--line2);background:var(--surface);color:var(--t2)}
+#v-layout #conti [data-inpdrop].drag{outline-color:var(--blue);background:var(--blue-soft)}
+#v-layout #conti .inp-warn{background:none;padding:0;color:var(--peak,#b45309)}
+@media(max-width:640px){#v-layout #conti .ct-head h2{font-size:26px}#v-layout #conti .ccard{padding:28px 0 32px}#v-layout #conti .dw-fin{padding-top:16px}}
