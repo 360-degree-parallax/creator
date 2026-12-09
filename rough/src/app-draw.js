@@ -64,14 +64,14 @@ function drawAiState(){const ai=ainFor(),idx=state.panels.map((p,i)=>i);if(!ai)r
   return{need:miss.length>0,why:miss.length?'gpt':'ok',at:ai.at,miss}}
 // 결과가 살아 있으면(씬 글 그대로) 태그가 빈 컷만 다시 읽고, 아니면 씬 전체를 읽음
 async function drawInfer(then,force){const A=drawAiState();if(!force&&!A.need)return true;if(!force&&DW_INFER_FAIL===drawSig())return true;  // 한 번 실패하면 다음 누름은 규칙 초안으로
-  if(needKey()){openKey(then);return false}if(DW_INFER)return false;DW_INFER=true;renderConti();
+  if(needKey()){openKey(then);return false}if(DW_INFER||naiBusy){toast('Claude가 이미 컷 글을 읽는 중이에요 · 끝나면 다시 눌러 주세요',2600);return false}DW_INFER=true;renderConti();
   const part=!force&&A.why==='gpt'?[...A.miss].sort((a,b)=>a-b):null;
   const ok=await naiRefine({gen:'nai',merge:true,then,only:part?part.map(i=>i+1):null});
   DW_INFER=false;if(!ok){DW_INFER_FAIL=drawSig();toast('Claude 추론을 못 했어요 · 한 번 더 누르면 규칙 초안 프롬프트로 만들어요',3200)}else DW_INFER_FAIL='';renderConti();return ok}
 // §227 ② 초안 · ③ 완성 모두 NovelAI(app-naifin.js naiFin) — 예전 이름은 그대로 둠
 const drawDraft=(i,noInfer)=>naiFin(i,noInfer,'draft'),drawDraftAll=()=>naiFinAll('draft');
 // 「이 컷 수정」에서: 요청·바꾼 값으로 그 컷만 Claude가 다시 읽고 ② 초안 다시
-async function drawRegenCut(i,req){setCtNote(i,req);if(needKey()){openKey(()=>drawRegenCut(i,req));return}if(DW_INFER)return;
+async function drawRegenCut(i,req){setCtNote(i,req);if(needKey()){openKey(()=>drawRegenCut(i,req));return}if(DW_INFER||naiBusy){toast('Claude가 이미 컷 글을 읽는 중이에요 · 끝나면 다시 눌러 주세요',2600);return}
   DW_INFER=true;renderConti();
   const ok=await naiRefine({gen:'nai',merge:true,only:[i+1],why:'작가가 이 컷을 다시 짜 달라고 했다(요청은 컷의 note).',then:()=>drawRegenCut(i,req)});DW_INFER=false;renderConti();if(ok)await drawDraft(i,true)}
 async function drawUseRough(i){const r=IMG.rough[roughId(SCENES[SCUR].id,i)];if(!r)return;const b=await (await fetch(r.src)).blob();await drawAttach(new File([b],`cut-${i+1}-rough.png`,{type:b.type||'image/png'}),`${i}|draft`)}

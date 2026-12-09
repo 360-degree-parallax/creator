@@ -76,12 +76,21 @@ async function run(apiKey, system, schema, userText, onStatus) {
   });
   let chars = 0;
   stream.on('text', t => { chars += t.length; onStatus?.(`Claude가 쓰는 중 · ${chars.toLocaleString()}자`); });
-  const msg = await stream.finalMessage();
+  // 멈춤 끊기(§242): 연결·생각·글 어느 신호도 IDLE_MS 동안 없으면 끊고 오류로 알림(버튼이 영원히 '읽는 중'에 묶이지 않게)
+  let idle = false, timer;
+  const kick = () => { clearTimeout(timer); timer = setTimeout(() => { idle = true; stream.abort(); }, LIMITS.idleMs); };
+  kick(); stream.on('connect', kick); stream.on('streamEvent', kick);
+  let msg;
+  try { msg = await stream.finalMessage(); }
+  catch (e) { if (idle) throw new Error(`Claude 응답이 ${Math.round(LIMITS.idleMs / 1000)}초 동안 없어 멈췄어요 · 다시 눌러 주세요`); throw e; }
+  finally { clearTimeout(timer); }
   if (msg.stop_reason === 'refusal') throw new Error('Claude가 이 요청을 거절했어요');
   if (msg.stop_reason === 'max_tokens') throw new Error('응답이 길어 잘렸어요. 컷 수를 줄여 다시 시도해 주세요');
   const text = msg.content.filter(b => b.type === 'text').map(b => b.text).join('');
   return { out: JSON.parse(text), model: msg.model, usage: msg.usage };
 }
+
+export const LIMITS = { idleMs: 120000 };  // 멈춤 끊기 기준. 첫 응답(긴 씬 자료 읽기)까지 고려해 넉넉히 2분
 
 // payload: { title, style, palette, chars:[{name,look}], cuts:[{n, spec, role, trans, gapAfter, shot, angle, lens, emotion, intensity, peak, who, action, dialogs, caption, sfx, story, draft}] }
 export async function refine(apiKey, payload, { onStatus } = {}) {

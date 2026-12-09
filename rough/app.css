@@ -1887,3 +1887,6 @@ body.rimp-on .toast{z-index:2147483600}
 #v-art .dw-note{grid-column:1/-1;margin:2px 0 0;font-size:12px;color:var(--t3);line-height:1.6}#v-art .dw-note .link{font-size:12px;color:var(--t2);text-decoration:underline}
 .dw-artline{font-size:13px;color:var(--t2);margin:8px 0 0}
 @media(max-width:640px){#v-art h1{font-size:26px}.art-sec{padding:24px 0 28px}.art-lane{grid-template-columns:1fr;gap:4px}.art-lh{min-height:0}.art-tbox{grid-template-columns:1fr}.art-timg{max-width:200px}.art-recs{grid-template-columns:1fr 1fr}.art-lane .art-bedit{margin-left:0}}
+/* §242 작화 부분 길이 어림 */
+#v-art .art-tok{white-space:nowrap}
+#v-art .art-tok.warn{color:var(--danger,#d33);font-weight:600}

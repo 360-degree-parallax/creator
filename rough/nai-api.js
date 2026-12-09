@@ -16,6 +16,11 @@
   const snap = v => Math.max(64, Math.round(v / 64) * 64);
   // 크기: 비율은 그대로, 긴 쪽을 A.long(기본 1408 ≈ 1400)에 맞춘 64의 배수. 1024×1024 픽셀을 넘으면 Opus 무료가 아니라 Anlas가 듦
   function size(w, h, long = A.long || 1408) { let W = w || 832, H = h || 1216; const k = long / Math.max(W, H); return [snap(W * k), snap(H * k)]; }
+  // 프롬프트 길이 어림(§242): V4.5는 T5 토크나이저로 기본 + 캐릭터 프롬프트를 합쳐 약 512토큰까지만 읽고 뒤는 버림.
+  // 진짜 토크나이저가 아니라 영어 낱말 5자 ≈ 1토큰, 쉼표·괄호·숫자 묶음 ≈ 1토큰으로 센 어림값
+  const TOKEN_LIMIT = 512;
+  function tokens(t) { return (String(t || '').match(/[A-Za-z]+|\d+(\.\d+)?|[^\sA-Za-z\d]/g) || []).reduce((n, w) => n + (/^[A-Za-z]/.test(w) ? Math.max(1, Math.ceil(w.length / 5)) : 1), 0); }
+  function promptTokens(pl) { const c = pl.parameters?.v4_prompt?.caption || {}; return tokens(c.base_caption || pl.input) + (c.char_captions || []).reduce((n, x) => n + tokens(x.char_caption), 0); }
   // opts: { prompt, negative, chars:[{prompt, uc, x, y}], width, height, steps, scale, sampler, seed, quality, refs:[base64], refStrength, refFidelity, image(base64, img2img), mask(base64, 인페인트), strength, exact }
   function payload(o) {
     const [width, height] = o.exact ? [snap(o.width || 832), snap(o.height || 1216)] : size(o.width, o.height);  // exact = 크기 그대로(무료 시트, §224)
@@ -87,6 +92,7 @@
   async function generate(token, opts, { onStatus, signal } = {}) {
     if (!token) throw new Error('NovelAI 토큰을 먼저 넣어 주세요');
     const body = payload(opts); onStatus?.('NovelAI에 보내는 중');
+    { const est = promptTokens(body); if (est > TOKEN_LIMIT * 0.9 && typeof A.onLong === 'function') A.onLong(est, TOKEN_LIMIT); }
     let buf;
     try { buf = await post(HOST + PATH, token, body, signal); }
     catch (e) {
@@ -122,5 +128,5 @@
     const k = Math.min(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k; g.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
     return c.toDataURL('image/png').split(',')[1];
   }
-  Object.assign(A, { payload, cost, unzipFirst, generate, upscale, refImage, size, MODEL });
+  Object.assign(A, { payload, tokens, promptTokens, TOKEN_LIMIT, cost, unzipFirst, generate, upscale, refImage, size, MODEL });
 })(typeof module !== 'undefined' ? module.exports : (window.RoughNaiApi = {}));

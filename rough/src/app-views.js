@@ -119,7 +119,8 @@ function openLearned(){let d=$('#learndlg');if(!d){d=document.createElement('dia
     if(e.target.closest('[data-r=exp]')){learnedExport();return}
     if(e.target.closest('[data-r=x]'))d.close()};d.showModal()}
 // 자동 생성: 켜면 API 키가 있을 때 콘티에서 그 씬 프롬프트가 없거나 예전 것이면 Claude로 한 번 만듦(씬 글이 바뀌면 다시)
-var NAI_AUTO=false;try{NAI_AUTO=localStorage.getItem('rough-nai-auto')==='1'}catch(_){}
+// 자동 생성 켬/끔 칸은 숨긴 「프롬프트」 탭에만 있어(§229) 끌 길이 없음 → 늘 끔. 예전에 켜 둔 값이 콘티 초안과 겹쳐 돌지 않게(§242)
+var NAI_AUTO=false;
 let NAI_AUTO_T=0,NAI_AUTO_TRIED='';
 function naiAutoSoon(){if(!NAI_AUTO||needKey()||naiBusy||VIEW!=='layout'||!state.panels.length)return;const a=ainFor();if(a&&!a.stale)return;
   const sig=SCENES[SCUR].id+':'+sigOf(naiPayload());if(NAI_AUTO_TRIED===sig)return;clearTimeout(NAI_AUTO_T);NAI_AUTO_T=setTimeout(()=>{if(VIEW!=='layout'||naiBusy)return;NAI_AUTO_TRIED=sig;naiRefine()},1500)}
@@ -206,7 +207,7 @@ const ctNote=i=>(CTNOTE[SCENES[SCUR].id]||{})[i]||'';
 function setCtNote(i,v){const sid=SCENES[SCUR].id,m=CTNOTE[sid]||={};if(v.trim())m[i]=v;else delete m[i];if(!Object.keys(m).length)delete CTNOTE[sid];try{localStorage.setItem('rough-ct-note',JSON.stringify(CTNOTE))}catch(_){}}
 const withNotes=pl=>({...pl,cuts:pl.cuts.map(c=>{const n=ctNote(c.n-1).trim();return n?{...c,note:n}:c})});
 // opt.gen: 모든 컷을 이 방식으로(그림 작업 탭 NovelAI 초안 = 'nai') · opt.merge: 지금 결과에 컷별로 덮어씀(GPT 장면 지시 등 다른 칸은 남김) · 성공하면 true
-async function naiRefine(opt={}){if(naiBusy)return false;if(!state.panels.length){toast('컷이 없어요');return}if(ensureProps(CUTS).added.length)compute(false);
+async function naiRefine(opt={}){if(naiBusy){toast('Claude가 이미 읽는 중이에요 · 끝나면 다시 눌러 주세요',2400);return false}if(!state.panels.length){toast('컷이 없어요');return false}if(ensureProps(CUTS).added.length)compute(false);
   if(needKey()){if(opt.then)openKey(opt.then);else openKey(naiRefine);return false}const st=t=>{$('#naist').textContent=t;NAI_MSG=t;naiBtnSync()};naiBusy=true;NAI_ERR=false;NAI_DONE=0;$('#naibtn').disabled=true;st('Claude에 보내는 중… 컷이 많으면 1분 안팎 걸려요');const sid=SCENES[SCUR].id,payload=naiPayload();
   let mod;try{mod=await import('./claude.js');await loadCutText();const send=withGen(withDb(withNotes(payload)),opt.gen),r=opt.only?await mod.refineNaiCuts(AIKEY,send,opt.only,{onStatus:st,why:opt.why}):await mod.refineNai(AIKEY,send,{onStatus:st});
     {const got=new Set((r.cuts||[]).map(c=>c.n)),miss=send.cuts.map(c=>c.n).filter(n=>!opt.only||opt.only.includes(n)).filter(n=>!got.has(n));if(miss.length&&mod.refineNaiCuts){try{st(`빠진 컷 ${miss.join(', ')}번을 한 번 더 받는 중`);const r2=await mod.refineNaiCuts(AIKEY,send,miss,{onStatus:st});r.cuts=[...(r.cuts||[]),...r2.cuts];r.props=[...(r.props||[]),...r2.props];r.actions=[...(r.actions||[]),...r2.actions];r.places=[...(r.places||[]),...r2.places]}catch(e){console.warn(e)}}}const np=savePropTags(r.props),nl=learnActions([...(r.actions||[]),...(r.places||[]).map(x=>({...x,kind:'place'}))]);if(nl)setTimeout(()=>toast(`새 동작 ${nl}개를 배웠어요 · 다음부터 규칙 초안에도 들어가요`,2400),2800);
