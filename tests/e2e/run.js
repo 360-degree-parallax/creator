@@ -3,14 +3,14 @@
 // 저장소 루트에서 정적 서버를 띄우고 Chromium으로 rough/index.html을 열어 주요 흐름을 확인함. 하나라도 실패하면 종료 코드 1
 const {chromium} = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = process.env.E2E_ROOT ? path.resolve(process.env.E2E_ROOT) : path.resolve(__dirname, '..', '..');  // E2E_ROOT=_site: 배포용으로 모은(줄인) 파일로 시험
 const TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.csv': 'text/csv; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2'};
 function serve() {
   return new Promise(res => {
     const s = http.createServer((q, r) => {
       const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]));
       if (!f.startsWith(ROOT)) { r.writeHead(403); return r.end(); }
-      fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } if (f.endsWith(path.join('rough', 'pass.js'))) b = String(b).replace(/const PROXY = '[^']*'/, "const PROXY = ''"); /* 사이트 비번은 끔(worker/e2e.mjs가 따로 시험) */ r.writeHead(200, {'content-type': TYPES[path.extname(f)] || 'application/octet-stream'}); r.end(b); });
+      fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } if (f.endsWith(path.join('rough', 'pass.js'))) b = String(b).replace(/const PROXY\s*=\s*(['"])[^'"]*\1/, "const PROXY = ''"); /* 사이트 비번은 끔(worker/e2e.mjs가 따로 시험) */ r.writeHead(200, {'content-type': TYPES[path.extname(f)] || 'application/octet-stream'}); r.end(b); });
     }).listen(0, () => res(s));
   });
 }
@@ -19,11 +19,34 @@ const T = [];
 const test = (name, fn, o = {}) => T.push({name, fn, ...o});
 
 // ---------- 시나리오 ----------
-test('처음 열기: 오류 없음 · 단계 5개 · 씬 화면', async ({p, ev}) => {
-  assert((await ev(() => [...document.querySelectorAll('.topnav [data-view]')].map(b => b.textContent.replace(/\d/g, '')).join(','))) === '설정집,구성,씬,콘티,편집', '상단 단계');
+test('처음 열기: 오류 없음 · 단계 6개 · 씬 화면', async ({p, ev}) => {
+  assert((await ev(() => [...document.querySelectorAll('.topnav [data-view]')].map(b => b.textContent.replace(/\d/g, '')).join(','))) === '설정집,구성,씬,작화,콘티,편집', '상단 단계');
   assert(await ev(() => VIEW === 'write'), '첫 화면은 씬');
   assert((await ev(() => CUTS.length)) > 0, '컷이 있음');
 });
+test('작화 단계: 씬과 콘티 사이 · 레시피 · 블록 강도 · 줄 끄기 · 공통 세팅 · 프롬프트에 붙음(§233)', async ({p, ev}) => {
+  await ev(() => { localStorage.removeItem('rough-art'); ART = {b: {}, off: {}, recipe: '', seed: null}; showView('write'); }); await p.waitForTimeout(200);
+  await p.click('.stepnav .sn-next'); await p.waitForTimeout(400);
+  assert(await ev(() => VIEW === 'art'), '씬 다음은 작화');
+  assert(await ev(() => document.querySelectorAll('#artboard .art-lane').length === 8 && document.querySelectorAll('#artboard .art-rec').length >= 6), '레인 8줄 · 레시피');
+  assert(await ev(() => !!document.querySelector('#artcom [data-naicom="steps"]') && !!document.querySelector('#artmore #artcard #naiartist')), '공통 세팅 · 그림체 칸이 작화에');
+  await p.click('#artboard [data-artrec="water"]'); await p.waitForTimeout(200);
+  assert(await ev(() => /watercolor \(medium\)/.test(artTags()) && artTags().indexOf('watercolor (medium)') < artTags().indexOf('pastel colors')), '레시피 → 블록 · 레인 순서(매체가 색감보다 앞)');
+  await p.click('#artboard [data-artw="medium"][data-k="0"]'); await p.waitForTimeout(150);
+  assert(await ev(() => artTags().startsWith('1.3::watercolor (medium)::')), '블록 누르면 강도 1.3');
+  await p.click('#artboard [data-arttog="color"]'); await p.waitForTimeout(150);
+  assert(await ev(() => !/pastel colors/.test(artTags())), '색감 줄 끄기');
+  await p.click('#artboard [data-artopen="line"]'); await p.waitForTimeout(150);
+  await p.fill('#artboard [data-artq]', '두꺼운'); await p.waitForTimeout(150);
+  await p.click('#artboard [data-artadd="line"][data-t="thick lines"]'); await p.waitForTimeout(150);
+  assert(await ev(() => /thick lines/.test(artTags()) && ART.recipe === ''), '서랍에서 찾아 붙임 · 레시피 표시 풀림');
+  assert(await ev(() => withArtist('1girl').startsWith('1girl, 1.3::watercolor (medium)::')), 'NovelAI 프롬프트 끝에 작화 블록');
+  await p.selectOption('#artcom [data-naicom="sampler"]', 'Euler'); await p.waitForTimeout(150);
+  assert(await ev(() => NAICOM.sampler === 'Euler'), '공통 세팅 바꾸기');
+  await ev(() => showView('layout')); await p.waitForTimeout(500);
+  assert(await ev(() => !document.querySelector('#conti [data-naicom]') && /작화/.test(document.querySelector('#conti .dw-artline')?.textContent || '') && !document.querySelector('#conti #artcard')), '콘티에는 공통 세팅·작화 설정 없이 요약 한 줄');
+  await ev(() => { NAICOM = {...NAI_COM_DEF}; saveNaiCom(); ART = {b: {}, off: {}, recipe: '', seed: null}; saveArt(); showView('write'); });
+}, {keepTab: true});
 test('설정집: 하위 탭 · 마지막 탭 기억 · 이동 바', async ({p, ev}) => {
   await p.click('.topnav [data-view=setbook]'); await p.waitForTimeout(300);
   assert(await ev(() => VIEW === 'chars'), '설정집 → 캐릭터');
@@ -112,7 +135,7 @@ test('콘티 GPT(기본): 캐릭터 시트 참고 · 인물 없는 컷 · 컷마
   // §214 시트 만들기·넣기는 설정집 캐릭터 카드로: 콘티에는 없는 인물 알림 + 설정집 가기만
   await ev(() => { delete IMG.char['준']; renderConti(); });
   assert(await ev(() => !document.querySelector('#conti .ct-sheet') && /캐릭터 시트 없음: .*준/.test(document.querySelector('#conti .ct-sheetn').textContent)), '콘티: 시트 없는 인물 알림만');
-  assert(await ev(() => !!document.querySelector('#artcard #nsec-style') && !!document.querySelector('#nsec-chars').closest('[hidden]') && !/인물 태그/.test(document.querySelector('#artcard').innerText)), '§217 작화 설정에 인물 태그 없음');
+  assert(await ev(() => !!document.querySelector('#artcard #nsec-style') && !!document.querySelector('#nsec-chars').closest('[hidden]') && ![...document.querySelectorAll('#artcard section')].filter(x => !x.closest('[hidden]')).some(x => /인물 태그/.test(x.textContent))), '§217 작화 설정에 인물 태그 없음');
   await p.click('#conti [data-act="gosheet"]'); await p.waitForTimeout(400);
   const sh = await ev(() => VIEW === 'chars' && [...document.querySelectorAll('#chars .cedit')].map(x => [x.dataset.old, x.querySelector('.ce-sheet pre')?.textContent || '']));
   assert(sh && ['에드가', '준'].every(n => sh.some(x => x[0] === n && /2::straight-on::/.test(x[1]) && /white background/.test(x[1]))) && await ev(() => document.querySelectorAll('#chars .cedit')[0].querySelectorAll('.ce-sheet pre').length === 3), '설정집 카드에 캐릭터 시트 줄(2장 프롬프트 + 제외 태그)');
@@ -270,15 +293,15 @@ test('콘티 탭: 「프롬프트」는 숨김 · 기본은 그림 작업(§229)
 test('사전: 단보루 태그 · NovelAI 태그 · NovelAI 팁만 · 예전 작업 가이드 데이터 없음(§212 · §227 · §231)', async ({p, ev}) => {
   await ev(() => showView('conti')); await p.waitForTimeout(400);
   await ev(() => { DW_OPEN.add('dict'); CT_TAB = 'info'; DW_DQ = ''; DW_DT = 'dan'; renderConti(); });
-  assert(await ev(() => Object.keys(SD_DB).join() === 'ver,nai' && [...document.querySelectorAll('#conti [data-sddt]')].map(b => b.dataset.sddt).join() === 'dan,nai,naitip' && !/캐릭터|톤 보정|제외 태그|쓰지 말|캐릭터 블록/.test(document.querySelector('#conti .dw-info').textContent.replace(/추천 프리셋[^|]*/g, ''))), '사전 탭은 단보루 태그 · NovelAI 태그 · NovelAI 팁 · DB는 NovelAI 가이드만');
+  assert(await ev(() => Object.keys(NAI_DB).join() === 'ver,nai' && [...document.querySelectorAll('#conti [data-dictt]')].map(b => b.dataset.dictt).join() === 'dan,nai,naitip' && !/캐릭터|톤 보정|제외 태그|쓰지 말|캐릭터 블록/.test(document.querySelector('#conti .dw-info').textContent.replace(/추천 프리셋[^|]*/g, ''))), '사전 탭은 단보루 태그 · NovelAI 태그 · NovelAI 팁 · DB는 NovelAI 가이드만');
   // 단보루 태그: DB를 불러와 한국어로 찾기 · 복사 칩
   await p.waitForFunction(() => !!window.DANBOORU_KO && !!document.querySelector('#conti .dw-dtbl tbody tr code'), null, { timeout: 15000 });
   await ev(() => { DW_DQ = '미소'; renderConti(); }); await p.waitForTimeout(200);
   assert(await ev(() => { const r = [...document.querySelectorAll('#conti .dw-dtbl tbody tr')]; return r.length > 0 && r.length <= 200 && r.some(x => x.querySelector('[data-sdcp="smile"]')) && !r.some(x => /성인용/.test(x.textContent)); }), '단보루 태그 찾기(미소 → smile) · 성인용 빼기');
-  await ev(() => { document.querySelector('#conti [data-sddt="nai"]').click(); DW_DQ = 'cowboy shot'; renderConti(); }); await p.waitForTimeout(200);
+  await ev(() => { document.querySelector('#conti [data-dictt="nai"]').click(); DW_DQ = 'cowboy shot'; renderConti(); }); await p.waitForTimeout(200);
   assert(await ev(() => { const r = [...document.querySelectorAll('#conti .dw-dtbl tbody tr')]; return r.length === 1 && /무릎/.test(r[0].textContent) && !!r[0].querySelector('[data-sdcp="cowboy shot"]'); }), 'NovelAI 태그 탭 · 찾기 · 복사 칩');
-  await ev(() => { document.querySelector('#conti [data-sddt="naitip"]').click(); DW_DQ = '프리셋'; renderConti(); }); await p.waitForTimeout(200);
-  assert(await ev(() => document.querySelectorAll('#conti .dw-dtbl tbody tr').length === 2 && SD_DB.nai.tags.length > 300), 'NovelAI 팁 탭 · 추천 프리셋');
+  await ev(() => { document.querySelector('#conti [data-dictt="naitip"]').click(); DW_DQ = '프리셋'; renderConti(); }); await p.waitForTimeout(200);
+  assert(await ev(() => document.querySelectorAll('#conti .dw-dtbl tbody tr').length === 2 && NAI_DB.nai.tags.length > 300), 'NovelAI 팁 탭 · 추천 프리셋');
   await ev(() => { DW_DQ = ''; DW_DT = 'dan'; CT_TAB = 'prompt'; renderConti(); });
 });
 test('콘티 그림 작업: ② 초안(바로 그림) · ③ 완성(초안에서) 모두 NovelAI — 사전 고르기 · 결과 보고 조절하기(§225 · §227 · §228)', async ({p, ev}) => {
@@ -288,16 +311,16 @@ test('콘티 그림 작업: ② 초안(바로 그림) · ③ 완성(초안에서
     "export async function refineNaiCuts(k,pl,ns,o){return {cuts:ns.map(n=>({n,base:'1girl, solo, sitting, upper body, window',chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}export function explain(e){return String(e)}"}));
   await ev(() => { setKey('sk-test', 'session'); CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; delete AIN[SCENES[SCUR].id]; compute(false); NAIKEY = 'pst-test'; CT_TAB = 'draw'; showView('layout'); });
   await p.waitForSelector('#conti .dcard');
-  assert(await ev(() => !document.querySelector('#conti [data-dslot="0|sketch"]') && !/레퍼런스/.test(document.querySelector('#conti .dcard').textContent) && !!document.querySelector('#conti [data-dslot="0|draft"]') && !!document.querySelector('#conti [data-dslot="0|final"]') && !!document.querySelector('#conti .dw-nfin') && !!document.querySelector('#conti [data-dwdet="naicom"]')
+  assert(await ev(() => !document.querySelector('#conti [data-dslot="0|sketch"]') && !/레퍼런스/.test(document.querySelector('#conti .dcard').textContent) && !!document.querySelector('#conti [data-dslot="0|draft"]') && !!document.querySelector('#conti [data-dslot="0|final"]') && !!document.querySelector('#conti .dw-nfin') && !!document.querySelector('#conti .dw-artline') && !document.querySelector('#conti [data-naicom]')
     && !document.querySelector('#conti [data-dwfin],#conti [data-dwfindef],#conti [data-sdgen],#conti [data-sdcheck],#conti [data-sdcom],#conti [data-dwsdp],#conti [data-sdmetadrop]') && !/\bSD\b|WebUI/.test(document.querySelector('#conti').textContent.replace(/SD 작업/g, ''))), '② 초안 · ③ 완성 칸만 · ① 레퍼런스·SD 칸은 없음');
   assert(await ev(() => document.querySelectorAll('#conti [data-naipick]').length === 6 && !!document.querySelector('#conti .dw-nfin [data-kocut="0"]') && !document.querySelector('#conti .dw-nfin [data-f="sdtone"],#conti .dw-nfin [data-f="sdexpr"]')), '사전 고르기 6칸 · 톤 보정·표정 블록 없음 · 한글 태그 · 톤 보정');
   assert(await ev(() => { const d = document.querySelector('#conti [data-naifin="0"][data-stage="draft"]'), f = document.querySelector('#conti [data-naifin="0"][data-stage="final"]'); return /Opus/.test(d.textContent) && !d.disabled && f.disabled; }), '초안 버튼은 바로 켜짐 · 완성은 초안 전엔 꺼짐 · Opus 무료');
-  await ev(() => { setSdEdit(0, 'naiang', 'from below'); setSdEdit(0, 'nailight', 'rim lighting'); renderConti(); });
+  await ev(() => { setCutEdit(0, 'naiang', 'from below'); setCutEdit(0, 'nailight', 'rim lighting'); renderConti(); });
   await p.click('#conti [data-naifin="0"][data-stage="draft"]');
   await p.waitForFunction(() => !!IMG.draft[draftId(SCENES[SCUR].id, 0)] && !NAI_GEN.size, null, { timeout: 15000 });
   const b = sent[0], q = b.parameters;
   assert(sent.length === 1 && b.action === 'generate' && !q.image && q.strength == null && q.width * q.height <= 1048576 && q.width % 64 === 0 && /from below/.test(b.input) && /rim lighting/.test(b.input) && q.steps === 28 && q.scale === 5, '② 초안 요청: 바탕 그림 없이 바로 그림(txt2img) · 무료 크기 · 고른 앵글·조명 → ' + JSON.stringify({ a: b.action, w: q.width, h: q.height, s: q.strength }));
-  assert(await ev(s => sdEdit(0, 'naiseed') === s && !cutImg(SCUR, 0, state.panels[0]), q.seed), '초안은 ②에만 · 쓴 시드를 컷에 저장');
+  assert(await ev(s => cutEdit(0, 'naiseed') === s && !cutImg(SCUR, 0, state.panels[0]), q.seed), '초안은 ②에만 · 쓴 시드를 컷에 저장');
   // ③ 완성: ② 초안을 바탕으로 · 세기 0.4 · 같은 시드
   await p.click('#conti [data-naifin="0"][data-stage="final"]');
   await p.waitForFunction(() => !!cutImg(SCUR, 0, state.panels[0]) && !NAI_GEN.size, null, { timeout: 15000 });
@@ -305,20 +328,45 @@ test('콘티 그림 작업: ② 초안(바로 그림) · ③ 완성(초안에서
   assert(sent.length === 2 && sent[1].action === 'img2img' && Math.abs(f.strength - 0.4) < 0.001 && f.seed === q.seed && !!f.image, '③ 완성 요청: ② 초안을 바탕으로 · 세기 0.4 · 같은 시드 → ' + JSON.stringify({ s: f.strength, seed: f.seed === q.seed }));
   // ③ 완성 세기 높음
   await p.click('#conti [data-naifinlv="0"][data-f="naifstr"][data-v="0.5"]'); await p.waitForTimeout(100);
-  assert(await ev(() => sdEdit(0, 'naifstr') === 0.5 && sdEdit(0, 'naistr') == null), '③ 완성 세기는 따로 저장');
+  assert(await ev(() => cutEdit(0, 'naifstr') === 0.5 && cutEdit(0, 'naistr') == null), '③ 완성 세기는 따로 저장');
   // 결과 보고 조절하기: 완성이 있으면 ③을 다시
   await ev(() => { document.querySelector('#conti [data-dwdet="0|nfix"]').open = true; });
   await p.click('#conti [data-naifix="0"][data-k="hand"]'); await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 }); await p.waitForTimeout(200);
   assert(sent.length === 3 && /detailed hands/.test(sent[2].input) && /bad hands/.test(sent[2].parameters.negative_prompt) && Math.abs(sent[2].parameters.strength - 0.5) < 0.001, '손 고치기: 프롬·제외 태그 · ③을 바로 다시(완성 세기)');
   // 시드 고정 · 총정리 퀄리티 프리셋 · 모든 컷 초안
-  await ev(() => { setSdEdit(0, 'naiseedlock', true); NAICOM.quality = 'arca'; renderConti(); });
-  const s0 = await ev(() => sdEdit(0, 'naiseed')); await p.click('#conti [data-naifin="0"][data-stage="draft"]'); await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 }); await p.waitForTimeout(200);
+  await ev(() => { setCutEdit(0, 'naiseedlock', true); NAICOM.quality = 'arca'; renderConti(); });
+  const s0 = await ev(() => cutEdit(0, 'naiseed')); await p.click('#conti [data-naifin="0"][data-stage="draft"]'); await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 }); await p.waitForTimeout(200);
   assert(sent.length === 4 && sent[3].parameters.seed === s0 && /best illustration/.test(sent[3].input) && sent[3].parameters.qualityToggle === false, '시드 고정 · 총정리 퀄리티 프리셋');
   // C 키: 이 컷 NovelAI 프롬프트 복사
   const cp = await ev(async () => { let got = ''; const cb = navigator.clipboard; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { got = t; } } }); CT_CUR = 0; document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true })); await new Promise(z => setTimeout(z, 50)); Object.defineProperty(navigator, 'clipboard', { configurable: true, value: cb }); return got; });
   assert(/rim lighting/.test(cp) && !/Negative prompt|Steps:/.test(cp), 'C 키는 NovelAI 프롬프트 복사 ' + cp.slice(0, 80));
   await ev(() => { NAICOM.quality = 'nai'; saveNaiCom(); });
 });
+test('그림 작업: 인물 유지(같은 인물 시드 이어 쓰기) · ② 초안이 러프 구도 따르기(§234)', async ({p, ev}) => {
+  const sent = []; await naiMock(p, sent);
+  await p.route('**/claude.js', route => route.fulfill({contentType: 'text/javascript', body:
+    "export async function refineNai(k,pl,o){return {cuts:pl.cuts.map(c=>({n:c.n,base:'1boy, solo, upper body, '+c.n,chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}" +
+    "export async function refineNaiCuts(k,pl,ns,o){return {cuts:ns.map(n=>({n,base:'1boy, solo',chars:[],scene:''})),props:[],actions:[],places:[],model:'test'}}export function explain(e){return String(e)}"}));
+  await ev(() => { setKey('sk-test', 'session'); CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}', '@준이 고개를 든다. {클로즈업}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; delete AIN[SCENES[SCUR].id]; compute(false); NAIKEY = 'pst-test'; NAICOM = {...NAI_COM_DEF}; CT_TAB = 'draw'; showView('layout'); });
+  await p.waitForSelector('#conti .dcard');
+  await p.click('#conti [data-naifin="0"][data-stage="draft"]');
+  await p.waitForFunction(() => !!IMG.draft[draftId(SCENES[SCUR].id, 0)] && !NAI_GEN.size, null, { timeout: 15000 });
+  const s0 = sent[0].parameters.seed;
+  assert(await ev(() => /인물 유지: 1번 컷/.test(document.querySelector('#conti .dcard[data-ct="1"]').textContent)), '2번 컷 카드에 인물 유지 안내');
+  await p.click('#conti [data-naifin="1"][data-stage="draft"]');
+  await p.waitForFunction(() => !!IMG.draft[draftId(SCENES[SCUR].id, 1)] && !NAI_GEN.size, null, { timeout: 15000 });
+  assert(sent[1].parameters.seed === s0 && sent[1].action === 'generate', '같은 인물 2번 컷 초안 = 1번 컷 시드 · 바로 그림');
+  // 러프 구도: 러프 그림이 있으면 체크 칸 → ② 초안이 img2img(세기 0.75)
+  await ev(async () => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const src = c.toDataURL('image/png'); const id = roughId(SCENES[SCUR].id, 1); IMG.rough[id] = {id, kind: 'rough', src}; NAICOM.keepseed = 'off'; renderConti(); });
+  assert(await ev(() => !document.querySelector('#conti [data-nairough="0"]') && !!document.querySelector('#conti [data-nairough="1"]')), '러프가 있는 컷에만 「러프 구도 따르기」');
+  await p.check('#conti [data-nairough="1"]'); await p.waitForTimeout(200);
+  await p.click('#conti [data-naifin="1"][data-stage="draft"]');
+  await p.waitForTimeout(300);
+  await p.waitForFunction(() => !NAI_GEN.size, null, { timeout: 15000 });
+  const r = sent[2];
+  assert(r && r.action === 'img2img' && Math.abs(r.parameters.strength - 0.75) < 0.001 && !!r.parameters.image, '러프 구도: ② 초안이 러프에서 img2img 세기 0.75 → ' + JSON.stringify(r && {a: r.action, s: r.parameters.strength}));
+  await ev(() => { delete IMG.rough[roughId(SCENES[SCUR].id, 1)]; NAICOM = {...NAI_COM_DEF}; saveNaiCom(); });
+}, {keepTab: true});
 test('콘티 인페인트 · 업스케일: NovelAI만(§226 · §227)', async ({p, ev}) => {
   const sent = []; await naiMock(p, sent);
   await ev(async () => { CUTS.splice(0, CUTS.length, '@준이 창가에 앉아 있다. {중경}', '@준이 웃는다. {클로즈업}'); delete SCENES[SCUR].gen; SCENES[SCUR].pageEdits = []; compute(false); NAIKEY = 'pst-test'; CT_TAB = 'draw'; showView('layout');
@@ -348,6 +396,12 @@ test('콘티 인페인트 · 업스케일: NovelAI만(§226 · §227)', async ({
     const r = { ctx: !!document.querySelector('.ctxbar [data-ctx=cutupk]') && !!document.querySelector('.ctxbar [data-ctx=cutup]') && !document.querySelector('.ctxbar [data-ctx=cutupad]') && !document.getElementById('wcutupad') };
     const c = await cutUpCrop(grp()); CUTUP_OPT.k = 2; await cutUpGo(); const rec = IMG.cut[cutId(SCENES[SCUR].id, 1)]; r.rec = [rec.ow === c.cv.width * 2, rec.cutup]; await cutUpUndo(); r.undone = IMG.cut[cutId(SCENES[SCUR].id, 1)].ow; return r; });
   assert(cup.ctx && cup.rec[0] && cup.rec[1] === 1 && cup.undone === 400 && /ai\/upscale/.test(sent[2]?._url), '편집 컷 업스케일(NovelAI) · 되돌리기 ' + JSON.stringify(cup));
+  // §235 레이어 모드: 레이어 배경을 통째로 ×2 · 되돌리기
+  const lup = await ev(async () => { const grp = () => [...document.querySelectorAll('#reader [data-slot-index]')].find(e => e.closest('section')?.dataset.pageScene == String(SCUR) && e.dataset.p === '1');
+    const v = document.createElement('canvas'); v.width = 300; v.height = 200; v.getContext('2d').fillRect(0, 0, 300, 200);
+    const id = lybId(SCENES[SCUR].id, 1); IMG.lybg[id] = {id, kind: 'layerbg', scene: SCENES[SCUR].id, idx: 1, src: v.toDataURL('image/png'), w: 300, h: 200}; LAYER_MODE = true;
+    const c = cutUpRec(grp()); CUTUP_OPT.k = 2; await cutUpGo(); const r = {layer: c.layer, ow: IMG.lybg[id].ow, oh: IMG.lybg[id].oh}; await cutUpUndo(); r.undone = IMG.lybg[id].ow; LAYER_MODE = false; delete IMG.lybg[id]; idb.del(id); return r; });
+  assert(lup.layer && lup.ow === 600 && lup.oh === 400 && lup.undone === undefined, '레이어 모드 배경 업스케일 · 되돌리기 ' + JSON.stringify(lup));
   await ev(() => showView('layout'));
 });
 test('콘티 인페인트: 다른 컷으로 내보내기 · 그림 직접 넣기 · 한글 태그(§193 · §202)', async ({p, ev}) => {
@@ -367,7 +421,7 @@ test('콘티 인페인트: 다른 컷으로 내보내기 · 그림 직접 넣기
   await ev(() => { CT_TAB = 'draw'; renderConti(); }); await p.waitForTimeout(200);
   // §193 한글 → 단보루 태그: 번역 · 「한글로 태그」 칸 → 포지티브 끝 · 영역 「+ 추가」 칸 한글도
   const ko = await ev(async () => { await koLoad(); const T = s => koTranslate(s).text; const r = { n: (window.DANBOORU_KO || []).length, a: T('뒷모습, 벚꽃'), b: T('(감은 눈:1.2), 1boy'), c: T('교실 창가에 앉은 소녀') };
-    const box = document.querySelector('#conti .ko-box[data-kocut="0"]'); r.box = !!box; const i = box.querySelector('.ko-in'); i.value = '노을, 역광'; i.dispatchEvent(new Event('input', { bubbles: true })); const to = box.querySelector('.ko-to'); if (to) to.value = ''; box.querySelector('.ko-go').click(); await new Promise(z => setTimeout(z, 400)); r.add = (sdEdit(0, 'sdadd') || {}).__끝; const x = naiCuts()[0]; r.pos = /sunset, backlighting/.test(naiFinOpts(x, 'draft').prompt); r.end = !!document.querySelector('#conti .dcard[data-ct="0"] .ko-end'); setSdEdit(0, 'sdadd', null); renderConti(); return r; });
+    const box = document.querySelector('#conti .ko-box[data-kocut="0"]'); r.box = !!box; const i = box.querySelector('.ko-in'); i.value = '노을, 역광'; i.dispatchEvent(new Event('input', { bubbles: true })); const to = box.querySelector('.ko-to'); if (to) to.value = ''; box.querySelector('.ko-go').click(); await new Promise(z => setTimeout(z, 400)); r.add = (cutEdit(0, 'sdadd') || {}).__끝; const x = naiCuts()[0]; r.pos = /sunset, backlighting/.test(naiFinOpts(x, 'draft').prompt); r.end = !!document.querySelector('#conti .dcard[data-ct="0"] .ko-end'); setCutEdit(0, 'sdadd', null); renderConti(); return r; });
   assert(ko.n > 20000 && ko.a === 'from behind, cherry blossoms' && ko.b === '(closed eyes:1.2), 1boy' && /sitting/.test(ko.c) && /1girl/.test(ko.c) && ko.box && ko.add === 'sunset, backlighting' && ko.pos && ko.end, '한글 → 단보루 태그 · NovelAI 프롬프트 끝에 붙음 ' + JSON.stringify(ko));
 });
 test('레퍼런스 필터(인물 수·시선)', async ({p, ev}) => {
@@ -834,7 +888,7 @@ test('씬 그림 캐시가 새로 그린 것과 같음(?sacheck)', async ({b, ur
       await t.fn({p, b, url, ev: (f, a) => p.evaluate(f, a)});
       assert(!errs.length, '페이지 오류: ' + errs.join(' / '));
       console.log(`✓ ${t.name} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
-    } catch (e) { fail++; console.log(`✗ ${t.name}\n    ${e.message.split('\n')[0]}`); }
+    } catch (e) { fail++; console.log(`✗ ${t.name}\n    ${e.message.split("\n").slice(0, process.env.E2E_FULL ? 12 : 1).join("\n    ")}`); }
     await ctx.close();
   }
   await b.close(); srv.close(); console.log(fail ? `실패 ${fail}개` : '모두 통과'); process.exit(fail ? 1 : 0);

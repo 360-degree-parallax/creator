@@ -33,8 +33,9 @@
   <button role="tab" data-view="setbook" aria-selected="false" title="캐릭터·세계관"><b>1</b>설정집</button>
   <button role="tab" data-view="plan" aria-selected="false"><b>2</b>구성</button>
   <button role="tab" data-view="write" aria-selected="false"><b>3</b>씬</button>
-  <button role="tab" data-view="layout" aria-selected="false"><b>4</b>콘티</button>
-  <button role="tab" data-view="webtoon" aria-selected="false"><b>5</b>편집</button>
+  <button role="tab" data-view="art" aria-selected="false" title="그림체·NovelAI 공통 세팅"><b>4</b>작화</button>
+  <button role="tab" data-view="layout" aria-selected="false"><b>5</b>콘티</button>
+  <button role="tab" data-view="webtoon" aria-selected="false"><b>6</b>편집</button>
 </nav>
 
 <div class="view" id="v-chars" hidden>
@@ -168,6 +169,18 @@
 </div>
 </div>
 
+<div class="view" id="v-art" hidden>
+<div class="wrap art-wrap">
+  <span class="sbeyebrow">작품 전체 · 한 번 정하면 끝</span>
+  <h1>작화</h1>
+  <p class="desc">그림체를 블록으로 조립해요. 여기서 정한 작화와 NovelAI 공통 세팅은 콘티 ② 초안 · ③ 완성, 캐릭터 시트, 인페인트가 모두 같이 써요. 컷마다 바뀌는 샷 · 앵글 · 시선은 콘티에서 골라요.</p>
+  <div id="artboard"></div>
+  <section class="art-sec"><div class="art-sh"><h2><i class="art-num">4</i>NovelAI 공통 세팅</h2><span>Steps · Guidance · 샘플러 · 크기 · 퀄리티 — 모든 NovelAI 생성에 같이 써요</span></div><div id="artcom"></div></section>
+  <details class="art-sec art-more" id="artmore"><summary><b>화풍 태그 · 그림체(작가 태그) 직접 쓰기</b><span>블록 뒤에 그대로 붙어요</span></summary></details>
+  <div class="next"><button class="btn" data-view="write">← 씬으로</button><span class="grow"></span><button class="btn dark big" data-view="layout">콘티로 →</button></div>
+</div>
+</div>
+
 <div class="view" id="v-layout" hidden>
 <div class="page">
 <main class="main">
@@ -182,7 +195,7 @@
     <div class="sh"><h2>컷</h2><span><b style="color:var(--blue)">●</b> 직접 고른 값</span></div>
     <div class="tbl" id="tbl"></div>
   </section>
-  <div class="next"><button class="btn" data-view="write">← 씬으로</button><span class="grow"></span><button class="btn dark big" data-view="webtoon">편집으로 →</button></div>
+  <div class="next"><button class="btn" data-view="art">← 작화로</button><span class="grow"></span><button class="btn dark big" data-view="webtoon">편집으로 →</button></div>
 </main>
 
 <aside class="pv" aria-label="미리보기">
@@ -391,7 +404,7 @@
 <script src="image-materials.js"></script>
 <script src="export.js?v=20261124-embed"></script>
 <script src="sfx-rec.js"></script>
-<script src="sd-db.js"></script>
+<script src="nai-db.js"></script>
 <script src="app.js"></script>
 <script src="studio.js"></script>
 <script src="refs.js"></script>

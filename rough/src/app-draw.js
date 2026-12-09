@@ -7,24 +7,24 @@ const CT_TABS=[['draw','그림 작업'],['inpaint','인페인트'],['info','정�
 var CT_TAB='draw';try{const v=localStorage.getItem('rough-ct-tab');if(CT_TABS.some(t=>t[0]===v))CT_TAB=v}catch(_){}
 function ctTabs(){const cur=CT_TAB||'draw';return `<div class="ct-tabs" role="tablist" aria-label="콘티 보기">${CT_TABS.map(([v,t])=>`<button type="button" role="tab" data-cttab="${v}" aria-selected="${cur===v}">${t}</button>`).join('')}</div>`}
 
-const sdName=t=>String(t).trim().replace(/^\(+|\)+$/g,'').replace(/:[\d.]+$/,'').trim().toLowerCase();
-const SD_FRAME={설정:'very wide shot, full body',전경:'full body, wide shot',전신:'full body',중경:'cowboy shot',클로즈업:'portrait, close-up','효과 배경':'upper body',디테일:'close-up'};
-const SD_ANG={하이앵글:'from above',로우앵글:'from below',탑뷰:'from above, top-down'};
-function sdTags(s){return String(s||'').split(',').map(x=>x.trim()).filter(Boolean)}
-const uniqTags=a=>{const s=new Set();return a.filter(t=>{const k=sdName(t);if(!k||s.has(k))return false;s.add(k);return true})};
-// ---------- NovelAI 작업 DB(rough/sd-db.js) — NovelAI 그림체·구도 가이드(nai)만 ----------
-const SDK=()=>window.SD_DB||{};
+const naiTagName=t=>String(t).trim().replace(/^\(+|\)+$/g,'').replace(/:[\d.]+$/,'').trim().toLowerCase();
+const NAI_FRAME={설정:'very wide shot, full body',전경:'full body, wide shot',전신:'full body',중경:'cowboy shot',클로즈업:'portrait, close-up','효과 배경':'upper body',디테일:'close-up'};
+const NAI_ANG={하이앵글:'from above',로우앵글:'from below',탑뷰:'from above, top-down'};
+function tagList(s){return String(s||'').split(',').map(x=>x.trim()).filter(Boolean)}
+const uniqTags=a=>{const s=new Set();return a.filter(t=>{const k=naiTagName(t);if(!k||s.has(k))return false;s.add(k);return true})};
+// ---------- NovelAI 작업 DB(rough/nai-db.js) — NovelAI 그림체·구도 가이드(nai)만 ----------
+const naiDB=()=>window.NAI_DB||{};
 // 컷별 영역 추가 태그 {영역 이름: '태그, 태그'} — 앞뒤 쉼표는 정리
-function sdAddOf(i){const a=sdEdit(i,'sdadd')||{},o={};for(const k in a){const v=String(a[k]||'').trim().replace(/^,+|,+$/g,'').trim();if(v)o[k]=v}return o}
-const sdEdit=(i,f)=>{const k=cutIdxOf(state.panels[i]);return k<0?null:(SCENES[SCUR].pageEdits||[])[k]?.[f]??null};
-function setSdEdit(i,f,v){const k=cutIdxOf(state.panels[i]);if(k<0)return;const E=SCENES[SCUR].pageEdits||=[],ed=E[k]||=({});if(v==null)delete ed[f];else ed[f]=v;saveScenes()}
+function koAddOf(i){const a=cutEdit(i,'sdadd')||{},o={};for(const k in a){const v=String(a[k]||'').trim().replace(/^,+|,+$/g,'').trim();if(v)o[k]=v}return o}
+const cutEdit=(i,f)=>{const k=cutIdxOf(state.panels[i]);return k<0?null:(SCENES[SCUR].pageEdits||[])[k]?.[f]??null};
+function setCutEdit(i,f,v){const k=cutIdxOf(state.panels[i]);if(k<0)return;const E=SCENES[SCUR].pageEdits||=[],ed=E[k]||=({});if(v==null)delete ed[f];else ed[f]=v;saveScenes()}
 // 컷의 자세·표정·구도·바탕 태그(글콘티 해석 + 샷·앵글 + 감정 + 장소 + 보이는 소품)
-function sdCutTags(x){const o=x.o,p=x.p,who=(o.layerCast||[]).map(c=>c.name),main=o.who||who[0]||'';
+function cutTagsOf(x){const o=x.o,p=x.p,who=(o.layerCast||[]).map(c=>c.name),main=o.who||who[0]||'';
   const act=uniqTags([...((o.read?.per||{})[main]||[]),...((o.read?.spatial)||[])]).filter(t=>!/^(motion blur)$/.test(t));
-  const expr=(NAI.EXPR?.[p.emo]||[]).slice(0,3),frame=SD_FRAME[p.shot]||'cowboy shot',ang=SD_ANG[p.ang]||'',place=(o.place||[]).filter(t=>!/^(indoors|outdoors)$/.test(t));
-  const props=(o.props||[]).flatMap(v=>sdTags(v.tags));
-  if(!who.length)return{act:[],expr:[],frame:sdTags(frame).filter(t=>!/^(full body|cowboy shot|upper body|portrait)$/.test(t)),ang:sdTags(ang),bg:place.length?place:['white background','simple background'],place,props,looking:[]};
-  return{act,expr,frame:sdTags(frame),ang:sdTags(ang),bg:place.length?place:['white background','simple background'],place,props,looking:act.some(t=>/^looking/.test(t))?[]:['looking at viewer']}}
+  const expr=(NAI.EXPR?.[p.emo]||[]).slice(0,3),frame=NAI_FRAME[p.shot]||'cowboy shot',ang=NAI_ANG[p.ang]||'',place=(o.place||[]).filter(t=>!/^(indoors|outdoors)$/.test(t));
+  const props=(o.props||[]).flatMap(v=>tagList(v.tags));
+  if(!who.length)return{act:[],expr:[],frame:tagList(frame).filter(t=>!/^(full body|cowboy shot|upper body|portrait)$/.test(t)),ang:tagList(ang),bg:place.length?place:['white background','simple background'],place,props,looking:[]};
+  return{act,expr,frame:tagList(frame),ang:tagList(ang),bg:place.length?place:['white background','simple background'],place,props,looking:act.some(t=>/^looking/.test(t))?[]:['looking at viewer']}}
 const naiProgHtml=(i,what)=>`<div class="dw-pbar"><div class="ct-prog dw-indet" role="progressbar" aria-label="${i+1}번 컷 ${what}"><i></i></div><span>${what}</span></div>`;
 var RUN_ALL={nai:null};
 function runAllHtml(){const r=RUN_ALL.nai;if(!r)return'';const pc=Math.round(r.k/r.n*100),t=r.t||'모든 컷 NovelAI 마감';
@@ -38,22 +38,22 @@ async function drawAttach(file,key,auto){const [i,kind]=String(key).split('|');c
   IMG.draft[id]=o;idb.put(o);renderConti();
   if(auto!==false)toast(`${n+1}번 컷 초안을 넣었어요 · 「③ 완성」으로 다듬어요`)}
 // 그림을 NovelAI 크기(64 배수) 캔버스에 맞춰 넣은 PNG(흰 여백) — ③ 완성 img2img 바탕 그림
-async function sketchBase(src,w,h){const im=await new Promise((ok,no)=>{const x=new Image();x.onload=()=>ok(x);x.onerror=no;x.src=src});const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);
+async function imgBase(src,w,h){const im=await new Promise((ok,no)=>{const x=new Image();x.onload=()=>ok(x);x.onerror=no;x.src=src});const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);
   const k=Math.min(w/im.naturalWidth,h/im.naturalHeight),iw=im.naturalWidth*k,ih=im.naturalHeight*k;g.drawImage(im,(w-iw)/2,(h-ih)/2,iw,ih);return c.toDataURL('image/png').split(',')[1]}
 const draftDim=x=>[x.o.size.w,x.o.size.h];
 function draftOpts(x){const o=x.o,dd=draftDim(x),sz=window.RoughNaiApi?RoughNaiApi.size(dd[0],dd[1]):dd;
-  const opts=cutOpts(o,cutRefNames(o).map(()=>'x'));opts.prompt=sdTags(o.base).filter(t=>!/^(negative space)$/.test(sdName(t))).join(', ');opts.width=sz[0];opts.height=sz[1];
+  const opts=cutOpts(o,cutRefNames(o).map(()=>'x'));opts.prompt=tagList(o.base).filter(t=>!/^(negative space)$/.test(naiTagName(t))).join(', ');opts.width=sz[0];opts.height=sz[1];
   naiAdjust(x,opts);return opts}
 // ---------- NovelAI 문법 도우미 ----------
 // SD → NovelAI: LoRA·LoRA 트리거·BREAK 빼기, (태그:1.2) → 1.2::태그::, 문장형 태그는 painterly로, NovelAI가 모르는 SD 전용 말은 뺌
 const NAI_SDONLY=/^(symmetrical face|head straight|shoulders level|natural fabric drape|soft hem|male focus)$/;
 const nName=t=>String(t).trim().replace(/^-?[\d.]+::(.+?)::$/,'$1').replace(/^[{\[]+|[}\]]+$/g,'').replace(/^\((.+):[\d.]+\)$/,'$1').replace(/^\(+|\)+$/g,'').trim().toLowerCase();
 function naiFromSd(str){
-  return sdTags(String(str||'').replace(/<lora:[^>]+>/g,',').replace(/\bBREAK\b/g,',').replace(/\n/g,',')).map(t=>{const m=t.match(/^\((.+):([\d.]+)\)$/),name=(m?m[1]:t.replace(/^\(+|\)+$/g,'')).trim(),w=m?+m[2]:1,n=name.toLowerCase();
-    if(/^emphasize a blend/.test(n))return'painterly, anime coloring';if(NAI_SDONLY.test(n))return null;return w!==1?`${w}::${name}::`:name}).filter(Boolean).flatMap(sdTags)}
+  return tagList(String(str||'').replace(/<lora:[^>]+>/g,',').replace(/\bBREAK\b/g,',').replace(/\n/g,',')).map(t=>{const m=t.match(/^\((.+):([\d.]+)\)$/),name=(m?m[1]:t.replace(/^\(+|\)+$/g,'')).trim(),w=m?+m[2]:1,n=name.toLowerCase();
+    if(/^emphasize a blend/.test(n))return'painterly, anime coloring';if(NAI_SDONLY.test(n))return null;return w!==1?`${w}::${name}::`:name}).filter(Boolean).flatMap(tagList)}
 const naiUniq=a=>{const s=new Set();return a.filter(t=>{const n=nName(t);if(!n||s.has(n))return false;s.add(n);return true})};
 // §231 컷 프롬프트 다듬기 — 캐릭터 블록·표정 블록·톤 보정은 없앰(제외 태그 줄 정리만)
-function naiAdjust(x,opts){opts.prompt=naiUniq(sdTags(opts.prompt)).join(', ');opts.negative=naiUniq(sdTags(String(opts.negative||'').replace(/\n/g,','))).join(', ');return opts}
+function naiAdjust(x,opts){opts.prompt=naiUniq(tagList(opts.prompt)).join(', ');opts.negative=naiUniq(tagList(String(opts.negative||'').replace(/\n/g,','))).join(', ');return opts}
 var DW_ADJ=new Set();  // 조절을 바꾼 뒤 아직 다시 안 만든 컷
 // Claude 추론은 GPT 초안 단계에서 한 번만: 기존 컷 프롬프트 생성(규칙 해석 + DB 근거 → Claude)을 모든 컷 NovelAI 방식으로 돌려 태그를 받음
 // 그 뒤 ② 초안 · ③ 완성은 이 결과를 가공만 함(추론 없음)
@@ -73,9 +73,9 @@ const drawDraft=(i,noInfer)=>naiFin(i,noInfer,'draft'),drawDraftAll=()=>naiFinAl
 // 「이 컷 수정」에서: 요청·바꾼 값으로 그 컷만 Claude가 다시 읽고 ② 초안 다시
 async function drawRegenCut(i,req){setCtNote(i,req);if(needKey()){openKey(()=>drawRegenCut(i,req));return}if(DW_INFER)return;
   DW_INFER=true;renderConti();
-  const ok=await naiRefine({gen:'nai',merge:true,only:[i+1],then:()=>drawRegenCut(i,req)});DW_INFER=false;renderConti();if(ok)await drawDraft(i,true)}
+  const ok=await naiRefine({gen:'nai',merge:true,only:[i+1],why:'작가가 이 컷을 다시 짜 달라고 했다(요청은 컷의 note).',then:()=>drawRegenCut(i,req)});DW_INFER=false;renderConti();if(ok)await drawDraft(i,true)}
 async function drawUseRough(i){const r=IMG.rough[roughId(SCENES[SCUR].id,i)];if(!r)return;const b=await (await fetch(r.src)).blob();await drawAttach(new File([b],`cut-${i+1}-rough.png`,{type:b.type||'image/png'}),`${i}|draft`)}
-async function drawBulkSketch(files){const fs=[...files].filter(f=>f.type.startsWith('image/')).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));const n=state.panels.length;let k=0;
+async function drawBulkDraft(files){const fs=[...files].filter(f=>f.type.startsWith('image/')).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));const n=state.panels.length;let k=0;
   for(const f of fs){while(k<n&&dImg(k,'draft'))k++;if(k>=n)break;await drawAttach(f,`${k}|draft`,false);k++}toast(`초안 ${Math.min(fs.length,n)}장을 빈 컷에 넣었어요 · 「모든 컷 완성」을 누르면 차례로 다듬어요`,2600)}
 
 // ---------- 화면 ----------
@@ -107,7 +107,7 @@ function dwViewDraw(){const d=document.getElementById('dwview');if(!d||!DWV)retu
 const dwDet=(key,sum,body,open)=>`<details class="dw-det" data-dwdet="${esc(key)}"${(open&&!DW_SHUT.has(key))||DW_OPEN.has(key)?' open':''}><summary>${sum}</summary><div class="dw-detb">${body}</div></details>`;
 var DW_DT='dan',DW_DQ='';
 // §231 사전: 단보루 태그 찾기(danbooru-ko.js) · NovelAI 태그 · NovelAI 팁 — 태그는 NovelAI 문법으로 보여 줌
-const SD_DTABS=[['dan','단보루 태그'],['nai','NovelAI 태그'],['naitip','NovelAI 팁']];
+const DICT_TABS=[['dan','단보루 태그'],['nai','NovelAI 태그'],['naitip','NovelAI 팁']];
 // (태그:1.2) → 1.2::태그:: (가중치 범위 0.6~0.8도) · LoRA·BREAK는 빼기
 const naiTxt=s=>String(s||'').replace(/<lora:[^>]+>/gi,'').replace(/\bBREAK\b/g,',').replace(/\(((?:[^():]|\([^()]*\))+):([\d.]+(?:~[\d.]+)?)\)/g,'$2::$1::').replace(/\s*,\s*(,\s*)+/g,', ').replace(/^\s*,\s*|\s*,\s*$/g,'').trim();
 // 단보루 태그: 한국어 이름 · 영어 태그 · 키워드로 찾기(성인용 분류는 뺌) · 게시물 많은 순 200줄
@@ -115,21 +115,21 @@ const DAN_MAX=200;
 function danRows(q,cp){const D=window.DANBOORU_KO;if(!D)return null;const M=window.DANBOORU_KO_MAJOR||[],n=koNorm(q),hit=r=>!n||koNorm(r[0]).includes(n)||koNorm(r[1]).includes(n)||koNorm(r[2]).includes(n);
   const out=[];for(const r of D){if(r[3]===9||!hit(r))continue;out.push(r);if(!n&&out.length>=DAN_MAX)break}
   out.sort((a,b)=>(b[5]||0)-(a[5]||0));return out.slice(0,DAN_MAX).map(r=>[cp(r[0]),r[1],M[r[3]]||'',String(r[2]||'').split(',').slice(0,3).join(', '),(r[5]||0).toLocaleString()])}
-function sdDictRows(){const D=SDK(),cp=t=>{t=naiTxt(t);return t?`<code class="dw-cp" data-sdcp="${esc(t)}" title="눌러서 복사">${esc(t)}</code>`:''};
-  if(!SD_DTABS.some(t=>t[0]===DW_DT))DW_DT='dan';
+function dictRows(){const D=naiDB(),cp=t=>{t=naiTxt(t);return t?`<code class="dw-cp" data-sdcp="${esc(t)}" title="눌러서 복사">${esc(t)}</code>`:''};
+  if(!DICT_TABS.some(t=>t[0]===DW_DT))DW_DT='dan';
   switch(DW_DT){
     case'dan':{const r=danRows(DW_DQ.trim(),cp);if(!r){koLoad().then(()=>{if(CT_TAB==='info')renderConti()});return{h:['태그','한국어','분류','키워드','게시물'],r:[],wait:true}}return{h:['태그','한국어','분류','키워드','게시물'],r,dan:true}}
     case'nai':return{h:['분류','태그','효과'],r:(D.nai?.tags||[]).map(t=>[t[0],cp(t[1]),t[2]])};
     case'naitip':{const P=D.nai?.presets||{};return{h:['영역','항목','내용'],r:[...(D.nai?.parts||[]).map((x,i)=>['그림체 4요소',String(i+1),x]),['추천 프리셋','퀄리티(프롬프트 끝)',cp(P.pos)],['추천 프리셋','제외 태그',cp(P.neg)],...(D.nai?.tips||[]).map(x=>x)]}}
   }return{h:[],r:[]}}
-function sdDictView(){const R=sdDictRows(),{h,r}=R,q=DW_DQ.trim().toLowerCase(),plain=s=>String(s).replace(/<[^>]+>/g,''),rows=q&&!R.dan?r.filter(x=>x.some(c=>plain(c).toLowerCase().includes(q))):r;
-  return `<div class="dw-dict"><div class="dw-dtabs" role="tablist">${SD_DTABS.map(([k,t])=>`<button type="button" class="dw-chip" data-sddt="${k}" aria-pressed="${DW_DT===k}">${t}</button>`).join('')}</div>
+function dictView(){const R=dictRows(),{h,r}=R,q=DW_DQ.trim().toLowerCase(),plain=s=>String(s).replace(/<[^>]+>/g,''),rows=q&&!R.dan?r.filter(x=>x.some(c=>plain(c).toLowerCase().includes(q))):r;
+  return `<div class="dw-dict"><div class="dw-dtabs" role="tablist">${DICT_TABS.map(([k,t])=>`<button type="button" class="dw-chip" data-dictt="${k}" aria-pressed="${DW_DT===k}">${t}</button>`).join('')}</div>
     <input class="dw-dq" type="search" data-sddq value="${esc(DW_DQ)}" placeholder="${DW_DT==='dan'?'찾기 (예: 미소, 벚꽃, smile)':'찾기 (예: cowboy shot, 프리셋)'}" aria-label="사전 찾기"><p class="dw-note">${R.wait?'단보루 태그 DB를 불러오는 중…':R.dan?`${rows.length}줄${rows.length>=DAN_MAX?' (많이 쓰는 순 200줄까지)':''} · 한국어·영어·키워드로 찾아요 · 태그를 누르면 복사돼요`:`${rows.length}줄 · 태그를 누르면 복사돼요(NovelAI 문법)`}</p>
     <div class="dw-tblw"><table class="dw-tbl dw-dtbl"><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(x=>`<tr>${x.map(c=>`<td>${/^<code/.test(String(c))?c:esc(String(c||''))}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${h.length}">찾는 줄이 없어요</td></tr>`}</tbody></table></div></div>`}
 // 「정보」 탭: 사전(§231 단보루 태그 · NovelAI 태그 · NovelAI 팁)
-function drawInfoView(L){const sc=SCENES[SCUR],D=SDK();
+function drawInfoView(L){const sc=SCENES[SCUR],D=naiDB();
   return `<div class="ct-head"><div class="ct-hrow"><h2 data-work>정보</h2></div><p class="ct-sub">${esc(sc.title||'제목 없는 씬')} · 사전</p></div>
-    <div class="dw-panels dw-info">${dwDet('dict',`<b>사전</b><span>단보루 태그 · NovelAI 태그 ${(D.nai?.tags||[]).length}개 · NovelAI 팁</span>`,sdDictView(),true)}</div>`}
+    <div class="dw-panels dw-info">${dwDet('dict',`<b>사전</b><span>단보루 태그 · NovelAI 태그 ${(D.nai?.tags||[]).length}개 · NovelAI 팁</span>`,dictView(),true)}</div>`}
 function drawView(L){const sc=SCENES[SCUR],n=L.length;
   const nD=L.filter(x=>dImg(x.i,'draft')).length,nF=L.filter(x=>dImg(x.i,'final')).length,pct=Math.round(nF/n*100);
   const todoD=L.filter(x=>!dImg(x.i,'draft')&&!dImg(x.i,'final')).length,todoF=L.filter(x=>dImg(x.i,'draft')&&!dImg(x.i,'final')).length;
@@ -143,7 +143,7 @@ function drawView(L){const sc=SCENES[SCUR],n=L.length;
       <label class="ct-filter"><span>안 끝난 컷만</span><input type="checkbox" role="switch" data-ctempty${CT_EMPTY?' checked':''}><i aria-hidden="true"></i></label>
       <button type="button" class="tpill dw-vbtn" data-dwview="" title="컷마다 초안·완성을 크게 넘겨 봐요 · ←→ 단계 · ↑↓ 컷">크게 보기</button>
       <span class="ct-keys" title="J·K 다음·이전 컷"><span><kbd>J</kbd><kbd>K</kbd>이동</span></span></nav>
-    <div class="dw-panels">${dwDet('naicom',`<b>NovelAI 공통 세팅</b><span>${NAICOM.steps} steps · Guidance ${NAICOM.cfg} · ${esc(NAICOM.sampler)} · ${NAICOM.size==='free'?'Opus 무료 크기':'긴 쪽 1408'} · ${NAICOM.quality==='arca'?'총정리 프리셋':'기본 퀄리티'}</span>`,naiComHtml())}</div>`;
+    <p class="dw-artline">작화 <b>${esc(artRecipeName()||(artTags()?'직접 조립':'정하지 않음'))}</b> · NovelAI ${NAICOM.steps} steps · Guidance ${NAICOM.cfg} · ${esc(NAICOM.sampler)} · ${NAICOM.size==='free'?'Opus 무료 크기':'긴 쪽 1408'} <button type="button" class="link" data-view="art">작화에서 바꾸기</button></p>`;  // §233 공통 세팅은 작화 단계로
   return head+L.map(x=>{const {p,i,o}=x,dr=dImg(i,'draft'),fi=dImg(i,'final');
     const next=!dr&&!fi?'draft':!fi?'final':'',rough=IMG.rough[roughId(SCENES[SCUR].id,i)];
     // §228 ② 초안 = NovelAI가 컷 프롬프트로 바로 그림(txt2img, 그림을 넣어도 됨) · ③ 완성 = NovelAI img2img(②를 바탕으로 다듬기)
@@ -166,16 +166,16 @@ function drawView(L){const sc=SCENES[SCUR],n=L.length;
     if(t.closest('[data-dwinfer]')){drawInfer(()=>drawInfer(null,true),true);return}
     const rg2=t.closest('[data-dwregen]');if(rg2){e.stopPropagation();const i=+rg2.dataset.dwregen;drawRegenCut(i,rg2.closest('.ct-edit')?.querySelector('textarea')?.value.trim()||'');return}
     const rg=t.closest('[data-dwrough]');if(rg){drawUseRough(+rg.dataset.dwrough);return}
-    const dt=t.closest('[data-sddt]');if(dt){DW_DT=dt.dataset.sddt;DW_OPEN.add('dict');renderConti();return}
+    const dt=t.closest('[data-dictt]');if(dt){DW_DT=dt.dataset.dictt;DW_OPEN.add('dict');renderConti();return}
     const dc=t.closest('[data-sdcp]');if(dc){copyText(dc.dataset.sdcp);return}
     const vw=t.closest('[data-dwview]');if(vw){const[a,k]=vw.dataset.dwview.split('|');dwViewOpen(a===''?CT_CUR:+a,k);return}
-    const ke=t.closest('[data-koendclr]');if(ke){const i=+ke.dataset.koendclr,a={...(sdEdit(i,'sdadd')||{})};delete a.__끝;setSdEdit(i,'sdadd',Object.keys(a).length?a:null);renderConti();return}});
+    const ke=t.closest('[data-koendclr]');if(ke){const i=+ke.dataset.koendclr,a={...(cutEdit(i,'sdadd')||{})};delete a.__끝;setCutEdit(i,'sdadd',Object.keys(a).length?a:null);renderConti();return}});
   el.addEventListener('toggle',e=>{const d=e.target;if(!d.matches||!d.matches('[data-dwdet]'))return;const k=d.dataset.dwdet;if(d.open){DW_OPEN.add(k);DW_SHUT.delete(k)}else{DW_OPEN.delete(k);DW_SHUT.add(k)}},true);
   el.addEventListener('focusin',e=>{const sl=e.target.closest('[data-dslot]');if(sl)target={kind:'dslot',key:sl.dataset.dslot}});
   el.addEventListener('dragover',e=>{const s=e.target.closest('[data-dslot]');if(s){e.preventDefault();s.classList.add('over')}});
   el.addEventListener('dragleave',e=>e.target.closest('[data-dslot]')?.classList.remove('over'));
   el.addEventListener('drop',e=>{const s=e.target.closest('[data-dslot]');if(!s)return;e.preventDefault();e.stopPropagation();s.classList.remove('over');const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));if(f)drawAttach(f,s.dataset.dslot)});
-  el.addEventListener('change',e=>{const t=e.target;if(t.matches('[data-dwbulk]')){drawBulkSketch(t.files);t.value='';return}
+  el.addEventListener('change',e=>{const t=e.target;if(t.matches('[data-dwbulk]')){drawBulkDraft(t.files);t.value='';return}
     if(t.matches('[data-ctf],[data-ctfit]')&&CT_TAB==='draw'){const i=+t.closest('.ct-edit')?.dataset.i;if(i>=0&&dImg(i,'draft')){DW_ADJ.add(i);renderConti()}}
   });
   el.addEventListener('input',e=>{const t=e.target;

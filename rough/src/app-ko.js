@@ -44,5 +44,5 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('
 document.addEventListener('click',async e=>{const b=e.target.closest?.('.ko-go');if(!b)return;const box=b.closest('.ko-box'),inp=box.querySelector('.ko-in'),v=inp.value.trim();if(!v)return;
   const r=await koField(v),tags=r.text.split(',').map(x=>x.trim()).filter(Boolean).join(', ');if(!tags)return;
   const to=box.querySelector('.ko-to')?.value||'';
-  if(box.dataset.kocut!=null){const i=+box.dataset.kocut;CT_CUR=i;const a={...(sdEdit(i,'sdadd')||{})},k=to||'__끝';a[k]=[a[k],tags].filter(Boolean).join(', ');setSdEdit(i,'sdadd',a);toast(`${i+1}번 컷 ${k==='__끝'?'포지티브 끝':k}에 넣었어요 · ${tags}${r.miss.length?` · 못 찾음: ${r.miss.join(', ')}`:''}`,3000);renderConti()}
+  if(box.dataset.kocut!=null){const i=+box.dataset.kocut;CT_CUR=i;const a={...(cutEdit(i,'sdadd')||{})},k=to||'__끝';a[k]=[a[k],tags].filter(Boolean).join(', ');setCutEdit(i,'sdadd',a);toast(`${i+1}번 컷 ${k==='__끝'?'포지티브 끝':k}에 넣었어요 · ${tags}${r.miss.length?` · 못 찾음: ${r.miss.join(', ')}`:''}`,3000);renderConti()}
   else if(box.dataset.koinp!=null){INP.prompt=[String(INP.prompt||'').replace(/[,\s]+$/,''),tags].filter(Boolean).join(', ');toast(`인페인트 프롬프트에 넣었어요 · ${tags}${r.miss.length?` · 못 찾음: ${r.miss.join(', ')}`:''}`,3000);renderConti()}});

@@ -7,8 +7,8 @@ function showView(v){if(v==='nai')v='layout';
   if(VIEW==='layout'&&v!=='layout')ctClearCopied();
   // 설정집 = 캐릭터 + 세계관(하위 탭). 상단 탭은 마지막으로 본 쪽을 엶
   if(v==='setbook'){try{v=localStorage.getItem('rough-setbook-sub')||'chars'}catch(_){v='chars'}}if(v==='chars'||v==='world'){try{localStorage.setItem('rough-setbook-sub',v)}catch(_){}}  // 작화는 콘티에 합침(예전 주소·저장된 화면 호환)
-  if(!['chars','world','plan','write','layout','nai','webtoon','db'].includes(v))v='write';VIEW=v;document.querySelectorAll('.topnav [data-view]').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v||(b.dataset.view==='setbook'&&(v==='chars'||v==='world'))));
-  ['chars','world','plan','write','layout','nai','webtoon','db'].forEach(k=>$('#v-'+k).hidden=k!==v);if(v==='chars')renderChars();
+  if(!['chars','world','plan','write','art','layout','nai','webtoon','db'].includes(v))v='write';VIEW=v;document.querySelectorAll('.topnav [data-view]').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v||(b.dataset.view==='setbook'&&(v==='chars'||v==='world'))));
+  ['chars','world','plan','write','art','layout','nai','webtoon','db'].forEach(k=>$('#v-'+k).hidden=k!==v);if(v==='chars')renderChars();
   if(v==='write'||v==='layout'){try{ensureProps(SCENES.flatMap(s=>s.cuts||[]))}catch(_){}}
   if(v==='webtoon'&&LAYER_MODE){try{SCENES.forEach((_,si)=>syncLayers(si))}catch(e){console.warn('레이어 맞추기',e)}}  // 소품 그림은 모든 씬에 같은 한 장  // 구성에서 넘어온 씬의 #소품도 세계관에 고정
   if(v==='chars'){renderChars();renderLib()}if(v==='world')renderWorld();
@@ -23,7 +23,7 @@ function showView(v){if(v==='nai')v='layout';
   edSwitch(v);$('#gundo').hidden=!(v==='write'||v==='layout');
   if(v!=='webtoon'&&materialMode)armMaterialLine('');
   if(v==='plan')openComposition();
-  if(v==='layout')renderNai();if(v==='db')loadDB();
+  if(v==='layout')renderNai();if(v==='art')showArt();if(v==='db')loadDB();
   scrollTo(0,0);try{localStorage.setItem('rough-view',v)}catch(_){}}
 let compositionModule;
 function openComposition(){
@@ -89,7 +89,8 @@ try{NAISTYLE=localStorage.getItem('rough-nai-style')||NAI_STYLE_DEF}catch(_){}
 // 그림체(NovelAI 작가 태그): 화풍과 따로, NovelAI 프롬프트 맨 끝에 적은 그대로(쉼표가 든 가중치 묶음 2::a,b:: 를 쪼개지 않게 태그 정리를 거치지 않음)
 const NAI_ARTIST_DEF='cinematic lighting, 2::artist:bloodybeni::,2::artist:mery (yangmalgage)::,1::artist:soybean_(hisoybean),artist:wanke,artist:qianben_shan::,1.2::artist:blackbox(blackbox9158),artist:sukja::,0.8::artist:duckchuni,artist:dreaming_oor::,0.5::artist:zeka_(skzk_cm),artist:suwabe::,0.3::artist:zero_q_0q::year 2024, year 2025,-5::artist collaboration::,-5::unfinished::,defined jawline,close mouth, 2::artist:panni xing::, artist:mgong520, 2::artist:96yottea::, artist:nyte tyde, artist:seok98,';
 let NAIARTIST=NAI_ARTIST_DEF;try{const v=localStorage.getItem('rough-nai-artist');if(v!=null)NAIARTIST=v}catch(_){}
-const withArtist=t=>{const a=String(NAIARTIST||'').trim().replace(/,\s*$/,'');return a?String(t||'').replace(/,\s*$/,'')+', '+a:t};
+// 작화 블록(§233) + 그림체(작가 태그)를 NovelAI 프롬프트 끝에
+const withArtist=t=>{const a=artTail();return a?String(t||'').replace(/,\s*$/,'')+', '+a:t};
 function naiChars(){return CHARS.filter(c=>c.name.trim()).map(c=>({name:c.name.trim(),aliases:String(c.aliases||'').split(/[,·]/).map(a=>a.trim()).filter(Boolean),body:c.body||'female',look:c.look||''}))}
 // 배운 동작: Claude가 컷 프롬프트를 만들며 새로 태그로 옮긴 동작(규칙 사전에 없던 것) → 이 브라우저에 쌓아 규칙 초안이 다음부터 바로 씀
 var LEARNED=[];try{LEARNED=JSON.parse(localStorage.getItem('rough-learned-actions')||'[]')}catch(_){LEARNED=[]}
@@ -207,9 +208,9 @@ const withNotes=pl=>({...pl,cuts:pl.cuts.map(c=>{const n=ctNote(c.n-1).trim();re
 // opt.gen: 모든 컷을 이 방식으로(그림 작업 탭 NovelAI 초안 = 'nai') · opt.merge: 지금 결과에 컷별로 덮어씀(GPT 장면 지시 등 다른 칸은 남김) · 성공하면 true
 async function naiRefine(opt={}){if(naiBusy)return false;if(!state.panels.length){toast('컷이 없어요');return}if(ensureProps(CUTS).added.length)compute(false);
   if(needKey()){if(opt.then)openKey(opt.then);else openKey(naiRefine);return false}const st=t=>{$('#naist').textContent=t;NAI_MSG=t;naiBtnSync()};naiBusy=true;NAI_ERR=false;NAI_DONE=0;$('#naibtn').disabled=true;st('Claude에 보내는 중… 컷이 많으면 1분 안팎 걸려요');const sid=SCENES[SCUR].id,payload=naiPayload();
-  let mod;try{mod=await import('./claude.js');await loadCutText();const send=withGen(withDb(withNotes(payload)),opt.gen),sk=opt.sketches||[],r=opt.only?await mod.refineNaiCuts(AIKEY,send,opt.only,{onStatus:st,sketches:sk,why:'작가가 이 컷들에 스케치를 새로 넣었다.'}):await mod.refineNai(AIKEY,send,{onStatus:st,sketches:sk});
-    {const got=new Set((r.cuts||[]).map(c=>c.n)),miss=send.cuts.map(c=>c.n).filter(n=>!opt.only||opt.only.includes(n)).filter(n=>!got.has(n));if(miss.length&&mod.refineNaiCuts){try{st(`빠진 컷 ${miss.join(', ')}번을 한 번 더 받는 중`);const r2=await mod.refineNaiCuts(AIKEY,send,miss,{onStatus:st,sketches:sk});r.cuts=[...(r.cuts||[]),...r2.cuts];r.props=[...(r.props||[]),...r2.props];r.actions=[...(r.actions||[]),...r2.actions];r.places=[...(r.places||[]),...r2.places]}catch(e){console.warn(e)}}}const np=savePropTags(r.props),nl=learnActions([...(r.actions||[]),...(r.places||[]).map(x=>({...x,kind:'place'}))]);if(nl)setTimeout(()=>toast(`새 동작 ${nl}개를 배웠어요 · 다음부터 규칙 초안에도 들어가요`,2400),2800);
-    {const prev=opt.merge&&AIN[sid]&&AIN[sid].sig===sigOf(payload)?AIN[sid].cuts||[]:[],byN=new Map(prev.map(c=>[c.n,c]));const cuts=(r.cuts||[]).map(c=>opt.skSig&&opt.skSig[c.n]?{...c,sk:opt.skSig[c.n]}:c).map(c=>{const o=byN.get(c.n);if(!o)return c;const m={...o,...c};if(!c.scene&&o.scene)m.scene=o.scene;return m});prev.forEach(c=>{if(!cuts.some(x=>x.n===c.n))cuts.push(c)});
+  let mod;try{mod=await import('./claude.js');await loadCutText();const send=withGen(withDb(withNotes(payload)),opt.gen),r=opt.only?await mod.refineNaiCuts(AIKEY,send,opt.only,{onStatus:st,why:opt.why}):await mod.refineNai(AIKEY,send,{onStatus:st});
+    {const got=new Set((r.cuts||[]).map(c=>c.n)),miss=send.cuts.map(c=>c.n).filter(n=>!opt.only||opt.only.includes(n)).filter(n=>!got.has(n));if(miss.length&&mod.refineNaiCuts){try{st(`빠진 컷 ${miss.join(', ')}번을 한 번 더 받는 중`);const r2=await mod.refineNaiCuts(AIKEY,send,miss,{onStatus:st});r.cuts=[...(r.cuts||[]),...r2.cuts];r.props=[...(r.props||[]),...r2.props];r.actions=[...(r.actions||[]),...r2.actions];r.places=[...(r.places||[]),...r2.places]}catch(e){console.warn(e)}}}const np=savePropTags(r.props),nl=learnActions([...(r.actions||[]),...(r.places||[]).map(x=>({...x,kind:'place'}))]);if(nl)setTimeout(()=>toast(`새 동작 ${nl}개를 배웠어요 · 다음부터 규칙 초안에도 들어가요`,2400),2800);
+    {const prev=opt.merge&&AIN[sid]&&AIN[sid].sig===sigOf(payload)?AIN[sid].cuts||[]:[],byN=new Map(prev.map(c=>[c.n,c]));const cuts=(r.cuts||[]).map(c=>{const o=byN.get(c.n);if(!o)return c;const m={...o,...c};if(!c.scene&&o.scene)m.scene=o.scene;return m});prev.forEach(c=>{if(!cuts.some(x=>x.n===c.n))cuts.push(c)});
     AIN[sid]={sig:sigOf(np?naiPayload():payload),cuts,model:r.model,at:Date.now(),...(opt.gen?{draw:Date.now()}:{})};}try{localStorage.setItem('rough-ai-nai',JSON.stringify(AIN))}catch(_){}
     NAIVIEW='ai';naiBusy=false;NAI_DONE=Date.now();st(`컷 ${r.cuts?.length||''}개 프롬프트를 만들었어요 · ${new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}`);setTimeout(naiBtnSync,4100);toast('컷 프롬프트를 만들었어요 · 카드마다 바뀐 프롬프트를 확인해 주세요',2600);if(SCENES[SCUR].id===sid&&VIEW==='layout'){renderNai();renderTable()}return true}
   catch(err){console.error(err?.status||err?.name||'error');const m=mod?mod.explain(err):'Claude 모듈을 불러오지 못했어요';naiBusy=false;NAI_ERR=true;st('생성하지 못했어요 · '+m);if(opt.gen)toast('Claude 추론을 못 했어요 · '+m,3200);if(err?.status===401){setKey('',null);openKey(opt.then||naiRefine,m)}return false}finally{naiBusy=false;$('#naibtn').disabled=false;naiBtnSync()}}
@@ -318,7 +319,7 @@ const sheetOpts=(n,mode)=>{const sp=sheetSp(n),c=sheetChar(n),free=sheetFree(n),
   if(useFront){const f=L.find(o=>o.k==='front');if(mode!=='front'&&lock&&sheetFrontOk(n,seed,f.fkey))f.reuse=IMG.char[n].front;L.forEach(o=>{if(o!==f){o.refFrom='front';if(mode==='back'&&f.reuse)o.seed=rndSeed()}});L.sort((a,b)=>(b===f)-(a===f))}
   return Object.assign(L,{order:sp.views.map(v=>v.k),seed})};
 const cutRefNames=o=>NAI_REF?(o.chars||[]).map(c=>c.name).filter(n=>IMG.char[n]).slice(0,1):[];
-const cutOpts=(o,refs)=>{const S=o.settings||{};return{prompt:o.base,artist:NAIARTIST,negative:o.uc||'',chars:(o.chars||[]).map(c=>({prompt:c.prompt,x:c.pos?.x,y:c.pos?.y})),width:o.size.w,height:o.size.h,steps:S.steps,scale:S.guidance,sampler:S.sampler,noise:S.noise,rescale:S.rescale,refs}};
+const cutOpts=(o,refs)=>{const S=o.settings||{};return{prompt:o.base,artist:artTail(),negative:o.uc||'',chars:(o.chars||[]).map(c=>({prompt:c.prompt,x:c.pos?.x,y:c.pos?.y})),width:o.size.w,height:o.size.h,steps:S.steps,scale:S.guidance,sampler:S.sampler,noise:S.noise,rescale:S.rescale,refs}};
 async function naiGenSheet(n,mode){const o=sheetOpts(n,mode);
   await naiRun('sheet:'+n,o,async f=>{const c=sheetChar(n);if(c.name){c.sheetSeed=o.seed;saveChars()}await attach(f,{kind:'char',key:n})})}
 async function naiGenCut(i){const x=naiCuts()[i];if(!x)return;const o=x.o,S=o.settings||{};
@@ -464,13 +465,13 @@ function confirmRefine(){let d=$('#refinedlg');if(!d){d=document.createElement('
   d.onclick=e=>{const k=e.target.closest('[data-r]')?.dataset.r;if(!k)return;d.close();if(k==='key')openKey(null);if(k==='go')naiRefine()};d.showModal()}
 // C안: 설정 섹션을 '작화 설정' 서랍으로 옮기고, 위에 상태·도구 막대
 // 작화 설정 서랍(화풍·인물 태그·장면 이미지·Claude 다듬기): 콘티 화면에 붙임. 작화 단계는 콘티에 합침
-// 작화 설정: 콘티 맨 위에 늘 펼쳐 둠(작품 전체에 걸리는 값이라 컷보다 위계가 높음). 화풍 태그 → 인물 태그
-{const card=document.createElement('section');card.className='artcard';card.id='artcard';card.setAttribute('aria-label','작화 설정');
-  card.innerHTML='<div class="art-h"><h2>작화 설정</h2><span class="art-scope">작품 전체</span><span class="grow"></span><button class="tpill" data-act="artgen">작화 프롬프트 생성</button></div><p class="art-st" id="artst" aria-live="polite"></p>';
+// 작화 설정: §233부터 작화 단계(#v-art)의 「화풍 태그 · 그림체 직접 쓰기」 안. 화풍 태그 → 그림체
+{const card=document.createElement('section');card.className='artcard';card.id='artcard';card.setAttribute('aria-label','화풍 태그 · 그림체');
+  card.innerHTML='<div class="art-h"><h2>화풍 태그 · 그림체</h2><span class="art-scope">작품 전체</span><span class="grow"></span><button class="tpill" data-act="artgen">작화 프롬프트 생성</button></div><p class="art-st" id="artst" aria-live="polite"></p>';
   card.appendChild($('#nsec-style'));  // §217 인물 태그는 작화 설정에서 뺌(설정집 캐릭터 카드 「외형」 칸에서 고침)
   // 쓰지 않는 옛 섹션은 숨겨 두기(다른 코드가 id로 찾음)
   const hold=document.createElement('div');hold.hidden=true;['#nsec-chars','#nsec-refs','#nsec-imgs','#nsec-ai'].forEach(q=>{const x=$(q);if(x)hold.appendChild(x)});hold.querySelector('#nsec-ai')?.appendChild($('#naiview'));card.appendChild(hold);
-  $('#conti').before(card)}
+  $('#artmore').appendChild(card)}  // §233 작화 단계로 옮김
 // img2img 바탕: 이 컷의 러프를 NovelAI 해상도로 (밑그림 레퍼런스 사진은 빼고 선만)
 // img2img 바탕: 이 컷의 원본 레퍼런스(그림 영역만, 흑백)를 NovelAI 해상도로. 레퍼런스가 없으면 만들지 않음
 async function naiBase(i){const p=state.panels[i];if(!p)return;if(!p.ref){toast('이 컷은 맞는 레퍼런스가 없어 바탕 PNG를 만들 수 없어요');return}

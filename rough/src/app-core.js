@@ -72,7 +72,7 @@ function renderReading(){
     ${p?`<div class="match"><span class="meter"><i style="width:${r.pct}%"></i></span><b>${r.pct}%</b> 참고 패턴 ${esc(p.src)}-${esc(p.id)} · ${esc(p.dist)} · ${esc(p.tempo)}<span class="why">${top?`${esc(top)} 일치`:''}</span></div>`:''}${altList(ci)}</div>`});
   // B·C: 씬 제목 + 컷 수·한 줄 요약 + [컷 순서 편집] [연출 근거]. 판정 카드는 연출 근거 안에
   const sc=SCENES[SCUR],n=state.panels.length,lines=state.an.map(a=>oneLine(a));
-  $('#reading').innerHTML=`<div class="rhead"><h2 data-work>${esc(sc.title||'제목 없는 씬')}</h2><p>${n}컷 · ${state.an.length>1?lines.map((l,k)=>`${k+1}묶음 ${esc(l)}`).join(' / '):esc(lines[0])}</p><div class="btnrow"><button class="btn" data-view="write">컷 순서 편집</button><button class="btn" data-act="whytoggle" aria-expanded="${WHY_OPEN}">연출 근거</button><span class="btnsep" aria-hidden="true"></span><span class="chip" id="naistat2">이미지 ${cutCount(SCUR,state.panels)}/${n}</span><button class="btn" data-act="naiset" aria-expanded="false">작화 설정</button><button class="btn" data-act="nairefine">Claude로 다듬기</button><button class="btn" data-act="naimulti" title="파일 이름 순으로 빈 컷부터 채워요">그림 여러 장</button></div></div><div class="whybox"${WHY_OPEN?'':' hidden'}><p class="hint">컷 글에서 감정·하이라이트·연출 목적을 계산하고, 연출 DB ${PATS.length}묶음 중 가장 닮은 패턴으로 짰어요.</p>${blocks.join('')}</div>`}
+  $('#reading').innerHTML=`<div class="rhead"><h2 data-work>${esc(sc.title||'제목 없는 씬')}</h2><p>${n}컷 · ${state.an.length>1?lines.map((l,k)=>`${k+1}묶음 ${esc(l)}`).join(' / '):esc(lines[0])}</p><div class="btnrow"><button class="btn" data-view="write">컷 순서 편집</button><button class="btn" data-act="whytoggle" aria-expanded="${WHY_OPEN}">연출 근거</button><span class="btnsep" aria-hidden="true"></span><span class="chip" id="naistat2">이미지 ${cutCount(SCUR,state.panels)}/${n}</span><button class="btn" data-view="art">작화</button><button class="btn" data-act="nairefine">Claude로 다듬기</button><button class="btn" data-act="naimulti" title="파일 이름 순으로 빈 컷부터 채워요">그림 여러 장</button></div></div><div class="whybox"${WHY_OPEN?'':' hidden'}><p class="hint">컷 글에서 감정·하이라이트·연출 목적을 계산하고, 연출 DB ${PATS.length}묶음 중 가장 닮은 패턴으로 짰어요.</p>${blocks.join('')}</div>`}
 // 서사 형태 코드 → 장면 한 줄(엔진 값은 그대로)
 function oneLine(a){const k=(a.peaks?.[0]??-1)+1;return {'끝 정점':'마지막 컷에서 터뜨려요','중간 정점':`${k}번 컷에서 가장 세게 가요`,'정점 선행':'첫 컷부터 세게 열어요','정점 연속':'세게 몰아붙여요','무정점':'고르게 흘러가요'}[a.narr]||narrLabel(a.narr)}
 let WHY_OPEN=false;
@@ -564,7 +564,7 @@ function render(){state.svg=renderSVG(state.panels,state.sel,'c',true,null,false
 
 
 // ---------- reference images (캐릭터·장면) ----------
-const IMG={char:{},scene:[],cut:{},rough:{},draft:{},sketch:{},lybg:{},lib:{},lore:{},world:null,wlib:{},bg:{},overlay:{}};let target=null,showUnder=true;
+const IMG={char:{},scene:[],cut:{},rough:{},draft:{},lybg:{},lib:{},lore:{},world:null,wlib:{},bg:{},overlay:{}};let target=null,showUnder=true;
 const idb=(()=>{let dbp=null;const open=()=>dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('rough-refs',1);r.onupgradeneeded=()=>r.result.createObjectStore('refs',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
   const tx=(mode,fn)=>open().then(db=>new Promise((res,rej)=>{const t=db.transaction('refs',mode);const st=t.objectStore('refs');const out=fn(st);t.oncomplete=()=>res(out&&out.result);t.onerror=()=>rej(t.error)}));
   return{getDoc:id=>tx('readonly',st=>st.get(id)).catch(()=>null),putDoc:o=>tx('readwrite',st=>st.put(o)).catch(()=>{}),all:()=>tx('readonly',st=>st.getAll()).then(r=>r.filter(x=>x.kind!=='doc')).catch(()=>[]),allDocs:()=>tx('readonly',st=>st.getAll()).then(r=>r.filter(x=>x.kind==='doc')).catch(()=>[]),put:o=>tx('readwrite',st=>st.put(o)).then(r=>{saveOk();return r}).catch(e=>{saveFail(e,'이미지')}),del:id=>tx('readwrite',st=>st.delete(id)).catch(()=>{})}})();
@@ -628,10 +628,11 @@ slotsEl.forEach(el=>{
 document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));if(!f)return;e.preventDefault();if(target&&target.kind==='dslot'&&typeof drawAttach==='function'){drawAttach(f,target.key);return}if(VIEW==='layout'&&!(target&&(target.kind==='cut'||target.kind==='char'))&&CT_CUR>=0)target={kind:'cut',key:String(CT_CUR)};if(VIEW==='layout'&&!(target&&(target.kind==='cut'||target.kind==='char'))){toast('그림을 넣을 컷의 \'전체 복사\'를 먼저 누르거나 컷을 골라 주세요');return}if(target&&target.kind==='cut'){attachCuts([f],+target.key);return}attach(f,target||{kind:'scene',key:'__new'})});
 try{showUnder=localStorage.getItem('rough-under')!=='0'}catch(_){}$('#under').setAttribute('aria-pressed',showUnder);
 $('#under').onclick=()=>{showUnder=!showUnder;$('#under').setAttribute('aria-pressed',showUnder);try{localStorage.setItem('rough-under',showUnder?'1':'0')}catch(_){}render()};
-idb.all().then(rows=>{for(const r of rows){if(r.kind==='char')IMG.char[r.name]=r;else if(r.kind==='layerbg')IMG.lybg[r.id]=r;else if(r.kind==='rough')IMG.rough[r.id]=r;else if(r.kind==='draft')IMG.draft[r.id]=r;else if(r.kind==='sketch')IMG.sketch[r.id]=r;
+idb.all().then(rows=>{for(const r of rows){if(r.kind==='char')IMG.char[r.name]=r;else if(r.kind==='layerbg')IMG.lybg[r.id]=r;else if(r.kind==='rough')IMG.rough[r.id]=r;else if(r.kind==='draft')IMG.draft[r.id]=r;else if(r.kind==='sketch')idb.del(r.id);  // §233 ① 레퍼런스(스케치)는 §228에서 없앰 — 남은 그림 지움
+  
   // 예전에 레이어 배경을 한 컷 그림 자리에 넣었던 것은 레이어 배경 자리로 옮김(한 컷 그림과 따로)
   else if(r.kind==='cutimg'&&'layerBg' in r){const o={...r,id:r.id.replace(/^cut:/,'lyb:'),kind:'layerbg'};IMG.lybg[o.id]=o;idb.put(o);idb.del(r.id)}
-  else if(r.kind==='cutimg')IMG.cut[r.id]=r;else if(r.kind==='libimg')IMG.lib[r.libId]=r;else if(r.kind==='loreimg')IMG.lore[r.loreId]=r;else if(r.kind==='worldimg')IMG.world=r;else if(r.kind==='wlibimg')IMG.wlib[r.libId]=r;else if(r.kind==='bgimg')IMG.bg[r.id]=r;else if(r.kind==='overlay')IMG.overlay[r.id]=r;else if(r.kind==='scene'||!r.kind)IMG.scene.push(r)}IMG.scene.sort((a,b)=>a.id.localeCompare(b.id));renderSlots();render();if(VIEW==='webtoon')renderWebtoon();seedDefaultImages()});
+  else if(r.kind==='cutimg')IMG.cut[r.id]=r;else if(r.kind==='libimg')IMG.lib[r.libId]=r;else if(r.kind==='loreimg')IMG.lore[r.loreId]=r;else if(r.kind==='worldimg')IMG.world=r;else if(r.kind==='wlibimg')IMG.wlib[r.libId]=r;else if(r.kind==='bgimg')IMG.bg[r.id]=r;else if(r.kind==='overlay')IMG.overlay[r.id]=r;else if(r.kind==='artprev')IMG.artprev=r;else if(r.kind==='scene'||!r.kind)IMG.scene.push(r)}IMG.scene.sort((a,b)=>a.id.localeCompare(b.id));renderSlots();render();if(VIEW==='webtoon')renderWebtoon();seedDefaultImages()});
 
 // ---------- prompt export ----------
 const RP=window.RoughPrompt;
@@ -663,7 +664,7 @@ $('#keyform').addEventListener('submit',async e=>{e.preventDefault();const i=$('
   const keep=document.querySelector('#keyform [name=keep]:checked').value;setKey(k,keep);closeKey();toast(keep==='session'?'키를 연결했어요 (탭을 닫으면 지워져요)':'키를 연결했어요');if(keyThen){const f=keyThen;keyThen=null;f()}});
 function cutHead(p,i){return `${i+1}. ${p.who?p.who+' · ':''}${p.shot}·${p.ang}·${p.emo} ${p.i}${p.vng==='P'?' · 하이라이트':''}`}
 // 컷 이미지: 씬 id + 컷 순서로 저장, 글이 바뀌면 sig로 표시
-const cutId=(sid,i)=>`cut:${sid}:${i}`,lybId=(sid,i)=>`lyb:${sid}:${i}`,roughId=(sid,i)=>`rough:${sid}:${i}`,draftId=(sid,i)=>`draft:${sid}:${i}`,sketchId=(sid,i)=>`sketch:${sid}:${i}`;  // sketch: 그림 작업 탭에 작가가 넣은 스케치(러프 불러오기 그림과 따로, 처음엔 비어 있음)  // draft: 그림 작업 탭의 NovelAI 초안  // rough: 러프 원고에서 잘라 온 그 컷 그림(구도 참고)
+const cutId=(sid,i)=>`cut:${sid}:${i}`,lybId=(sid,i)=>`lyb:${sid}:${i}`,roughId=(sid,i)=>`rough:${sid}:${i}`,draftId=(sid,i)=>`draft:${sid}:${i}`;  // draft: 그림 작업 탭의 NovelAI 초안  // rough: 러프 원고에서 잘라 온 그 컷 그림(구도 참고)
 // 컷 그림: 요소별 레이어로 뽑기를 켜면 레이어 배경(IMG.lybg), 끄면 한 컷 그림(IMG.cut) — 편집·씬 미리보기·콘티가 모두 이걸 봄
 const layerOn=()=>typeof LAYER_MODE!=='undefined'&&!!LAYER_MODE;
 function cutImg(si,i,p){const r=(layerOn()?IMG.lybg:IMG.cut)[(layerOn()?lybId:cutId)(SCENES[si].id,i)];if(!r)return null;return{...r,stale:!!(p&&r.sig!==p.key)}}
@@ -674,7 +675,7 @@ function panelsOf(si){const out=[];RE.analyzeCuts(SCENES[si].cuts,engineChars())
 // 한 컷 그림(IMG.cut)과 요소별 레이어 배경(IMG.lybg)을 같은 규칙으로 옮김
 function remapCuts(si,mutate){const sc=SCENES[si];
   const before=si===SCUR&&state.panels.length?state.panels:panelsOf(si),recs=[],seen={};
-  const STORES=[[IMG.cut,cutId],[IMG.lybg,lybId],[IMG.rough,roughId],[IMG.draft,draftId],[IMG.sketch,sketchId]];
+  const STORES=[[IMG.cut,cutId],[IMG.lybg,lybId],[IMG.rough,roughId],[IMG.draft,draftId]];
   before.forEach((p,n)=>{const s=cutSlot(p,n),o=(seen[s]=(seen[s]||0)+1)-1;STORES.forEach(([M,idf],k)=>{const r=M[idf(sc.id,n)];if(r)recs.push({r,s,o,k,fresh:r.sig===p.key})})});
   const map=mutate();if(!map||!recs.length)return;
   const after=panelsOf(si),bySlot={};after.forEach((p,n)=>(bySlot[cutSlot(p,n)]??=[]).push(n));

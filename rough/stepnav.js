@@ -4,7 +4,7 @@
 // - 점을 누르면 그 단계로 바로, 마우스를 올리면 상태 요약
 // - Alt+Shift+← / → 로 이동, 화면마다 보던 스크롤 위치 기억
 (function(){
-const STEPS=[['setbook','설정집'],['plan','구성'],['write','씬'],['layout','콘티'],['webtoon','편집']];  // 설정집 = 캐릭터 + 세계관
+const STEPS=[['setbook','설정집'],['plan','구성'],['write','씬'],['art','작화'],['layout','콘티'],['webtoon','편집']];  // 설정집 = 캐릭터 + 세계관
 const $=s=>document.querySelector(s);
 const nav=document.createElement('nav');nav.className='stepnav';nav.setAttribute('aria-label','작업 단계 이동');document.body.appendChild(nav);document.body.classList.add('has-stepnav');
 
@@ -17,6 +17,7 @@ function status(id){try{
   if(id==='world'){const w=typeof WORLD!=='undefined'?WORLD:null;return [!!w?.name,w?.name?`「${w.name}」`:'세계관 없음']}
   if(id==='plan'){const d=compo();const n=d?.scenes?.length||d?.plan?.scenes?.length||0;return [!!d,d?(n?`구성안 ${n}씬`:'구성안 있음'):'구성안 없음']}
   if(id==='write'){const s=typeof SCENES!=='undefined'?SCENES:[],c=s.reduce((n,sc)=>n+cutsOf(sc),0);return [c>0,`씬 ${s.length}개 · 컷 ${c}개`]}
+  if(id==='art'){const n=typeof ART!=='undefined'?Object.values(ART.b||{}).reduce((a,b)=>a+b.length,0):0,ar=typeof NAIARTIST!=='undefined'&&String(NAIARTIST).trim();return [n>0||!!ar,n?`블록 ${n}개${ar?' · 작가 태그':''}`:ar?'작가 태그만':'아직 정하지 않음']}
   if(id==='layout'){const s=typeof SCENES!=='undefined'?SCENES:[],c=s.reduce((n,sc)=>n+cutsOf(sc),0);return [c>0,c?`컷 ${c}개 배치`:'씬 글이 없어요']}
   if(id==='webtoon'){const s=typeof SCENES!=='undefined'?SCENES:[];const ed=s.reduce((n,sc)=>n+(sc.pageEdits||[]).filter(e=>e&&Object.keys(e).length).length,0);
     const im=typeof IMG!=='undefined'?Object.keys(IMG.cut||{}).length:0;return [ed>0||im>0,im?`그림 ${im}컷 · 손본 컷 ${ed}개`:ed?`손본 컷 ${ed}개`:'아직 손대지 않음']}

@@ -9,7 +9,7 @@ const INP_NDN=[[0.5,'낮음','모양은 그대로 · 색·선만'],[0.7,'중간'
 // NovelAI로 보낼 자리: 칠한 범위 + 둘레 여유 → 비율 그대로 1024×1024 안(64 배수, 작은 곳은 키워서 그림)
 function inpNaiRect(box){const p=INP.pad,x0=Math.max(0,box[0]-p),y0=Math.max(0,box[1]-p),x1=Math.min(INP.w,box[2]+p),y1=Math.min(INP.h,box[3]+p),rw=Math.max(64,x1-x0),rh=Math.max(64,y1-y0);
   const k=Math.sqrt(1048576/(rw*rh)),f=v=>Math.max(64,Math.floor(v*k/64)*64);return{x:x0,y:y0,w:rw,h:rh,W:f(rw),H:f(rh)}}
-function inpNaiOpts(r){return{prompt:sdTags(INP.nprompt||'').join(', '),negative:INP.nneg||'',artist:NAIARTIST,width:r.W,height:r.H,exact:true,strength:+INP.ndn,steps:+NAICOM.steps||28,scale:+NAICOM.cfg||5,rescale:+NAICOM.rescale||0,sampler:NAICOM.sampler,noise:NAICOM.noise,ucPreset:true}}
+function inpNaiOpts(r){return{prompt:tagList(INP.nprompt||'').join(', '),negative:INP.nneg||'',artist:NAIARTIST,width:r.W,height:r.H,exact:true,strength:+INP.ndn,steps:+NAICOM.steps||28,scale:+NAICOM.cfg||5,rescale:+NAICOM.rescale||0,sampler:NAICOM.sampler,noise:NAICOM.noise,ucPreset:true}}
 function inpNaiLabel(){const has=INP.strokes.some(s=>s.m==='b'),b=has&&INP.mask?inpMaskBW().box:null,r=b?inpNaiRect(b):null;return `NovelAI 인페인트${INP.res.length?' 한 번 더':''}${r?` <small>${r.W}×${r.H}</small>`:''}${costLabel(r?naiCost({...inpNaiOpts(r),image:'x',mask:'x'}):null)}`}
 const inpNaiDefault=x=>{try{const O=naiFinOpts(x);return{p:O.prompt,n:O.negative}}catch(_){return{p:'',n:''}}};
 async function inpGoNai(){if(INP.busy||!INP.img)return;const{c,box}=inpMaskBW();if(!box){toast('먼저 고칠 곳을 칠해 주세요');return}
@@ -68,7 +68,7 @@ function inpView(L){const C=inpCuts(),A=naiCuts();
   const res=INP.res.length?`<div class="inp-res"><b>결과 ${INP.res.length}개</b><div class="inp-resl">${INP.res.map((r,k)=>`<button type="button" data-inpres="${k}" aria-pressed="${k===INP.pick}" title="결과 ${k+1} · 디노이즈 ${r.dn}"><img src="${r.url}" alt="결과 ${k+1}"></button>`).join('')}<button type="button" data-inpres="-1" aria-pressed="${INP.pick<0}" title="원본">원본</button></div></div>`:'';
   const add=`<span class="inp-add"><select data-inpaddto aria-label="그림을 넣을 컷"${INP.busy?' disabled':''}>${A.map(q=>`<option value="${q.i}"${q.i===i?' selected':''}>${q.i+1}번 컷${inpSrcOf(q.i)?'':' (그림 없음)'}</option>`).join('')}</select>${inpAddBtn(i,'그림 넣기')}</span>`;
   return `<section class="inp" aria-label="콘티 인페인트" data-inpdrop>${inpFileInput}
-    <div class="inp-head"><div><h3>콘티 인페인트</h3><p>고칠 곳을 붓으로 칠하면 그 부분만 다시 그려요 · 크기는 원본 그대로 <b>${INP.w||'…'}×${INP.h||'…'}</b> · 결과는 이 컷의 콘티 그림(③)으로 들어가요</p></div><p class="inp-note">NovelAI: 칠한 둘레만 잘라 1024×1024 안으로 그려요(Opus 무료) · 설정은 그림 작업 「NovelAI 공통 세팅」</p>${add}</div>
+    <div class="inp-head"><div><h3>콘티 인페인트</h3><p>고칠 곳을 붓으로 칠하면 그 부분만 다시 그려요 · 크기는 원본 그대로 <b>${INP.w||'…'}×${INP.h||'…'}</b> · 결과는 이 컷의 콘티 그림(③)으로 들어가요</p></div><p class="inp-note">NovelAI: 칠한 둘레만 잘라 1024×1024 안으로 그려요(Opus 무료) · 설정은 작화 단계 「NovelAI 공통 세팅」</p>${add}</div>
     ${strip}
     <div class="inp-body">
       <div class="inp-canvasw"><div class="inp-tools" role="toolbar" aria-label="마스크 도구">${inpAddBtn(i,'＋ 그림 넣기')}
@@ -174,12 +174,13 @@ document.addEventListener('keydown',e=>{if(typeof CT_TAB==='undefined'||CT_TAB!=
 
 // ---------- §200 · §227 편집 컷 업스케일 — 지금 보이는 컷(프레임 크기 · 그림 맞추기 · 확대·이동)대로 잘라서 NovelAI 업스케일로 한 번 키움 ----------
 // 잘린 그림이 그 컷 그림(원본)이 되고 확대는 1배로 → 화면은 그대로, 픽셀만 커짐(×2 · ×4, Anlas가 들 수 있음)
-// 사선 프레임은 칸을 감싸는 네모로 자름(모양은 프레임이 그대로 잘라 보여 줌) · 레이어 모드는 아직 안 됨 · 키우기 전 그림은 「되돌리기」로
+// 사선 프레임은 칸을 감싸는 네모로 자름(모양은 프레임이 그대로 잘라 보여 줌) · 키우기 전 그림은 「되돌리기」로
+// §235 레이어 모드: 레이어 배경(IMG.lybg)을 자르지 않고 통째로 키움(비율이 같아 인물·소품 레이어 자리는 그대로)
 const CUTUP_PREV=new Map();var CUTUP_OPT={k:2};try{Object.assign(CUTUP_OPT,JSON.parse(localStorage.getItem('rough-cutup')||'{}'))}catch(_){}
 const cutUpOptSave=()=>{try{localStorage.setItem('rough-cutup',JSON.stringify(CUTUP_OPT))}catch(_){}if(![2,4].includes(+CUTUP_OPT.k))CUTUP_OPT.k=2;const k=$('#wcutupk');if(k)k.value=String(CUTUP_OPT.k)};
 // 편집 도구 막대(컷을 고르면 나오는 줄)에 넣을 칸 — 그림이 있는 컷만
-function cutUpCtx(){const g=selGroup(),c=g&&cutUpRec(g);if(!c?.rec||layerOn())return '';return `<span class="cb-up"><select data-ctx="cutupk" aria-label="업스케일 배율">${[2,4].map(k=>`<option value="${k}"${+CUTUP_OPT.k===k?' selected':''}>×${k}</option>`).join('')}</select><button class="cb" data-ctx="cutup" title="지금 보이는 컷 모양대로 잘라서 NovelAI 업스케일로 키워요">잘라서 업스케일</button>${CUTUP_PREV.has(c.id)?'<button class="cb" data-ctx="cutupundo">업스케일 되돌리기</button>':''}</span>`}
-function cutUpRec(group){const [si]=pageKey(group).split(':').map(Number),i=+group.dataset.p,sc=SCENES[si];if(!sc)return null;const id=cutId(sc.id,i);return{si,i,id,rec:IMG.cut[id]}}
+function cutUpCtx(){const g=selGroup(),c=g&&cutUpRec(g);if(!c?.rec)return '';return `<span class="cb-up"><select data-ctx="cutupk" aria-label="업스케일 배율">${[2,4].map(k=>`<option value="${k}"${+CUTUP_OPT.k===k?' selected':''}>×${k}</option>`).join('')}</select><button class="cb" data-ctx="cutup" title="${c.layer?'레이어 배경을 통째로 NovelAI 업스케일로 키워요(인물 레이어 자리는 그대로)':'지금 보이는 컷 모양대로 잘라서 NovelAI 업스케일로 키워요'}">${c.layer?'배경 업스케일':'잘라서 업스케일'}</button>${CUTUP_PREV.has(c.id)?'<button class="cb" data-ctx="cutupundo">업스케일 되돌리기</button>':''}</span>`}
+function cutUpRec(group){const [si]=pageKey(group).split(':').map(Number),i=+group.dataset.p,sc=SCENES[si];if(!sc)return null;if(layerOn()){const id=lybId(sc.id,i);return{si,i,id,rec:IMG.lybg[id],layer:true}}const id=cutId(sc.id,i);return{si,i,id,rec:IMG.cut[id]}}
 // 보이는 영역 → 원본 픽셀 네모 {sx,sy,sw,sh,OW,OH}
 function cutUpBox(group,rec,OW,OH){const f=JSON.parse(group.dataset.frame),bx=f.x,y=f.y,bw=f.w,h=f.h,z=zoomOf(group),s=z.s>1?z.s:1,dx=s>1?z.dx||0:0,dy=s>1?z.dy||0:0;
   const W=rec.w||OW,H=rec.h||OH;let ix,iy,iw,ih;const fh=bw*H/W;if(fh>=h){ix=bx;iw=bw;ih=fh;iy=y-(fh-h)*.25}else{ih=h;iw=h*W/H;ix=bx-(iw-bw)/2;iy=y}  // fitImage와 같음
@@ -187,7 +188,7 @@ function cutUpBox(group,rec,OW,OH){const f=JSON.parse(group.dataset.frame),bx=f.
   const X0=ux(bx),X1=ux(bx+bw),Y0=uy(y),Y1=uy(y+h);return{sx:(X0-ix)/iw*OW,sy:(Y0-iy)/ih*OH,sw:(X1-X0)/iw*OW,sh:(Y1-Y0)/ih*OH,fw:bw,fh:h}}
 async function cutUpCrop(group){const c=cutUpRec(group);if(!c||!c.rec)throw new Error('이 컷에는 넣은 그림이 없어요');const im=await inpLoadImg(c.rec.orig instanceof Blob?c.rec.orig:c.rec.src),OW=im.naturalWidth,OH=im.naturalHeight,b=cutUpBox(group,c.rec,OW,OH);
   const cw=Math.max(8,Math.round(b.sw)),ch=Math.max(8,Math.round(b.sh)),cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cw,ch);g.drawImage(im,b.sx,b.sy,b.sw,b.sh,0,0,cw,ch);return{...c,cv,box:b,OW,OH}}
-async function cutUpGo(){const group=selGroup(),st=$('#wcutupst'),go=$('#wcutupgo');if(!group)return;if(layerOn()){toast('레이어 모드에서는 아직 안 돼요 · 레이어를 끄고 해 주세요');return}
+async function cutUpGo(){const group=selGroup(),st=$('#wcutupst'),go=$('#wcutupgo');if(!group)return;if(layerOn())return cutUpLayer(group);
   const k=+CUTUP_OPT.k||2,key=pageKey(group);if(go)go.disabled=true;$('.ctxbar [data-ctx=cutup]')?.setAttribute('disabled','');
   const say=t=>{if(st)st.textContent=t;window.RoughWS?.flash?.(t)};
   try{say('컷 모양대로 자르는 중');const c=await cutUpCrop(group),W=Math.round(c.cv.width*k),H=Math.round(c.cv.height*k);if(W>8192||H>8192)throw new Error(`너무 커요(${W}×${H}) · 배율을 낮춰 주세요`);
@@ -199,9 +200,19 @@ async function cutUpGo(){const group=selGroup(),st=$('#wcutupst'),go=$('#wcutupg
     if(st)st.textContent=`${W}×${H} · 원본 받기로 받아요`;toast(`컷을 보이는 모양대로 잘라 ×${k}로 키웠어요 · ${W}×${H}`,3200)}
   catch(e){if(st)st.textContent='';toast(e.message,4500)}finally{if(go)go.disabled=false;cutUpSync();window.RoughWS?.renderCtx?.()}}
 async function cutUpUndo(){const group=selGroup();if(!group)return;const c=cutUpRec(group),pv=c&&CUTUP_PREV.get(c.id);if(!pv)return;
-  IMG.cut[c.id]=pv.rec;await idb.put(pv.rec);const set=pageSettings(true,pv.key);if(pv.img)set.img=pv.img;else delete set.img;CUTUP_PREV.delete(c.id);saveScenes();renderWebtoon();const st=$('#wcutupst');if(st)st.textContent='';toast('업스케일 전으로 되돌렸어요');cutUpSync();window.RoughWS?.renderCtx?.()}
+  (c.layer?IMG.lybg:IMG.cut)[c.id]=pv.rec;await idb.put(pv.rec);if(!c.layer){const set=pageSettings(true,pv.key);if(pv.img)set.img=pv.img;else delete set.img}CUTUP_PREV.delete(c.id);saveScenes();renderWebtoon();const st=$('#wcutupst');if(st)st.textContent='';toast('업스케일 전으로 되돌렸어요');cutUpSync();window.RoughWS?.renderCtx?.()}
+// 레이어 모드: 배경을 통째로 ×k (자르지 않음 · 화면 배치 그대로)
+async function cutUpLayer(group){const c=cutUpRec(group),st=$('#wcutupst'),go=$('#wcutupgo');if(!c?.rec){toast('이 컷에는 레이어 배경이 없어요');return}
+  const k=+CUTUP_OPT.k||2,say=t=>{if(st)st.textContent=t;window.RoughWS?.flash?.(t)};if(go)go.disabled=true;
+  try{const im=await inpLoadImg(c.rec.orig instanceof Blob?c.rec.orig:c.rec.src),OW=im.naturalWidth,OH=im.naturalHeight,W=OW*k,H=OH*k;if(W>8192||H>8192)throw new Error(`너무 커요(${W}×${H}) · 배율을 낮춰 주세요`);
+    const cv=document.createElement('canvas');cv.width=OW;cv.height=OH;cv.getContext('2d').drawImage(im,0,0);say(`배경 ×${k}로 키우는 중`);
+    const blob=await naiUpTo('cutup:'+c.id,cv,k);if(!blob){if(st)st.textContent='';return}
+    const file=new File([blob],`cut-${c.i+1}-bg-up${k}.png`,{type:'image/png'}),sm=await shrink(file,1380);CUTUP_PREV.set(c.id,{rec:{...c.rec},key:pageKey(group)});
+    Object.assign(c.rec,{src:sm.src,w:sm.w,h:sm.h,orig:file,ow:W,oh:H,up:Math.round((c.rec.up||1)*k*100)/100,cutup:1});await idb.put(c.rec);renderWebtoon();
+    if(st)st.textContent=`배경 ${W}×${H}`;toast(`레이어 배경을 ×${k}로 키웠어요 · ${W}×${H} · 인물 레이어 자리는 그대로`,3200)}
+  catch(e){if(st)st.textContent='';toast(e.message,4500)}finally{if(go)go.disabled=false;cutUpSync();window.RoughWS?.renderCtx?.()}}
 function cutUpSync(){const g=selGroup(),c=g&&cutUpRec(g),go=$('#wcutupgo'),un=$('#wcutupundo'),bd=$('#wborder');if(bd){const nb=!!pageView()?.noBorder;bd.setAttribute('aria-pressed',nb);bd.textContent=nb?'테두리 켜기':'테두리 끄기'}if(!go)return;
-  go.disabled=!c?.rec||layerOn();go.title=!c?.rec?'이 컷에는 넣은 그림이 없어요':'지금 보이는 컷 모양대로 잘라서 NovelAI 업스케일로 키워요';if(un)un.hidden=!(c&&CUTUP_PREV.has(c.id))}
+  go.disabled=!c?.rec;go.title=!c?.rec?(c?.layer?'이 컷에는 레이어 배경이 없어요':'이 컷에는 넣은 그림이 없어요'):c.layer?'레이어 배경을 통째로 NovelAI 업스케일로 키워요':'지금 보이는 컷 모양대로 잘라서 NovelAI 업스케일로 키워요';if(un)un.hidden=!(c&&CUTUP_PREV.has(c.id))}
 cutUpOptSave();$('#wcutupk')?.addEventListener('change',e=>{CUTUP_OPT.k=+e.target.value;cutUpOptSave()})
 // §201 컷 테두리 끄기(이 컷 · 모든 컷에) — pageEdits.noBorder, 그림·여백은 그대로 선만 안 그림(내보내기도)
 function cutBorder(all){const key=pageSelection;if(!key)return;let on;if(all){on=!!pageView()?.noBorder;SCENES.forEach((_,si)=>scenePanels(si).forEach((p,i)=>{const st=pageSettings(true,`${si}:${cutSlot(p,i)}`);if(on)st.noBorder=true;else delete st.noBorder}))}else{const st=pageSettings(true,key);on=!st.noBorder;if(on)st.noBorder=true;else delete st.noBorder}
